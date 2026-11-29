@@ -1,24 +1,26 @@
 /**
- * FounderOS — the screen log: what the founder has seen in Telegram
- * ================================================================
- * The planner replays its own turns and nothing else. Five other senders put text on the founder's
- * screen: the VPS daemons (curl), typed slash commands, planned commands, tools that send, and the
- * nightly journey scripts. On 2026-10-04 agent-dispatch posted "#76/PR #79 … blocked" and, a minute
- * later, "what repository are these PRs on?" got a guess, because the planner had never seen the alert.
+ * FounderOS — the screen log: what the founder has seen in Telegram, and what he typed
+ * ===================================================================================
+ * Every successful Bot API send appends one JSON line, and so does the founder's own text that no
+ * command took (src "user"):
  *
- * Every successful send now appends one JSON line to ~/.claude/screen.jsonl (the bot and the daemons
- * run as the same user, so they share the file):
+ *   {"ts":"<ISO>","chat":"<id>","src":"bot","text":"…","mid":42}    a message (mid = Telegram id)
+ *   {"ts":"<ISO>","chat":"<id>","src":"bot","mid":42,"del":true}     that message was deleted
  *
- *   {"ts":"<ISO>","chat":"<id>","src":"pr-brain","text":"…","mid":42}    a message (mid = Telegram id)
- *   {"ts":"<ISO>","chat":"<id>","src":"bot","mid":42,"del":true}          that message was deleted
+ * Where: /var/log/telegram/founderos.jsonl once setup-claude-routines has made that folder (group
+ * users, setgid), so the routines' `telegram-log` reader, running as another user, sees the bot's
+ * side of the conversation next to the routines' own reports. The telegram-triage routine reads it
+ * every morning and files what needs work as tracker cards. Before that folder exists the log stays
+ * in ~/.claude/screen.jsonl, which nothing reads any more (the planner went with the kernel).
  *
- * Writers: installScreenCapture (a grammy transformer, both Bot instances), tg_screen_log in
- * deploy/lib/tg-quiet.sh (every daemon), appendScreenEntry (journey scripts). Reader: readScreen, for
- * the planner (src/kernel/screen.ts). Writing is best-effort and happens after the send succeeded: a
- * lost line costs one answer some context, a thrown one would cost the founder the message itself.
+ * Writers: installScreenCapture (a grammy transformer on both Bot instances: the polling jobs bot and
+ * infra/telegram-send), noteFounderText (the jobs bot's free-text handler), appendScreenEntry (journey
+ * scripts). Writing is best-effort and happens after the send succeeded: a lost line costs the triage
+ * one message, a thrown one would cost the founder the message itself.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { existsSync } from "node:fs";
 import { appendFile, mkdir, open, rename, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -48,7 +50,7 @@ interface ScreenWrite {
   readonly del?: true;
 }
 
-/** Rotate to `<file>.1` past this size. deploy/lib/tg-quiet.sh uses the same number. */
+/** Rotate to `<file>.1` past this size. The routines' telegram-log reads `.1` before the live file. */
 export const SCREEN_LOG_MAX_BYTES = 1_048_576;
 /** Text kept per line; the planner shows far less (kernel/screen.ts), this only bounds the file. */
 const SCREEN_TEXT_MAX_CHARS = 4_000;
@@ -57,34 +59,46 @@ const SCREEN_MAX_ENTRIES = 12;
 /** Only the end of the file is read: 12 hours of sends fit many times over. */
 const TAIL_BYTES = 256 * 1024;
 
+const SHARED_LOG_DIR = "/var/log/telegram";
+/** Group-readable: the reader runs as the routines' user, in the same `users` group. */
+const LOG_FILE_MODE = 0o640;
+
 /**
- * ~/.claude/screen.jsonl, or FOUNDEROS_SCREEN_LOG. Null under vitest unless set: a test that drives a
- * real grammy Api must not append to the developer's (or CI's) home directory.
+ * <dir>/founderos.jsonl when the shared Telegram log folder exists, else null. The folder is
+ * /var/log/telegram, or TELEGRAM_LOG_DIR as for the reader; under vitest only a test-named folder.
  */
-function screenLogFile(): string | null {
-  const override = process.env["FOUNDEROS_SCREEN_LOG"];
+export function sharedTelegramLog(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = existsSync): string | null {
+  const dir = env["TELEGRAM_LOG_DIR"] || (env["VITEST"] ? "" : SHARED_LOG_DIR);
+  return dir && exists(dir) ? join(dir, "founderos.jsonl") : null;
+}
+
+/**
+ * FOUNDEROS_SCREEN_LOG, else the shared log, else ~/.claude/screen.jsonl. Null under vitest unless a
+ * test names a file or folder: a test that drives a real grammy Api must not append to a real log.
+ */
+export function screenLogFile(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = existsSync): string | null {
+  const override = env["FOUNDEROS_SCREEN_LOG"];
   if (override) return override;
-  if (process.env["VITEST"]) return null;
+  const shared = sharedTelegramLog(env, exists);
+  if (shared) return shared;
+  if (env["VITEST"]) return null;
   return join(homedir(), ".claude", "screen.jsonl");
 }
 
 const quiet = new AsyncLocalStorage<true>();
 
-/**
- * Run `fn` with screen capture off. The kernel's final reply goes out this way: it is already in the
- * conversation history the planner replays, and logging it too would show the planner every answer twice.
- */
+/** Run `fn` with screen capture off. */
 export function screenQuiet<T>(fn: () => Promise<T>): Promise<T> {
   return quiet.run(true, fn);
 }
 
-/** Append one line. Never throws: the message it describes has already been delivered. */
+/** Append one line; true when it was written. Never throws: the message it describes was already delivered. */
 export async function appendScreenEntry(
   entry: ScreenWrite,
   file: string | null = screenLogFile(),
   now: Date = new Date(),
-): Promise<void> {
-  if (!file) return;
+): Promise<boolean> {
+  if (!file) return false;
   const line = {
     ts: now.toISOString(),
     chat: entry.chat,
@@ -97,10 +111,23 @@ export async function appendScreenEntry(
     await mkdir(dirname(file), { recursive: true });
     const size = await stat(file).then((s) => s.size, () => 0);
     if (size > SCREEN_LOG_MAX_BYTES) await rename(file, `${file}.1`);
-    await appendFile(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+    await appendFile(file, `${JSON.stringify(line)}\n`, { mode: LOG_FILE_MODE });
+    return true;
   } catch (err) {
-    log.warn({ err: String(err), src: entry.src }, "Screen log write failed — the planner will not see this message"); // allow-failopen: the message is already on the founder's screen; failing here would only lose the send's result
+    log.warn({ err: String(err), src: entry.src }, "Screen log write failed — the triage will not see this message"); // allow-failopen: the message is already on the founder's screen; failing here would only lose the send's result
+    return false;
   }
+}
+
+/**
+ * What the founder typed that no command took, for the morning triage. Written only to the shared
+ * log, because nothing else reads it; true when it landed there, so the reply can say so truthfully.
+ */
+export async function noteFounderText(
+  entry: { readonly chat: string; readonly text: string; readonly mid?: number },
+  file: string | null = sharedTelegramLog(),
+): Promise<boolean> {
+  return appendScreenEntry({ ...entry, src: "user" }, file);
 }
 
 /** The last TAIL_BYTES of a file, without its first (possibly cut) line. "" when the file is missing. */
