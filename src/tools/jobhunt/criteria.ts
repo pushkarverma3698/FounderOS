@@ -112,6 +112,11 @@ export function criterionOn(
 /** Days before the last window ends at which the table must already cover the next one. */
 export const CRITERIA_LEAD_DAYS = 21;
 
+/** The last day any verified window covers, as an ISO date. */
+export function lastCriteriaDay(): string {
+  return CRITERIA.reduce((max, w) => (w.to > max ? w.to : max), CRITERIA[0]!.to);
+}
+
 /**
  * True when the table has a window for `today + leadDays`. CI goes red 21 days
  * before the last window ends, so the next row gets added while IND's new

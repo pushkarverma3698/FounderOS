@@ -11,6 +11,7 @@ import { describe, it, expect } from "vitest";
 import {
   criterionOn,
   criteriaCoverAhead,
+  lastCriteriaDay,
   bandOn,
   bandExpiryDate,
   FOUNDER_DOB,
@@ -74,11 +75,14 @@ describe("criterionOn", () => {
 });
 
 describe("criteriaCoverAhead (guard: table must cover today + 21 days)", () => {
-  it("stays green on 2026-12-10 (window still covers 2026-12-31)", () => {
-    expect(criteriaCoverAhead(at("2026-12-10"))).toBe(true);
+  // Relative to the table's last day, so adding a new year's row needs no test edit.
+  const daysBefore = (n: number) => new Date(at(lastCriteriaDay()).getTime() - n * 86_400_000);
+
+  it("is true 21 days before the last covered day", () => {
+    expect(criteriaCoverAhead(daysBefore(21))).toBe(true);
   });
-  it("goes red on 2026-12-11 until a 2027 row is added", () => {
-    expect(criteriaCoverAhead(at("2026-12-11"))).toBe(false);
+  it("is false 20 days before the last covered day (2026 table: from 2026-12-11)", () => {
+    expect(criteriaCoverAhead(daysBefore(20))).toBe(false);
   });
   it("covers today + 21 days on the real clock", () => {
     expect(criteriaCoverAhead(new Date())).toBe(true);
