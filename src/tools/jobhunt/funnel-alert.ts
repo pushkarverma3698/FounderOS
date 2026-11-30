@@ -82,6 +82,8 @@ export function formatZeroPassAlert(
   funnel: FreeFunnel | null | undefined,
   top: { reason: string; count: number } | null,
   who: string,
+  /** FUNNEL_ALERT_QUIET_DAY on: stage + Action wording. Off: the original text. */
+  quietDay = false,
 ): string {
   if (boardsHealthy(funnel, top)) {
     const hours = streak / 2;
@@ -90,10 +92,14 @@ export function formatZeroPassAlert(
   const dropClause = top ? ` (the last ${top.count} died at: ${top.reason})` : "";
   // A dedup-only streak does not support "restricted or closed", but is not proof
   // of health either: a frozen board cache looks the same. The alert still fires.
-  const diagnosis =
-    top?.reason === "already known in tracker"
+  const known = top?.reason === "already known in tracker";
+  const diagnosis = quietDay
+    ? known
       ? "No NEW postings reached screening in a day, on any lane. Either the market is flat or board fetches are serving stale data. Action: open /jobs; if it shows nothing new either, check the board fetch lane."
-      : `The funnel may be restricted or closed (stage: ${top?.reason ?? "unknown"}). Action: check the board fetch logs for that stage.`;
+      : `The funnel may be restricted or closed (stage: ${top?.reason ?? "unknown"}). Action: check the board fetch logs for that stage.`
+    : known
+      ? "No NEW postings reached screening — either the market is flat or board fetches are serving stale data."
+      : "The funnel may be restricted or closed.";
   return (
     `⚠ <b>Job lane funnel alert${who}</b> — 0 candidates passed for ${streak} consecutive sweeps` +
     `${dropClause}. ${diagnosis}`

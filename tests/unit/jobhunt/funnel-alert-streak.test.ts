@@ -22,12 +22,12 @@ const KNOWN_ONLY: FreeFunnel = {
 };
 const PROFILE = { candidateName: "Pushkar Verma" };
 
-function run(sweeps: number, lastNewRoleAt: (now: Date) => Date | null) {
+function run(sweeps: number, lastNewRoleAt: (now: Date) => Date | null, flagOn = true) {
   let state: HeartbeatState = initialHeartbeat(START);
   const pings: string[] = [];
   for (let i = 1; i <= sweeps; i++) {
     const now = new Date(START.getTime() + i * HALF_HOUR);
-    const step = afterQuietSweep(state, 285, KNOWN_ONLY, now, null, PROFILE, lastNewRoleAt(now));
+    const step = afterQuietSweep(state, 285, KNOWN_ONLY, now, null, PROFILE, flagOn ? { lastNewRoleAt: lastNewRoleAt(now) } : undefined);
     state = step.next;
     if (step.ping?.includes("funnel alert")) pings.push(step.ping);
   }
@@ -52,6 +52,20 @@ describe("funnel alert vs new roles from any lane", () => {
     const lastRole = new Date(START.getTime() - HOUR);
     const { pings } = run(60, () => lastRole); // 30 h pass; window ends at 23 h into the run
     expect(pings).toHaveLength(1);
+  });
+
+  it("flag OFF: alerts at 6 sweeps even with a role 4 h old, in beta's wording", () => {
+    const { pings } = run(8, (now) => new Date(now.getTime() - 4 * HOUR), false);
+    expect(pings).toHaveLength(1);
+    expect(pings[0]).toContain("either the market is flat or board fetches are serving stale data.");
+    expect(pings[0]).not.toContain("Action:");
+  });
+
+  it("flag ON wording names the stage and an action; OFF does not", () => {
+    const on = run(60, (now) => new Date(now.getTime() - 25 * HOUR), true).pings[0];
+    const off = run(60, (now) => new Date(now.getTime() - 25 * HOUR), false).pings[0];
+    expect(on).toContain("Action:");
+    expect(off).not.toContain("Action:");
   });
 
   it("unknown last-role time keeps the old behaviour (alert at 6)", () => {

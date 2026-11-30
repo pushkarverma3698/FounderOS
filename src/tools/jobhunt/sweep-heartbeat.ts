@@ -181,8 +181,8 @@ export function afterQuietSweep(
   arg4?: Date | string | null,
   arg5?: string | null,
   arg6?: { candidateName: string; id?: string } | null,
-  /** Newest stored role for this profile from ANY lane; absent = unknown = alert as before. */
-  lastNewRoleAt?: Date | null,
+  /** FUNNEL_ALERT_QUIET_DAY on: the newest stored role from ANY lane (null = unknown). Absent = flag off = beta behaviour. */
+  quietDay?: { readonly lastNewRoleAt: Date | null },
 ): { readonly next: HeartbeatState; readonly ping: string | null } {
   let funnel: FreeFunnel | null = null;
   let currentNow: Date;
@@ -224,10 +224,10 @@ export function afterQuietSweep(
   // would delete the alert, since a frozen board cache looks the same as a flat market. Policy: funnel-alert.ts.
   const effective = funnel ?? state.lastFunnel;
   const top = funnelClosingStage(effective);
-  if (zeroPass && !alerted && newStreak >= zeroPassThreshold(currentNow, effective, top) && !newRoleRecently(lastNewRoleAt, currentNow)) {
+  if (zeroPass && !alerted && newStreak >= zeroPassThreshold(currentNow, effective, top) && !(quietDay && newRoleRecently(quietDay.lastNewRoleAt, currentNow))) {
     return {
       next: { ...pending, zeroPassAlerted: true, lastMessageAt: currentNow.getTime() },
-      ping: formatZeroPassAlert(newStreak, effective, top, who),
+      ping: formatZeroPassAlert(newStreak, effective, top, who, quietDay !== undefined),
     };
   }
 

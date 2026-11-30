@@ -163,6 +163,7 @@ describe("runFreeSweep", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     delete profileOverride.id;
+    delete process.env["FUNNEL_ALERT_QUIET_DAY"];
     mockDigestStore.clear();
     vi.setSystemTime(SLOT_OPEN);
     // The alive-ping clock is persisted state that survives between tests.
@@ -392,6 +393,7 @@ describe("runFreeSweep", () => {
   });
 
   it("names how many boards are retired and why in the same alive ping, in one line", async () => {
+    process.env["FUNNEL_ALERT_QUIET_DAY"] = " ON ";
     await resetHeartbeat(new Date("2026-08-06T00:00:00Z"));
     vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
     mockRunFreeIngest.mockResolvedValue(
@@ -415,7 +417,36 @@ describe("runFreeSweep", () => {
     expect(saved?.retiredLineAt).toBe(new Date("2026-08-07T00:30:00Z").getTime());
   });
 
-  it("sends a non-default profile's quiet ping without the global Retired line (T-16: once a day, not once per profile)", async () => {
+  it("flag OFF: the default profile's ping carries Retired and nothing extra is persisted", async () => {
+    await resetHeartbeat(new Date("2026-08-06T00:00:00Z"));
+    vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
+    mockRunFreeIngest.mockResolvedValue(
+      result({ lines: [line({ isNew: false })], boardsPolled: 285, retired: [{ board: "workday/c", reason: "HTTP 403" }] } as never),
+    );
+    await runFreeSweep();
+    const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
+    expect(text).toContain("Retired 1 dead boards");
+    const saved = [...mockHeartbeatStore.values()][0] as Record<string, unknown>;
+    expect(saved).not.toHaveProperty("retiredLineAt");
+    expect(saved).not.toHaveProperty("zeroPassAlerted");
+  });
+
+  it("flag OFF: a non-default profile's ping also carries Retired (beta behaviour)", async () => {
+    profileOverride.id = "wife-nl-finance";
+    mockHeartbeatStore.set("wife-nl-finance", {
+      quietSweeps: 0, boardsPolled: 0, lastMessageAt: new Date("2026-08-06T00:00:00Z").getTime(), zeroPassStreak: 0, lastFunnel: null,
+    });
+    vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
+    mockRunFreeIngest.mockResolvedValue(
+      result({ lines: [line({ isNew: false })], boardsPolled: 285, retired: [{ board: "workday/c", reason: "HTTP 403" }] } as never),
+    );
+    await runFreeSweep();
+    const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
+    expect(text).toContain("Retired");
+  });
+
+  it("flag ON: sends a non-default profile's quiet ping without the global Retired line (T-16: once a day, not once per profile)", async () => {
+    process.env["FUNNEL_ALERT_QUIET_DAY"] = "on";
     profileOverride.id = "wife-nl-finance";
     mockHeartbeatStore.set("wife-nl-finance", {
       quietSweeps: 0,

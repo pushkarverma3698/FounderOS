@@ -172,7 +172,12 @@ export async function runFreeSweepForProfile(
   // half alone would have made a forty-role board import indistinguishable from
   // a dead sweep.
   if (stored.length === 0) {
-    const prior = await heartbeatFor(profile.id);
+    // FUNNEL_ALERT_QUIET_DAY, read once per sweep. Off (default) = the original alert rules, wording and retired line.
+    const quietDay = process.env["FUNNEL_ALERT_QUIET_DAY"]?.trim().toLowerCase() === "on";
+    const loaded = await heartbeatFor(profile.id);
+    // Off: ignore flags an earlier "on" run stored, so the alert-once rule is derived from the streak as before.
+    const { zeroPassAlerted: _storedAlerted, retiredLineAt: _storedRetired, ...beta } = loaded;
+    const prior: HeartbeatState = quietDay ? loaded : beta;
     const { next: stepped, ping } = afterQuietSweep(
       prior,
       result.boardsPolled,
@@ -180,14 +185,19 @@ export async function runFreeSweepForProfile(
       now,
       lastSheetLink,
       profile,
-      await lastNewRoleAt(profile.id),
+      quietDay ? { lastNewRoleAt: await lastNewRoleAt(profile.id) } : undefined,
     );
-    // One line on how many boards are retired and why (#26), at most once a day: the record is persisted with the
-    // heartbeat, so a restart does not repeat it.
     const retired = retiredLine(result.retired);
-    // The board list is global, so only the default profile's ping carries it: one line a day, not one per profile.
-    const withRetired = ping !== null && profile.id === DEFAULT_PROFILE_ID && retired !== "" && retiredLineDue(prior.retiredLineAt, now);
-    await saveLaneHeartbeat(profile.id, withRetired ? { ...stepped, retiredLineAt: now.getTime() } : stepped);
+    // On: one line a day (#26), only on the default profile's ping (the board list is global), persisted so a
+    // restart does not repeat it. Off: the line rides every ping of every profile.
+    const withRetired =
+      ping !== null &&
+      retired !== "" &&
+      (!quietDay || (profile.id === DEFAULT_PROFILE_ID && retiredLineDue(prior.retiredLineAt, now)));
+    // Off persists neither extra key: the saved row is exactly what beta saved.
+    const { zeroPassAlerted: _a, retiredLineAt: _r, ...plain } = stepped;
+    const toSave: HeartbeatState = !quietDay ? plain : withRetired ? { ...stepped, retiredLineAt: now.getTime() } : stepped;
+    await saveLaneHeartbeat(profile.id, toSave);
     if (ping !== null) await sendLaneOps(withRetired ? `${ping}\n${esc(retired)}` : ping);
     return;
   }
