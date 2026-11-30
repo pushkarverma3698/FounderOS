@@ -4,6 +4,8 @@
  * Commands only. The job commands, their wife_ aliases, /start, /commands and the
  * jh: buttons. There is no kernel behind it any more, so free text gets a one-line
  * hint instead of a model turn, and an unknown /command says so instead of going silent.
+ * The founder's own DM text is written to the shared Telegram log (noteFounderText), where
+ * the morning telegram-triage routine files it as a tracker card. Group text never is.
  *
  * Access rules are unchanged from the retired gateway (chat-access.ts): strangers are
  * dropped and logged, a group hears only messages addressed to the bot, and a sender
@@ -12,6 +14,7 @@
 import { Bot, type Context } from "grammy";
 import { env } from "../core/config.js";
 import { logger } from "../infra/logger.js";
+import { installScreenCapture, noteFounderText } from "../infra/screen-log.js";
 import { resolveJobsBotToken } from "../infra/jobs-bot-token.js";
 import { handleDraft, handleApplied } from "../gateway/jobhunt-commands.js";
 import { handleAutoApply, tryHandlePendingApplyReply } from "../gateway/auto-apply.js";
@@ -63,6 +66,13 @@ const jobsDeps: JobsViewDeps = {
   lastFreshView: async (profileId) => (await import("../db/job-heartbeat-queries.js")).lastFreshView(profileId),
   recordFreshView: async (profileId, at) => (await import("../db/job-heartbeat-queries.js")).recordFreshView(profileId, at),
 };
+
+/** The reply to text no handler took. `noted`: the founder's line reached the log the morning triage reads. */
+export function unhandledTextReply(typed: string, isCommand: boolean, noted: boolean): string {
+  if (isCommand) return `${typed} isn't a command I know. /commands lists them.`;
+  if (noted) return "Noted. The morning triage turns it into a tracker task. Job commands: /fresh, /jobs, /draft 1, or /commands.";
+  return "I answer job commands only, for example /fresh, /jobs or /draft 1. /commands lists them.";
+}
 
 async function replyHelp(ctx: Context): Promise<void> {
   for (const part of buildCommandsHelp()) await ctx.reply(part, { parse_mode: "HTML" });
@@ -140,11 +150,10 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
     // Registered commands never reach here, so a /word is one that does not exist. Silence would read as a dead bot.
     const typed = text.trim().split(/\s+/)[0] ?? "";
     const isCommand = commandName(text, ctx.me.username) !== null;
-    await ctx.reply(
-      isCommand
-        ? `${typed} isn't a command I know. /commands lists them.`
-        : "I answer job commands only, for example /fresh, /jobs or /draft 1. /commands lists them.",
-    );
+    // Only his own DM: the family group's talk is not the triage's to read.
+    const founderDm = ctx.chat?.type === "private" && ctx.from !== undefined && String(ctx.from.id) === access.ownerUserId;
+    const noted = founderDm && (await noteFounderText({ chat: String(ctx.chat!.id), text, mid: ctx.message?.message_id }));
+    await ctx.reply(unhandledTextReply(typed, isCommand, noted));
   });
 
   bot.on("callback_query:data", async (ctx: Context) => {
@@ -202,6 +211,7 @@ let _bot: Bot | undefined;
 
 export async function startJobsBot(): Promise<void> {
   _bot = new Bot(resolveJobsBotToken().token);
+  installScreenCapture(_bot.api, "bot"); // its replies (ctx.reply) go through this Api, not telegram-send's
   registerJobsHandlers(_bot);
   await publishCommandMenu(_bot);
   await publishApplyMenuButton(_bot.api);
