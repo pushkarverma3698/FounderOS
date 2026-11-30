@@ -134,6 +134,7 @@ describe("resume fallback chain", () => {
 });
 
 describe("aggregator rows (T-17)", () => {
+  const ON = { SHADOW_RESOLVE_AGGREGATORS: "on" };
   const ARB = "https://www.arbeitnow.com/jobs/companies/acme/engineer-berlin-1";
   const HIM = "https://himalayas.app/companies/acme/jobs/research-scientist?utm_source=api";
 
@@ -141,7 +142,7 @@ describe("aggregator rows (T-17)", () => {
     const resolveUrl = vi.fn(async () => "https://jobs.lever.co/acme/123");
     const setUrl = vi.fn(async () => undefined);
     const { d, prepare, record } = deps({ p1: [mk("r1", ARB)] }, { resolveUrl, setUrl });
-    const out = await runShadowApply(d, {});
+    const out = await runShadowApply(d, ON);
     expect(setUrl).toHaveBeenCalledWith("r1", "https://jobs.lever.co/acme/123");
     expect(prepare.mock.calls[0]?.[0]).toBe("https://jobs.lever.co/acme/123");
     expect(record).toHaveBeenCalledTimes(1);
@@ -153,7 +154,7 @@ describe("aggregator rows (T-17)", () => {
     const resolveUrl = vi.fn(async (u: string) => u);
     const tailorRow = vi.fn(async () => null);
     const { d, prepare, record, send } = deps({ p1: [mk("h1", HIM)] }, { resolveUrl, tailorRow });
-    const out = await runShadowApply(d, {});
+    const out = await runShadowApply(d, ON);
     expect(prepare).not.toHaveBeenCalled();
     expect(tailorRow).not.toHaveBeenCalled();
     expect(record).toHaveBeenCalledTimes(1);
@@ -171,13 +172,13 @@ describe("aggregator rows (T-17)", () => {
 
   it("prints the resolved and dropped counts in the summary", async () => {
     const { d, send } = deps({ p1: [mk("h1", HIM), mk("r1", ARB)] }, { resolveUrl: async (u) => (u === ARB ? "https://jobs.lever.co/acme/1" : u), setUrl: async () => undefined });
-    await runShadowApply(d, {});
+    await runShadowApply(d, ON);
     expect(send.mock.calls.map((c) => String((c as unknown[])[0] ?? ""))).toContain("Aggregator rows: 1 resolved to an employer form, 1 left out (no employer link).");
   });
 
   it("drops a Jobicy row without fetching anything", async () => {
     const { d, record } = deps({ p1: [mk("j1", "https://jobicy.com/jobs/123-x")] }, { resolveUrl: async (u) => u });
-    const out = await runShadowApply(d, {});
+    const out = await runShadowApply(d, ON);
     expect(out.dropped).toBe(1);
     expect(record).toHaveBeenCalledTimes(1);
   });
@@ -185,7 +186,24 @@ describe("aggregator rows (T-17)", () => {
   it("leaves non-aggregator rows alone", async () => {
     const resolveUrl = vi.fn(async (u: string) => u);
     const { d } = deps({ p1: [mk("l1", "https://jobs.lever.co/x/1")] }, { resolveUrl });
-    await runShadowApply(d, {});
+    await runShadowApply(d, ON);
     expect(resolveUrl).not.toHaveBeenCalled();
+  });
+
+  it("flag OFF (default): Arbeitnow, Himalayas and Jobicy rows are routed as before, nothing resolved, stored or counted", async () => {
+    const resolveUrl = vi.fn(async () => "https://jobs.lever.co/acme/123");
+    const setUrl = vi.fn(async () => undefined);
+    const rows = [mk("a1", ARB), mk("h1", HIM), mk("j1", "https://jobicy.com/jobs/123-x")];
+    const { d, prepare, record, send } = deps({ p1: rows }, { resolveUrl, setUrl });
+    const out = await runShadowApply(d, {});
+    expect(resolveUrl).not.toHaveBeenCalled();
+    expect(setUrl).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(record).toHaveBeenCalledTimes(3);
+    expect(out.routed).toHaveLength(3);
+    expect(out.routed.every((r) => r.lane === "hand_off" && /aggregator page/i.test(r.reason))).toBe(true);
+    expect(out.resolved + out.dropped).toBe(0);
+    const sent = send.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(sent.some((m) => m.includes("Aggregator rows:"))).toBe(false);
   });
 });

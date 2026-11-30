@@ -199,7 +199,10 @@ export interface ShadowOutcome {
 const isAggregatorUrl = (url: string | null): boolean => !!url && (isArbeitnowUrl(url) || hasNoEmployerLink(url));
 const NO_LINK_REASON = "No employer link found: the aggregator page gave none (or could not be read); left out before tailoring";
 
-/** Default OFF: a resolved aggregator row may duplicate a direct row, and the send guards are keyed by row id, not employer URL. */
+/** Default OFF: with it off the pass behaves exactly as before T-17 (no resolve, no stored URL, no drop, no count line). */
+export const resolveAggregatorsOn = (env: NodeJS.ProcessEnv): boolean => (env["SHADOW_RESOLVE_AGGREGATORS"] ?? "").trim().toLowerCase() === "on";
+
+/** Default OFF, and only effective with SHADOW_RESOLVE_AGGREGATORS on: a resolved aggregator row may duplicate a direct row, and the send guards are keyed by row id, not employer URL. */
 export const resolvedAutoSendOn = (env: NodeJS.ProcessEnv): boolean => (env["AUTO_APPLY_SEND_RESOLVED"] ?? "").trim().toLowerCase() === "on";
 
 /** The row with its employer URL when the aggregator gives one; null when it is still an aggregator page. Never guesses a URL. */
@@ -229,10 +232,11 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const dossier = await deps.loadDossier(profile.id);
     const now = deps.now();
     const rows: ShadowRow[] = [];
+    const resolveOn = resolveAggregatorsOn(env);
     const claimed = new Set<string>();
     const fromAggregator = new Set<string>();
     for (const candidate of selectShadowBatch(await deps.candidates(profile.id, now), now, cap - opened)) {
-      if (!isAggregatorUrl(candidate.url)) {
+      if (!resolveOn || !isAggregatorUrl(candidate.url)) {
         rows.push(candidate);
         continue;
       }
