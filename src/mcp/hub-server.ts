@@ -22,6 +22,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { BRAIN_TOOLS, callBrainTool, formatError, type McpToolResult } from "./brain-tools.js";
 import { GOOGLE_TOOLS, callGoogleTool, type GoogleDeps } from "./hub-google.js";
 import { BRIDGE_TOOLS, callBridgeTool, type BridgeDeps } from "./hub-bridge.js";
+import { JOBHUNT_TOOLS, callJobhuntTool, jobhuntToolsEnabled, type JobhuntDeps } from "./jobhunt-tools.js";
 
 export const HUB_SCOPES = ["all", "brain"] as const;
 export type HubScope = (typeof HUB_SCOPES)[number];
@@ -33,8 +34,10 @@ export function parseHubScope(raw: string | undefined): HubScope {
   throw new Error(`HUB_SCOPE must be one of ${HUB_SCOPES.join(", ")}; got "${raw}".`);
 }
 
-export function hubTools(scope: HubScope) {
-  return scope === "brain" ? [...BRAIN_TOOLS] : [...BRAIN_TOOLS, ...GOOGLE_TOOLS, ...BRIDGE_TOOLS];
+/** `jobhunt` defaults to the JOBHUNT_MCP_TOOLS flag (off); the brain-only scope never gets those tools. */
+export function hubTools(scope: HubScope, jobhunt: boolean = jobhuntToolsEnabled(scope)) {
+  if (scope === "brain") return [...BRAIN_TOOLS];
+  return [...BRAIN_TOOLS, ...GOOGLE_TOOLS, ...BRIDGE_TOOLS, ...(jobhunt ? JOBHUNT_TOOLS : [])];
 }
 
 const INSTRUCTIONS: Record<HubScope, string> = {
@@ -52,10 +55,13 @@ interface HubOptions {
   scope: HubScope;
   google?: GoogleDeps;
   bridge?: BridgeDeps;
+  /** Overrides the JOBHUNT_MCP_TOOLS flag (tests). */
+  jobhunt?: boolean;
+  jobhuntDeps?: JobhuntDeps;
 }
 
 export function buildHubServer(opts: HubOptions): Server {
-  const tools = hubTools(opts.scope);
+  const tools = hubTools(opts.scope, opts.jobhunt ?? jobhuntToolsEnabled(opts.scope));
   const allowed = new Set(tools.map((t) => t.name));
   const server = new Server(
     { name: "founderos-hub", version: "1.0.0" },
@@ -71,6 +77,7 @@ export function buildHubServer(opts: HubOptions): Server {
     const result: McpToolResult | null =
       (await callBrainTool(name, args)) ??
       (await callGoogleTool(name, args, opts.google)) ??
+      (await callJobhuntTool(name, args, opts.jobhuntDeps)) ??
       (await callBridgeTool(name, args, opts.bridge));
     return result ?? formatError(`Unknown tool: ${name}`);
   });
