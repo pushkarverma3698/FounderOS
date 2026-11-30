@@ -20,6 +20,25 @@ export const ZERO_PASS_STREAK_THRESHOLD = 6;
 /** Same, on Saturday/Sunday Amsterdam time: 18 sweeps = 9 h. */
 export const WEEKEND_ZERO_PASS_STREAK_THRESHOLD = ZERO_PASS_STREAK_THRESHOLD * 3;
 
+/**
+ * A streak alerts only when no role reached screening, through ANY lane, for this long.
+ * 2026-11-23..30: 20 alerts in 8 days, all "6 sweeps" (3 h), while the same lanes posted 16, 2 and 1 new roles
+ * in the group digest. Three hours without a posting is an ordinary night; a day without one is not.
+ */
+export const NEW_ROLE_QUIET_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** The "Retired N dead boards" line rides on at most one ping a day (it repeated 73 times in 30 days). */
+export const RETIRED_LINE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** True when a role was stored inside the window. Unknown (null/undefined) is never read as "recent": the alert stays. */
+export function newRoleRecently(lastNewRoleAt: Date | null | undefined, now: Date): boolean {
+  return !!lastNewRoleAt && now.getTime() - lastNewRoleAt.getTime() < NEW_ROLE_QUIET_WINDOW_MS;
+}
+
+/** True when the retired-boards line has not gone out in the last day (epoch ms, or absent). */
+export function retiredLineDue(lastAt: number | undefined, now: Date): boolean {
+  return lastAt === undefined || now.getTime() - lastAt >= RETIRED_LINE_INTERVAL_MS;
+}
+
 /** Closing stages that mean a bug, not a quiet market. */
 const STRUCTURAL_STAGES = new Set(["no body description", "undated publication"]);
 /**
@@ -63,6 +82,8 @@ export function formatZeroPassAlert(
   funnel: FreeFunnel | null | undefined,
   top: { reason: string; count: number } | null,
   who: string,
+  /** FUNNEL_ALERT_QUIET_DAY on: stage + Action wording. Off: the original text. */
+  quietDay = false,
 ): string {
   if (boardsHealthy(funnel, top)) {
     const hours = streak / 2;
@@ -71,8 +92,12 @@ export function formatZeroPassAlert(
   const dropClause = top ? ` (the last ${top.count} died at: ${top.reason})` : "";
   // A dedup-only streak does not support "restricted or closed", but is not proof
   // of health either: a frozen board cache looks the same. The alert still fires.
-  const diagnosis =
-    top?.reason === "already known in tracker"
+  const known = top?.reason === "already known in tracker";
+  const diagnosis = quietDay
+    ? known
+      ? "No NEW postings reached screening in a day, on any lane. Either the market is flat or board fetches are serving stale data. Action: open /jobs; if it shows nothing new either, check the board fetch lane."
+      : `The funnel may be restricted or closed (stage: ${top?.reason ?? "unknown"}). Action: check the board fetch logs for that stage.`
+    : known
       ? "No NEW postings reached screening — either the market is flat or board fetches are serving stale data."
       : "The funnel may be restricted or closed.";
   return (
