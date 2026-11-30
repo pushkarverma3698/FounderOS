@@ -25,7 +25,7 @@ import { childLogger } from "../../infra/logger.js";
 import { matchSponsor, type SponsorMatch } from "./sponsor-match.js";
 import { getSponsorRegister, registerStaleness } from "./sponsor-registry.js";
 import { extractPostingFacts, type PostingRoute } from "./extract.js";
-import { countryFromLocation, type PostingCountry } from "./country.js";
+import { countryFromLocation, type PostingCountry } from "./country.js"; import { normaliseEmployerName } from "./employer-name.js";
 import { screenIndianPay, inrFloorFor } from "./pay-india.js";
 import { basesForPosting, gateProfile, isLiveBasis, nonLiveBasisRejectGate } from "./permit-routes.js";
 import { remoteScope, routeForScope } from "./remote-scope.js";
@@ -158,7 +158,7 @@ export type ScreenOutcome =
  */
 export async function screenPosting(input: PostingInput): Promise<ScreenOutcome> {
   const profile = input.profile ?? getProfile();
-  const company = input.company.trim();
+  const company = normaliseEmployerName(input.company, input.url);
   const title = input.title.trim();
   if (company.length === 0 || title.length === 0) {
     return { kind: "error", message: "screen_job needs both a company and a title." };
