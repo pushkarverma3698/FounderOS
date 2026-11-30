@@ -229,14 +229,17 @@ interface TransformableApi {
   config?: { use?: (t: Transformer) => void };
 }
 
-/** Log every successful send on this Bot API, except those inside screenQuiet. */
-export function installScreenCapture(api: TransformableApi, src: string, file: string | null = screenLogFile()): void {
-  if (!file || typeof api?.config?.use !== "function") return; // a mocked grammy has no transformer hook
+/**
+ * Log every successful send on this Bot API, except those inside screenQuiet. Without an explicit
+ * `file` the target is resolved per send, so a shared log folder created after boot is picked up.
+ */
+export function installScreenCapture(api: TransformableApi, src: string, file?: string | null): void {
+  if (file === null || typeof api?.config?.use !== "function") return; // a mocked grammy has no transformer hook
   const capture: Transformer = async (prev, method, payload, signal) => {
     const res = await prev(method, payload, signal);
     if (res.ok && !quiet.getStore()) {
       const entry = screenEntryFromCall(method, payload, res.result, src);
-      if (entry) await appendScreenEntry(entry, file);
+      if (entry) await appendScreenEntry(entry, file ?? screenLogFile());
     }
     return res;
   };
