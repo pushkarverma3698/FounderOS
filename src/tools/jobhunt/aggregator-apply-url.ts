@@ -41,6 +41,11 @@ function isHimalayasUrl(url: string): boolean {
   return host !== null && HIMALAYAS_HOST.test(host);
 }
 
+export function isJobicyUrl(url: string): boolean {
+  const host = hostOf(url);
+  return host !== null && JOBICY_HOST.test(host);
+}
+
 /** True for a Himalayas or Jobicy page: the role has no employer form to prepare or open. */
 export function hasNoEmployerLink(url: string | null | undefined): boolean {
   const host = url ? hostOf(url) : null;

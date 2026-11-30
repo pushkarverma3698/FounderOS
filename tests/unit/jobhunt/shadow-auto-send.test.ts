@@ -111,3 +111,43 @@ describe("shadow pass auto-send hand-off", () => {
     expect(out.routed).toHaveLength(1);
   });
 });
+
+describe("resolved aggregator rows and auto-send (T-17)", () => {
+  const resolvedRow = (): ShadowRow => ({ ...mk("r"), url: "https://www.arbeitnow.com/jobs/companies/acme/x-1" });
+  const resolve = { resolveUrl: async () => "https://jobs.lever.co/acme/1", setUrl: async () => undefined };
+
+  it("flag off (default): resolved, prepared and recorded, but never auto-sent", async () => {
+    const t = setup([resolvedRow()], clean);
+    const out = await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(t.send).not.toHaveBeenCalled();
+    expect(t.d.prepare).toHaveBeenCalledTimes(1);
+    expect(out.routed[0]?.reason).toContain("not auto-sent: resolved from an aggregator");
+    expect(JSON.stringify(t.record.mock.calls)).toContain("resolved from an aggregator");
+  });
+  it("flag on: today's auto-send rules apply", async () => {
+    const t = setup([resolvedRow()], clean);
+    const out = await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on", AUTO_APPLY_SEND_RESOLVED: "on" });
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(out.routed[0]?.reason).toContain("auto-sent: confirmed");
+  });
+  it("a direct row is unaffected by the flag", async () => {
+    const t = setup([mk("d")], clean);
+    await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(t.send).toHaveBeenCalledTimes(1);
+  });
+  it("claim lost: no resolve, no setUrl, no record", async () => {
+    const t = setup([resolvedRow()], clean);
+    const resolveUrl = vi.fn(async () => "https://jobs.lever.co/acme/1");
+    const setUrl = vi.fn(async () => undefined);
+    await runShadowApply({ ...t.d, claim: async () => false, resolveUrl, setUrl }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(resolveUrl).not.toHaveBeenCalled();
+    expect(setUrl).not.toHaveBeenCalled();
+    expect(t.record).not.toHaveBeenCalled();
+  });
+  it("claims an aggregator row exactly once", async () => {
+    const t = setup([resolvedRow()], clean);
+    const claim = vi.fn(async () => true);
+    await runShadowApply({ ...t.d, claim, ...resolve }, { SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+});

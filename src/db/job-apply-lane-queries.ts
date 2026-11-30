@@ -55,6 +55,11 @@ export async function recordLane(id: string, lane: string, reason: string, now: 
     .where(eq(jobApplications.id, id));
 }
 
+/** Replace an aggregator URL with the employer's own apply URL (T-17). */
+export async function recordRowUrl(id: string, url: string): Promise<void> {
+  await getDb().update(jobApplications).set({ url }).where(eq(jobApplications.id, id));
+}
+
 /** Store the ATS fit + tailoring result. Written once per row; its presence is the "already tried" marker. */
 export async function recordAts(id: string, atsJson: string): Promise<void> {
   await getDb().update(jobApplications).set({ ats_json: atsJson }).where(eq(jobApplications.id, id));
