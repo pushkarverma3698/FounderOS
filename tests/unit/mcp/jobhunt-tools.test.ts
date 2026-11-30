@@ -88,6 +88,14 @@ describe("jobhunt tools", () => {
     expect(text(await call("jobhunt_shortlist", {}, deps({ shortlist: async () => [] })))).toBe("The shortlist is empty.");
   });
 
+  it("shortlist uses the default 15 when limit is not a number (null, empty, false)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => row({ company: `C${i}` }));
+    for (const limit of [null, "", false]) {
+      const t = text(await call("jobhunt_shortlist", { limit }, deps({ shortlist: async () => many })));
+      expect(t.split("\n")).toHaveLength(15);
+    }
+  });
+
   it("hand-offs lists only roles waiting on him, with the reason", async () => {
     const t = text(await call("jobhunt_handoffs", {}));
     expect(t).toContain("Beta");
