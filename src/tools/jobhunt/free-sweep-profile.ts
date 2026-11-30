@@ -185,7 +185,8 @@ export async function runFreeSweepForProfile(
     // One line on how many boards are retired and why (#26), at most once a day: the record is persisted with the
     // heartbeat, so a restart does not repeat it.
     const retired = retiredLine(result.retired);
-    const withRetired = ping !== null && retired !== "" && retiredLineDue(prior.retiredLineAt, now);
+    // The board list is global, so only the default profile's ping carries it: one line a day, not one per profile.
+    const withRetired = ping !== null && profile.id === DEFAULT_PROFILE_ID && retired !== "" && retiredLineDue(prior.retiredLineAt, now);
     await saveLaneHeartbeat(profile.id, withRetired ? { ...stepped, retiredLineAt: now.getTime() } : stepped);
     if (ping !== null) await sendLaneOps(withRetired ? `${ping}\n${esc(retired)}` : ping);
     return;
