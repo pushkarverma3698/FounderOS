@@ -5,7 +5,10 @@
  */
 
 const PLACEHOLDER = /^(.*?)_Managed_Posts$/i;
-const REG_ID = /^(?=[0-9A-Z]*\d)[0-9A-Z]{6,}\s+(?=\S)/i;
+// A registration id is digit-led (Singapore UEN "200510503Z"), so "1Password Inc" keeps its name.
+const REG_ID = /^\d{6,}[A-Z]{0,2}\s+(?=\S)/i;
+// Path segments that are routing, not a board slug (apply.workable.com/j/<id>, boards.greenhouse.io/embed/...).
+const NOT_A_SLUG = new Set(["j", "jobs", "embed", "job_app", "careers"]);
 const ATS_HOSTS = /(?:^|\.)(?:greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com)$/i;
 const MULTI_PART_SUFFIX = new Set(["co", "com", "org", "net", "gov", "ac"]);
 
@@ -29,7 +32,7 @@ function nameFromUrl(url: string | null | undefined): string | null {
   if (/(?:^|\.)(?:arbeitnow|himalayas|jobicy)\./.test(host)) return null;
   if (ATS_HOSTS.test(host)) {
     const slug = u.pathname.split("/").find((s) => s.length > 0);
-    return slug ? titleCase(slug) : null;
+    return slug && !NOT_A_SLUG.has(slug.toLowerCase()) ? titleCase(slug) : null;
   }
   const labels = host.split(".");
   if (labels.length < 2) return null;

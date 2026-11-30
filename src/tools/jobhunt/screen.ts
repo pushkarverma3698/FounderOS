@@ -1,7 +1,5 @@
 /**
- * FounderOS — screen_job tool
- * ===========================
- * The gate the whole NL entry campaign hangs off
+ * screen_job: the gate the whole NL entry campaign hangs off
  * (docs/strategy/09-NL-ENTRY-CAMPAIGN.md §3). It applies the deterministic
  * filters to one posting BEFORE any model spend or founder attention, and
  * records the verdict in `job_applications`.
@@ -25,7 +23,8 @@ import { childLogger } from "../../infra/logger.js";
 import { matchSponsor, type SponsorMatch } from "./sponsor-match.js";
 import { getSponsorRegister, registerStaleness } from "./sponsor-registry.js";
 import { extractPostingFacts, type PostingRoute } from "./extract.js";
-import { countryFromLocation, type PostingCountry } from "./country.js"; import { normaliseEmployerName } from "./employer-name.js";
+import { countryFromLocation, type PostingCountry } from "./country.js";
+import { normaliseEmployerName } from "./employer-name.js";
 import { screenIndianPay, inrFloorFor } from "./pay-india.js";
 import { basesForPosting, gateProfile, isLiveBasis, nonLiveBasisRejectGate } from "./permit-routes.js";
 import { remoteScope, routeForScope } from "./remote-scope.js";

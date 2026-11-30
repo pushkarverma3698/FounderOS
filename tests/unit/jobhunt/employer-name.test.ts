@@ -24,4 +24,9 @@ describe("normaliseEmployerName", () => {
     expect(normaliseEmployerName("_Managed_Posts", null)).toBe("_Managed_Posts");
     expect(normaliseEmployerName("200510503Z")).toBe("200510503Z");
   });
+  it("keeps a digit-led brand name and skips routing segments on ATS hosts", () => {
+    expect(normaliseEmployerName("1Password Inc")).toBe("1Password Inc");
+    expect(normaliseEmployerName("Acme_Managed_Posts", "https://apply.workable.com/j/FB4C6D1E7A")).toBe("Acme");
+    expect(normaliseEmployerName("Acme_Managed_Posts", "https://boards.greenhouse.io/embed/job_app?for=x")).toBe("Acme");
+  });
 });
