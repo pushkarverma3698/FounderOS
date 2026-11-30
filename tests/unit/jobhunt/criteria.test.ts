@@ -10,6 +10,7 @@
 import { describe, it, expect } from "vitest";
 import {
   criterionOn,
+  criteriaCoverAhead,
   bandOn,
   bandExpiryDate,
   FOUNDER_DOB,
@@ -69,5 +70,17 @@ describe("criterionOn", () => {
 
   it("carries a human-readable basis for evidence strings", () => {
     expect(criterionOn(at("2026-07-29"))!.basis).toContain("4357");
+  });
+});
+
+describe("criteriaCoverAhead (guard: table must cover today + 21 days)", () => {
+  it("stays green on 2026-12-10 (window still covers 2026-12-31)", () => {
+    expect(criteriaCoverAhead(at("2026-12-10"))).toBe(true);
+  });
+  it("goes red on 2026-12-11 until a 2027 row is added", () => {
+    expect(criteriaCoverAhead(at("2026-12-11"))).toBe(false);
+  });
+  it("covers today + 21 days on the real clock", () => {
+    expect(criteriaCoverAhead(new Date())).toBe(true);
   });
 });
