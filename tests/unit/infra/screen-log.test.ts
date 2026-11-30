@@ -211,20 +211,23 @@ describe("installScreenCapture", () => {
     const shared = join(dir, "telegram");
     const saved = process.env["TELEGRAM_LOG_DIR"];
     const savedFile = process.env["FOUNDEROS_SCREEN_LOG"];
-    delete process.env["FOUNDEROS_SCREEN_LOG"];
-    process.env["TELEGRAM_LOG_DIR"] = shared;
+    process.env["FOUNDEROS_SCREEN_LOG"] = file; // the boot-time log: a non-null path at install
     try {
       const fake = fakeApi();
       installScreenCapture(fake.api, "bot");
       await fake.call("sendMessage", { chat_id: 111, text: "before" }, { ok: true, result: { message_id: 1 } });
-      expect(existsSync(shared)).toBe(false);
+      expect(readFileSync(file, "utf8")).toContain('"text":"before"');
+      delete process.env["FOUNDEROS_SCREEN_LOG"];
+      process.env["TELEGRAM_LOG_DIR"] = shared;
       mkdirSync(shared);
       await fake.call("sendMessage", { chat_id: 111, text: "after" }, { ok: true, result: { message_id: 2 } });
       expect(readFileSync(join(shared, "founderos.jsonl"), "utf8")).toContain('"text":"after"');
+      expect(readFileSync(file, "utf8")).not.toContain('"text":"after"');
     } finally {
       if (saved === undefined) delete process.env["TELEGRAM_LOG_DIR"];
       else process.env["TELEGRAM_LOG_DIR"] = saved;
-      if (savedFile !== undefined) process.env["FOUNDEROS_SCREEN_LOG"] = savedFile;
+      if (savedFile === undefined) delete process.env["FOUNDEROS_SCREEN_LOG"];
+      else process.env["FOUNDEROS_SCREEN_LOG"] = savedFile;
     }
   });
 
