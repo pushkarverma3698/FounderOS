@@ -24,7 +24,7 @@ import { profileSelector } from "./profile-config.js";
 import { dedupeKey } from "./filters.js";
 import type { IngestLine } from "./ingest-batch.js";
 import type { FreeFunnel } from "./free-ingest.js";
-import { ZERO_PASS_STREAK_THRESHOLD, formatZeroPassAlert, zeroPassThreshold } from "./funnel-alert.js";
+import { ZERO_PASS_STREAK_THRESHOLD, formatZeroPassAlert, newRoleRecently, zeroPassThreshold } from "./funnel-alert.js";
 
 /** How long a quiet lane may go without saying anything at all. 24 h since 2026-11-07 (was 3 h): the audit found
  * about 5 quiet pings a day. A stopped lane still shows within a day; the funnel alert still fires at once. */
@@ -115,6 +115,8 @@ export interface HeartbeatState {
   readonly lastFunnel: FreeFunnel | null;
   /** The streak's alert was already sent. Absent on old rows: a streak >= 6 then counts as sent. */
   readonly zeroPassAlerted?: boolean;
+  /** When the retired-boards line last went out, epoch ms; persisted so a restart does not repeat it. */
+  readonly retiredLineAt?: number;
 }
 
 export function initialHeartbeat(now: Date): HeartbeatState {
@@ -179,6 +181,8 @@ export function afterQuietSweep(
   arg4?: Date | string | null,
   arg5?: string | null,
   arg6?: { candidateName: string; id?: string } | null,
+  /** Newest stored role for this profile from ANY lane; absent = unknown = alert as before. */
+  lastNewRoleAt?: Date | null,
 ): { readonly next: HeartbeatState; readonly ping: string | null } {
   let funnel: FreeFunnel | null = null;
   let currentNow: Date;
@@ -209,6 +213,7 @@ export function afterQuietSweep(
     zeroPassStreak: newStreak,
     lastFunnel: funnel ?? state.lastFunnel,
     zeroPassAlerted: zeroPass ? alerted : false,
+    ...(state.retiredLineAt === undefined ? {} : { retiredLineAt: state.retiredLineAt }),
   };
 
   const who = profile?.candidateName ? ` for ${esc(profile.candidateName)}` : "";
@@ -219,7 +224,7 @@ export function afterQuietSweep(
   // would delete the alert, since a frozen board cache looks the same as a flat market. Policy: funnel-alert.ts.
   const effective = funnel ?? state.lastFunnel;
   const top = funnelClosingStage(effective);
-  if (zeroPass && !alerted && newStreak >= zeroPassThreshold(currentNow, effective, top)) {
+  if (zeroPass && !alerted && newStreak >= zeroPassThreshold(currentNow, effective, top) && !newRoleRecently(lastNewRoleAt, currentNow)) {
     return {
       next: { ...pending, zeroPassAlerted: true, lastMessageAt: currentNow.getTime() },
       ping: formatZeroPassAlert(newStreak, effective, top, who),
@@ -243,7 +248,7 @@ export function afterQuietSweep(
     // window where Pushkar's lane passed 83 genuine new roles. A closed funnel
     // is one event and gets one alert; only a sweep that actually passes
     // something (`zeroPass === false`, at the top of this function) reopens it.
-    next: { ...initialHeartbeat(currentNow), zeroPassStreak: newStreak, lastFunnel: pending.lastFunnel, zeroPassAlerted: alerted },
+    next: { ...initialHeartbeat(currentNow), zeroPassStreak: newStreak, lastFunnel: pending.lastFunnel, zeroPassAlerted: alerted, ...(state.retiredLineAt === undefined ? {} : { retiredLineAt: state.retiredLineAt }) },
     ping: formatAlivePing(pending, sheetLink, profile),
   };
 }

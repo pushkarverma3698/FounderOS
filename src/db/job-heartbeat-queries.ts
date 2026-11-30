@@ -7,18 +7,30 @@
  * table rather than the in-process Map it replaced.
  */
 
-import { eq } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { getDb } from "./client.js";
-import { jobLaneHeartbeats, type JobLaneHeartbeat } from "./schema.js";
+import { jobApplications, jobLaneHeartbeats, type JobLaneHeartbeat } from "./schema.js";
 import type { HeartbeatState } from "../tools/jobhunt/sweep-heartbeat.js";
 
-function toState(row: JobLaneHeartbeat): HeartbeatState {
+/**
+ * Two flags ride inside the last_funnel jsonb under underscore keys, so no schema migration is needed:
+ * `_alerted` (this streak's alert was sent) and `_retiredAt` (epoch ms of the last retired-boards line).
+ * Before this, the sent flag was not stored and a reload guessed it from streak >= 6.
+ */
+const ALERTED_KEY = "_alerted";
+const RETIRED_KEY = "_retiredAt";
+
+export function toState(row: JobLaneHeartbeat): HeartbeatState {
+  const raw = (row.last_funnel ?? {}) as Record<string, number | null>;
+  const { [ALERTED_KEY]: alerted, [RETIRED_KEY]: retiredAt, ...funnel } = raw;
   return {
+    ...(alerted === undefined || alerted === null ? {} : { zeroPassAlerted: alerted === 1 }),
+    ...(typeof retiredAt === "number" ? { retiredLineAt: retiredAt } : {}),
     quietSweeps: row.quiet_sweeps,
     boardsPolled: row.boards_polled,
     lastMessageAt: row.last_message_at.getTime(),
     zeroPassStreak: row.zero_pass_streak,
-    lastFunnel: (row.last_funnel as HeartbeatState["lastFunnel"]) ?? null,
+    lastFunnel: Object.keys(funnel).length > 0 ? (funnel as unknown as HeartbeatState["lastFunnel"]) : null,
   };
 }
 
@@ -31,6 +43,27 @@ export async function loadLaneHeartbeat(profileId: string): Promise<HeartbeatSta
     .where(eq(jobLaneHeartbeats.profile_id, profileId))
     .limit(1);
   return row ? toState(row) : null;
+}
+
+export function packFunnel(state: HeartbeatState): Record<string, number | null> | null {
+  const extras: Record<string, number | null> = {};
+  if (state.zeroPassAlerted !== undefined) extras[ALERTED_KEY] = state.zeroPassAlerted ? 1 : 0;
+  if (state.retiredLineAt !== undefined) extras[RETIRED_KEY] = state.retiredLineAt;
+  const base = state.lastFunnel as Record<string, number | null> | null;
+  return base === null && Object.keys(extras).length === 0 ? null : { ...(base ?? {}), ...extras };
+}
+
+/**
+ * Newest stored role for a candidate from any lane (free, paid, manual), or null. A row exists once a
+ * posting reached screening, so this is the "new role" the digest and the funnel alert must agree on.
+ */
+export async function lastNewRoleAt(profileId: string): Promise<Date | null> {
+  const db = getDb();
+  const [row] = await db
+    .select({ at: max(jobApplications.created_at) })
+    .from(jobApplications)
+    .where(eq(jobApplications.profile_id, profileId));
+  return row?.at ?? null;
 }
 
 /** Upsert — one row per profile, always the latest state. */
@@ -48,7 +81,7 @@ export async function saveLaneHeartbeat(profileId: string, state: HeartbeatState
       // column's $type is the open Record<string, number | null> shape every
       // caller of this table can share. Every FreeFunnel value is a plain
       // number, so this is a safe widening, not an unsafe cast.
-      last_funnel: state.lastFunnel as Record<string, number | null> | null,
+      last_funnel: packFunnel(state),
       updated_at: new Date(),
     })
     .onConflictDoUpdate({
@@ -58,7 +91,7 @@ export async function saveLaneHeartbeat(profileId: string, state: HeartbeatState
         boards_polled: state.boardsPolled,
         last_message_at: new Date(state.lastMessageAt),
         zero_pass_streak: state.zeroPassStreak,
-        last_funnel: state.lastFunnel as Record<string, number | null> | null,
+        last_funnel: packFunnel(state),
         updated_at: new Date(),
       },
     });

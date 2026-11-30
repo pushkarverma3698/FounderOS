@@ -87,6 +87,7 @@ vi.mock("../../../src/db/job-heartbeat-queries.js", () => ({
   loadLaneHeartbeat: mockLoadLaneHeartbeat,
   saveLaneHeartbeat: mockSaveLaneHeartbeat,
   clearLaneHeartbeats: mockClearLaneHeartbeats,
+  lastNewRoleAt: async () => null,
 }));
 
 // Ranking and export both touch the database and the Sheets API. Neither is
@@ -407,6 +408,9 @@ describe("runFreeSweep", () => {
 
     const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
     expect(text).toContain("Retired 3 dead boards, no longer polled: HTML instead of JSON ×2, HTTP 403 ×1.");
+    // Persisted with the heartbeat, so a restart cannot repeat the line inside the day (T-16).
+    const saved = [...mockHeartbeatStore.values()][0] as { retiredLineAt?: number } | undefined;
+    expect(saved?.retiredLineAt).toBe(new Date("2026-08-07T00:30:00Z").getTime());
   });
 
   it("DMs the founder an outage alert when boards failed and the sweep fetched nothing at all", async () => {

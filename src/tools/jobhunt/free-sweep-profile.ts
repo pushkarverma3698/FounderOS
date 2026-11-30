@@ -39,8 +39,9 @@ import {
   splitByPublishFreshness,
   type HeartbeatState,
 } from "./sweep-heartbeat.js";
-import { loadLaneHeartbeat, saveLaneHeartbeat } from "../../db/job-heartbeat-queries.js";
+import { lastNewRoleAt, loadLaneHeartbeat, saveLaneHeartbeat } from "../../db/job-heartbeat-queries.js";
 import { retiredLine } from "./board-failure.js";
+import { retiredLineDue } from "./funnel-alert.js";
 
 const log = childLogger({ module: "scheduler" });
 
@@ -171,18 +172,22 @@ export async function runFreeSweepForProfile(
   // half alone would have made a forty-role board import indistinguishable from
   // a dead sweep.
   if (stored.length === 0) {
-    const { next, ping } = afterQuietSweep(
-      await heartbeatFor(profile.id),
+    const prior = await heartbeatFor(profile.id);
+    const { next: stepped, ping } = afterQuietSweep(
+      prior,
       result.boardsPolled,
       result.funnel,
       now,
       lastSheetLink,
-      profile
+      profile,
+      await lastNewRoleAt(profile.id),
     );
-    await saveLaneHeartbeat(profile.id, next);
-    // One line on how many boards are retired and why (#26), so a board gone for good is not silent.
+    // One line on how many boards are retired and why (#26), at most once a day: the record is persisted with the
+    // heartbeat, so a restart does not repeat it.
     const retired = retiredLine(result.retired);
-    if (ping !== null) await sendLaneOps(retired === "" ? ping : `${ping}\n${esc(retired)}`);
+    const withRetired = ping !== null && retired !== "" && retiredLineDue(prior.retiredLineAt, now);
+    await saveLaneHeartbeat(profile.id, withRetired ? { ...stepped, retiredLineAt: now.getTime() } : stepped);
+    if (ping !== null) await sendLaneOps(withRetired ? `${ping}\n${esc(retired)}` : ping);
     return;
   }
 
