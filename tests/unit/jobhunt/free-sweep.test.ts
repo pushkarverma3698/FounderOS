@@ -125,6 +125,8 @@ const { runFreeSweep, runJobIngestSweep, FREE_SWEEP_CRON, resetHeartbeat } = awa
   "../../../src/tools/jobhunt/sweep-runner.js"
 );
 
+const { resetLaneOpsThrottle } = await import("../../../src/tools/jobhunt/lane-ops-notice.js");
+
 function line(overrides: Partial<IngestLine> = {}): IngestLine {
   return {
     company: "Aquablu B.V.",
@@ -165,6 +167,7 @@ describe("runFreeSweep", () => {
     delete profileOverride.id;
     delete process.env["FUNNEL_ALERT_QUIET_DAY"];
     mockDigestStore.clear();
+    resetLaneOpsThrottle();
     vi.setSystemTime(SLOT_OPEN);
     // The alive-ping clock is persisted state that survives between tests.
     // Without this reset the suite would be order-dependent: a test that runs
@@ -418,6 +421,7 @@ describe("runFreeSweep", () => {
   });
 
   it("flag OFF: the default profile's ping carries Retired and nothing extra is persisted", async () => {
+    process.env["FUNNEL_ALERT_QUIET_DAY"] = "off";
     await resetHeartbeat(new Date("2026-08-06T00:00:00Z"));
     vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
     mockRunFreeIngest.mockResolvedValue(
@@ -432,6 +436,7 @@ describe("runFreeSweep", () => {
   });
 
   it("flag OFF: a non-default profile's ping also carries Retired (beta behaviour)", async () => {
+    process.env["FUNNEL_ALERT_QUIET_DAY"] = "off";
     profileOverride.id = "wife-nl-finance";
     mockHeartbeatStore.set("wife-nl-finance", {
       quietSweeps: 0, boardsPolled: 0, lastMessageAt: new Date("2026-08-06T00:00:00Z").getTime(), zeroPassStreak: 0, lastFunnel: null,
@@ -443,6 +448,45 @@ describe("runFreeSweep", () => {
     await runFreeSweep();
     const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
     expect(text).toContain("Retired");
+  });
+
+  it("no flag set: the once-a-day rules are on (T-32)", async () => {
+    await resetHeartbeat(new Date("2026-08-06T00:00:00Z"));
+    vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
+    mockRunFreeIngest.mockResolvedValue(
+      result({ lines: [line({ isNew: false })], boardsPolled: 285, retired: [{ board: "workday/c", reason: "HTTP 403" }] } as never),
+    );
+    await runFreeSweep();
+    const saved = [...mockHeartbeatStore.values()][0] as Record<string, unknown>;
+    expect(saved).toHaveProperty("retiredLineAt");
+  });
+
+  it("a funnel that closes, opens and closes again inside a day is one alert; a day later it is told again (T-32)", async () => {
+    const base = result().funnel;
+    const closed = () => mockRunFreeIngest.mockResolvedValue(result({ screened: 0, funnel: { ...base, offTrack: 10, screened: 0 } } as never));
+    const alerts = () => (mockSendToChat.mock.calls as unknown as [string][]).filter(([t]) => t.includes("funnel")).length;
+    const start = new Date("2026-08-04T06:00:00Z").getTime();
+    await resetHeartbeat(new Date(start));
+    let slot = 0;
+    const sweeps = async (n: number): Promise<void> => {
+      for (let i = 0; i < n; i++) {
+        vi.setSystemTime(start + ++slot * 30 * 60_000);
+        await runFreeSweep();
+      }
+    };
+    closed();
+    await sweeps(8);
+    expect(alerts()).toBe(1);
+    mockRunFreeIngest.mockResolvedValue(result({ lines: [line({ isNew: false })] }));
+    await sweeps(1);
+    closed();
+    await sweeps(8);
+    expect(alerts()).toBe(1);
+    mockRunFreeIngest.mockResolvedValue(result({ lines: [line({ isNew: false })] }));
+    await sweeps(48);
+    closed();
+    await sweeps(8);
+    expect(alerts()).toBe(2);
   });
 
   it("flag ON: sends a non-default profile's quiet ping without the global Retired line (T-16: once a day, not once per profile)", async () => {

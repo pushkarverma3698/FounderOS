@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { urgentShadowRows } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 import type { ApplyProfile } from "../../../src/tools/jobhunt/apply-profile.js";
 import type { JobSearchProfile } from "../../../src/tools/jobhunt/profile-config.js";
 import { realShadowDeps, runShadowApply, shadowApplyEnabled, shadowPerRunCap, type ShadowDeps, type ShadowRow } from "../../../src/tools/jobhunt/shadow-apply.js";
@@ -96,6 +97,20 @@ describe("runShadowApply", () => {
     const none = deps({ p1: [] });
     await runShadowApply(none.d, {});
     expect(none.send).not.toHaveBeenCalled();
+  });
+
+  it("evening batch on: nothing per sweep, the evening digest lists what waits (T-32)", async () => {
+    const { d, send, record } = deps({ p1: [mk("a", "https://jobs.lever.co/x/1"), mk("w", "https://acme.myworkdayjobs.com/en/job/1")] });
+    const out = await runShadowApply(d, { APPLY_EVENING_BATCH: " ON " });
+    expect(out.routed).toHaveLength(2);
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("evening batch on: a send in his name and a broken send are still told, other rows are not", () => {
+    const r = (reason: string) => ({ company: "C", title: "T", profileId: "p", lane: "auto" as const, reason });
+    const rows = [r("ready"), r("ready; not auto-sent: daily limit"), r("auto-sent: confirmed"), r("ready; auto-send failed: db down")];
+    expect(urgentShadowRows(rows).map((x) => x.reason)).toEqual(["auto-sent: confirmed", "ready; auto-send failed: db down"]);
   });
 
   it("a failed Telegram send does not throw", async () => {

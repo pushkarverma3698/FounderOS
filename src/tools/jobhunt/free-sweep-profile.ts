@@ -28,7 +28,7 @@
  */
 
 import { childLogger } from "../../infra/logger.js";
-import { sendLaneOps } from "./lane-ops-notice.js";
+import { FUNNEL_ALERT_REPEAT_MS, sendLaneOps } from "./lane-ops-notice.js";
 import { bufferAlerts } from "./alert-digest.js";
 import { esc } from "./telegram-format.js";
 import { DEFAULT_PROFILE_ID, type JobSearchProfile } from "./profile-config.js";
@@ -172,8 +172,8 @@ export async function runFreeSweepForProfile(
   // half alone would have made a forty-role board import indistinguishable from
   // a dead sweep.
   if (stored.length === 0) {
-    // FUNNEL_ALERT_QUIET_DAY, read once per sweep. Off (default) = the original alert rules, wording and retired line.
-    const quietDay = process.env["FUNNEL_ALERT_QUIET_DAY"]?.trim().toLowerCase() === "on";
+    // FUNNEL_ALERT_QUIET_DAY, read once per sweep. On by default (T-32); "off" = the original alert rules, wording and retired line.
+    const quietDay = process.env["FUNNEL_ALERT_QUIET_DAY"]?.trim().toLowerCase() !== "off";
     const loaded = await heartbeatFor(profile.id);
     // Off: ignore flags an earlier "on" run stored, so the alert-once rule is derived from the streak as before.
     const { zeroPassAlerted: _storedAlerted, retiredLineAt: _storedRetired, ...beta } = loaded;
@@ -198,7 +198,10 @@ export async function runFreeSweepForProfile(
     const { zeroPassAlerted: _a, retiredLineAt: _r, ...plain } = stepped;
     const toSave: HeartbeatState = !quietDay ? plain : withRetired ? { ...stepped, retiredLineAt: now.getTime() } : stepped;
     await saveLaneHeartbeat(profile.id, toSave);
-    if (ping !== null) await sendLaneOps(withRetired ? `${ping}\n${esc(retired)}` : ping);
+    // A funnel that closes, opens and closes again in one day is still one alert a day (T-32).
+    const isFunnelAlert = stepped.zeroPassAlerted === true && prior.zeroPassAlerted !== true;
+    const repeat = quietDay && isFunnelAlert ? { repeatKey: `funnel-alert:${profile.id}`, repeatMs: FUNNEL_ALERT_REPEAT_MS } : {};
+    if (ping !== null) await sendLaneOps(withRetired ? `${ping}\n${esc(retired)}` : ping, repeat);
     return;
   }
 

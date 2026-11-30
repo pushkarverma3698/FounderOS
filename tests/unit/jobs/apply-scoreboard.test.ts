@@ -42,6 +42,11 @@ describe("countScoreboard", () => {
   it("counts waiting by lane", () => {
     expect(s.waiting).toEqual({ needsYou: 2, handOff: 1 });
   });
+  it("a day with nothing sent is empty even when roles wait (the digest lists those), but not when a send failed (T-32)", () => {
+    const quiet = { ...input, attempts: 0, submitted: [], results: [] };
+    expect(isEmptyScoreboard(countScoreboard(quiet))).toBe(true);
+    expect(isEmptyScoreboard(countScoreboard({ ...quiet, results: [{ result: "failed", detail: "captcha" }] }))).toBe(false);
+  });
   it("is empty only when nothing happened", () => {
     expect(isEmptyScoreboard(countScoreboard({ caught: [], waitingLanes: [], attempts: 0, submitted: [], results: [] }))).toBe(true);
     expect(isEmptyScoreboard(s)).toBe(false);
