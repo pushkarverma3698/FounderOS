@@ -24,7 +24,11 @@ describe('scripts/install-hooks.sh', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
   const run = (cwd: string) =>
-    spawnSync('bash', [SCRIPT], { cwd, encoding: 'utf8' });
+    spawnSync('bash', [SCRIPT], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
+    });
 
   it('installs the pre-push hook in a main checkout', () => {
     const r = run(main);
@@ -40,5 +44,13 @@ describe('scripts/install-hooks.sh', () => {
     expect(r.status, r.stderr).toBe(0);
     const hooksDir = resolve(wt, git(wt, 'rev-parse', '--git-path', 'hooks'));
     expect(existsSync(join(hooksDir, 'pre-push'))).toBe(true);
+  });
+
+  it('leaves hooks alone when core.hooksPath is configured', () => {
+    git(wt, 'config', 'core.hooksPath', join(root, 'readonly-hooks'));
+    const r = run(wt);
+    git(wt, 'config', '--unset', 'core.hooksPath');
+    expect(r.status, r.stderr).toBe(0);
+    expect(existsSync(join(root, 'readonly-hooks'))).toBe(false);
   });
 });
