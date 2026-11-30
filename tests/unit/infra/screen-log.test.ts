@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, chmodSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, chmodSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -205,6 +205,27 @@ describe("installScreenCapture", () => {
     await screenQuiet(() => fake.call("sendMessage", { chat_id: 111, text: "kernel reply" }, { ok: true, result: { message_id: 1 } }));
     await fake.call("sendMessage", { chat_id: 111, text: "hitl card" }, { ok: true, result: { message_id: 2 } });
     expect((await readScreen("111", new Date(), { file })).map((e) => e.text)).toEqual(["hitl card"]);
+  });
+
+  it("picks the shared log per send: a folder made after install gets the next send", async () => {
+    const shared = join(dir, "telegram");
+    const saved = process.env["TELEGRAM_LOG_DIR"];
+    const savedFile = process.env["FOUNDEROS_SCREEN_LOG"];
+    delete process.env["FOUNDEROS_SCREEN_LOG"];
+    process.env["TELEGRAM_LOG_DIR"] = shared;
+    try {
+      const fake = fakeApi();
+      installScreenCapture(fake.api, "bot");
+      await fake.call("sendMessage", { chat_id: 111, text: "before" }, { ok: true, result: { message_id: 1 } });
+      expect(existsSync(shared)).toBe(false);
+      mkdirSync(shared);
+      await fake.call("sendMessage", { chat_id: 111, text: "after" }, { ok: true, result: { message_id: 2 } });
+      expect(readFileSync(join(shared, "founderos.jsonl"), "utf8")).toContain('"text":"after"');
+    } finally {
+      if (saved === undefined) delete process.env["TELEGRAM_LOG_DIR"];
+      else process.env["TELEGRAM_LOG_DIR"] = saved;
+      if (savedFile !== undefined) process.env["FOUNDEROS_SCREEN_LOG"] = savedFile;
+    }
   });
 
   it("survives an api object without a transformer hook (mocked grammy in other tests)", () => {
