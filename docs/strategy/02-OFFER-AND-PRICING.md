@@ -50,7 +50,7 @@ For: Funded startups wanting a complete governed AI delivery engagement.
 
 Deliverables:
 - Full launch experience + product surface
-- Custom FounderOS workflows for their ops (post-SCALE gate)
+- Custom FounderOS workflows for their ops
 - Dedicated delivery with audit trail
 - Referral program enrollment
 

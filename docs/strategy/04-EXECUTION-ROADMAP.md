@@ -13,7 +13,7 @@
 | **2 — Distribution** | Wk 3+ (ongoing) | Founder-led build-in-public on LinkedIn | Cadence running 4+ weeks |
 | **3 — Outreach** | Wk 6+ | Proof Drops to target list | 3–5 qualified convos/mo |
 | **4 — Close + referrals** | After client #1 | Deliver, systematize referrals, case study | 1 client closed |
-| **SCALE gate** | Money in | Build FounderOS delivery depts + contractors | $5K+ banked |
+| ~~**SCALE gate**~~ | Cancelled 2026-11-30 | ~~Build FounderOS delivery depts + contractors~~ | None: the founder cancelled the gate |
 
 ---
 
