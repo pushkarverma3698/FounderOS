@@ -1,7 +1,7 @@
 /**
- * jobhunt MCP tools (T-27): flag gating, each tool against fixtures, and the no-send guarantee.
+ * jobhunt MCP tools (T-27): flag gating, each tool against fixtures, and the read-only tool set.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildHubServer, hubTools } from "../../../src/mcp/hub-server.js";
@@ -19,8 +19,6 @@ function deps(o: Partial<JobhuntDeps> = {}): JobhuntDeps {
     queue: async () => [row(), row({ id: "22222222-2222-4222-8222-222222222222", company: "Beta", apply_lane: "hand_off", apply_lane_reason: "workday" })],
     shortlist: async () => [row(), row({ company: "Zed" })],
     rowById: async (id) => (id === ID ? row() : null),
-    pendingFor: async () => null,
-    createApproval: vi.fn(async () => "appr-1"),
     ...o,
   };
 }
@@ -61,6 +59,12 @@ describe("jobhunt tools flag", () => {
 });
 
 describe("jobhunt tools", () => {
+  it("is exactly the four reads: no tool name contains apply except jobhunt_apply_status", () => {
+    const names = JOBHUNT_TOOLS.map((t) => t.name).sort();
+    expect(names).toEqual(["jobhunt_apply_status", "jobhunt_digest", "jobhunt_handoffs", "jobhunt_shortlist"]);
+    expect(names.filter((n) => n.includes("apply"))).toEqual(["jobhunt_apply_status"]);
+  });
+
   it("returns null for another tool's name", async () => {
     expect(await callJobhuntTool("search_memory", {}, deps())).toBeNull();
   });
@@ -91,38 +95,13 @@ describe("jobhunt tools", () => {
     expect(t).not.toContain("Acme");
   });
 
-  it("status reports state, lane and a pending approval; unknown id is an error", async () => {
-    const t = text(await call("jobhunt_apply_status", { row_id: ID }, deps({ pendingFor: async () => ({ interrupt_id: "p-9" }) })));
+  it("status reports state and lane; unknown id is an error", async () => {
+    const t = text(await call("jobhunt_apply_status", { row_id: ID }));
     expect(t).toContain("state: open");
     expect(t).toContain("lane: auto, waiting: Ready to send");
-    expect(t).toContain("pending (p-9)");
+    expect(t).not.toContain("approval");
     expect(isError(await call("jobhunt_apply_status", { row_id: "99999999-9999-4999-8999-999999999999" }))).toBe(true);
     expect(isError(await call("jobhunt_apply_status", {}))).toBe(true);
-  });
-
-  it("prepare apply writes one pending approval row and says nothing was sent", async () => {
-    const d = deps();
-    const r = await call("jobhunt_prepare_apply", { row_id: ID }, d);
-    expect(isError(r)).toBe(false);
-    expect(text(r)).toContain("Nothing was opened, filled or sent");
-    expect(d.createApproval).toHaveBeenCalledTimes(1);
-    const arg = (d.createApproval as ReturnType<typeof vi.fn>).mock.calls[0]![0] as { thread_id: string; callback_data: string; expires_at: Date };
-    expect(arg.thread_id).toBe(`jobhunt-apply:turicks:${ID}`);
-    expect(JSON.parse(arg.callback_data)).toMatchObject({ kind: "jobhunt_apply", row_id: ID });
-    expect(arg.expires_at.toISOString()).toBe("2026-12-01T10:00:00.000Z");
-  });
-
-  it("prepare apply is idempotent and refuses applied, skipped, no-URL and unknown rows", async () => {
-    const dup = deps({ pendingFor: async () => ({ interrupt_id: "p-1" }) });
-    expect(text(await call("jobhunt_prepare_apply", { row_id: ID }, dup))).toContain("Already waiting");
-    expect(dup.createApproval).not.toHaveBeenCalled();
-    for (const o of [{ applied_at: new Date() }, { skipped_at: new Date() }, { url: null }]) {
-      const d = deps({ rowById: async () => row(o) });
-      expect(isError(await call("jobhunt_prepare_apply", { row_id: ID }, d))).toBe(true);
-      expect(d.createApproval).not.toHaveBeenCalled();
-    }
-    expect(isError(await call("jobhunt_prepare_apply", { row_id: "99999999-9999-4999-8999-999999999999" }))).toBe(true);
-    expect(isError(await call("jobhunt_prepare_apply", { row_id: "'; drop" }))).toBe(true);
   });
 
   it("turns a db failure into a tool error", async () => {
