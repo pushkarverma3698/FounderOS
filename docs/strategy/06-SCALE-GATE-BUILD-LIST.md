@@ -1,9 +1,9 @@
 # SCALE Gate — Deferred FounderOS Builds
 
-> **Type:** strategy · **Status:** Deferred until $5K+ banked OR first paying client  
+> **Type:** strategy · **Status:** Superseded. The SCALE gate was cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked. The list below is history, not a rule.  
 > **ADR:** [033-ai-native-studio-repositioning.md](../decisions/033-ai-native-studio-repositioning.md)
 
-Captured build list — **do not implement until SCALE gate triggers.**
+Captured build list, written for the gate (now cancelled).
 
 ---
 

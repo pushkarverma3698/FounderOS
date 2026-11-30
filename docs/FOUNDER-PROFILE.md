@@ -65,7 +65,7 @@ Writes like a peer, not a pitch deck.
 FounderOS is:
 1. The tool Pushkar uses daily to run Turicks + Naggar Retreat
 2. The **delivery moat** — governed AI delivery proof for studio positioning
-3. **Deferred as SaaS product** until SCALE gate ($5K+ banked from client work)
+3. A commercial product. The SCALE gate ($5K+ banked) was cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked.
 
 **7 active ReAct departments:**
 - **research** — web search, knowledge base search, competitive intel
@@ -89,7 +89,7 @@ Plus shared tools: context read/write, knowledge search (available to all depart
 3. **Outreach:** Proof Drops → 3–5 qualified conversations/month
 4. **Close:** 1 client/month at ≥$8K
 5. **Operational Reliability:** FounderOS daily OS — zero-downtime, deterministic
-6. **Phase E (gated):** SaaS pivot — only after SCALE gate + 4–6 weeks reliable solo use
+6. **Phase E:** SaaS pivot. The SCALE gate was cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked.
 
 ---
 
