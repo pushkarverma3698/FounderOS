@@ -43,15 +43,13 @@ function nameFromUrl(url: string | null | undefined): string | null {
 
 export function normaliseEmployerName(name: string, applyUrl?: string | null): string {
   const original = name.trim();
-  let out = original;
+  let out = original.replace(REG_ID, "").trim();
   const ph = PLACEHOLDER.exec(out);
   if (ph) {
     // The prefix is the company; the URL is only a fallback (a LinkedIn or Workday host is not the employer).
     const prefix = (ph[1] ?? "").replace(/_/g, " ").trim();
     const named = prefix === prefix.toLowerCase() ? titleCase(prefix) : prefix;
     out = named.length > 0 ? named : (nameFromUrl(applyUrl) ?? "");
-  } else {
-    out = out.replace(REG_ID, "").trim();
   }
   return out.length > 0 ? out : original;
 }

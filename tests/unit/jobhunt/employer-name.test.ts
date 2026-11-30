@@ -19,6 +19,7 @@ describe("normaliseEmployerName", () => {
   });
   it("strips a leading registration id", () => {
     expect(normaliseEmployerName("200510503Z Thermo Fisher Scientific Pte. Ltd.")).toBe("Thermo Fisher Scientific Pte. Ltd.");
+    expect(normaliseEmployerName("200510503Z Canonical_Managed_Posts")).toBe("Canonical");
   });
   it("leaves ordinary names alone and never returns empty", () => {
     expect(normaliseEmployerName("Spotify")).toBe("Spotify");
