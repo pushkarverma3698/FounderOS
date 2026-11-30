@@ -4,16 +4,19 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, chmodSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, chmodSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   appendScreenEntry,
   installScreenCapture,
+  noteFounderText,
   readScreen,
   screenEntryFromCall,
   screenQuiet,
   SCREEN_LOG_MAX_BYTES,
+  screenLogFile,
+  sharedTelegramLog,
 } from "../../../src/infra/screen-log.js";
 
 let dir: string;
@@ -109,10 +112,20 @@ describe("appendScreenEntry", () => {
   it("never throws when the file cannot be written", async () => {
     chmodSync(dir, 0o500);
     try {
-      await expect(appendScreenEntry({ chat: "111", src: "bot", text: "x" }, file, now)).resolves.toBeUndefined();
+      await expect(appendScreenEntry({ chat: "111", src: "bot", text: "x" }, file, now)).resolves.toBe(false);
     } finally {
       chmodSync(dir, 0o700);
     }
+  });
+
+  it("creates the file group-readable (0640): the routines' telegram-log reads it as another user", async () => {
+    await appendScreenEntry({ chat: "111", src: "bot", text: "x" }, file, now);
+    expect(statSync(file).mode & 0o777).toBe(0o640);
+  });
+
+  it("says whether the line was written", async () => {
+    expect(await appendScreenEntry({ chat: "111", src: "bot", text: "x" }, file, now)).toBe(true);
+    expect(await appendScreenEntry({ chat: "111", src: "bot", text: "x" }, null, now)).toBe(false);
   });
 
   it("does nothing when the log is disabled (file null)", async () => {
@@ -196,5 +209,41 @@ describe("installScreenCapture", () => {
 
   it("survives an api object without a transformer hook (mocked grammy in other tests)", () => {
     expect(() => installScreenCapture({} as never, "bot", file)).not.toThrow();
+  });
+});
+
+describe("where the log lives", () => {
+  const has = (dirs: string[]) => (p: string) => dirs.includes(p);
+
+  it("writes to /var/log/telegram/founderos.jsonl once setup-claude-routines has made that folder", () => {
+    expect(screenLogFile({}, has(["/var/log/telegram"]))).toBe("/var/log/telegram/founderos.jsonl");
+    expect(sharedTelegramLog({}, has(["/var/log/telegram"]))).toBe("/var/log/telegram/founderos.jsonl");
+  });
+
+  it("falls back to ~/.claude/screen.jsonl on a box without the shared folder", () => {
+    expect(screenLogFile({}, has([]))).toMatch(/\/\.claude\/screen\.jsonl$/);
+    expect(sharedTelegramLog({}, has([]))).toBeNull();
+  });
+
+  it("follows TELEGRAM_LOG_DIR as the reader does, and FOUNDEROS_SCREEN_LOG overrides both", () => {
+    expect(screenLogFile({ TELEGRAM_LOG_DIR: "/x/tg" }, has(["/x/tg"]))).toBe("/x/tg/founderos.jsonl");
+    expect(screenLogFile({ FOUNDEROS_SCREEN_LOG: "/y/s.jsonl" }, has(["/var/log/telegram"]))).toBe("/y/s.jsonl");
+  });
+
+  it("writes nowhere under vitest unless a test names the folder", () => {
+    expect(screenLogFile({ VITEST: "true" }, has(["/var/log/telegram"]))).toBeNull();
+    expect(sharedTelegramLog({ VITEST: "true" }, has(["/var/log/telegram"]))).toBeNull();
+  });
+});
+
+describe("noteFounderText", () => {
+  it("logs what the founder typed as src user, with its message id, for the morning triage", async () => {
+    expect(await noteFounderText({ chat: "111", text: "the /fresh list repeats yesterday's jobs", mid: 77 }, file)).toBe(true);
+    const [row] = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(row).toMatchObject({ chat: "111", src: "user", text: "the /fresh list repeats yesterday's jobs", mid: 77 });
+  });
+
+  it("writes nothing and says so when the shared log is absent: no other reader would see it", async () => {
+    expect(await noteFounderText({ chat: "111", text: "x" }, null)).toBe(false);
   });
 });
