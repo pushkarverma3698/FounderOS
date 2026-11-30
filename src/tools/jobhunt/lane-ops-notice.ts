@@ -14,6 +14,8 @@ import { sendToChat } from "../../infra/telegram-send.js";
 
 /** How long a notice with a repeatKey stays quiet after it was delivered. */
 export const LANE_OPS_REPEAT_MS = 6 * 60 * 60 * 1000;
+/** A funnel alert for one candidate goes out at most this often. */
+export const FUNNEL_ALERT_REPEAT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Last delivery per repeatKey. In memory on purpose: a restart sends one repeat, which is the right side to err on,
@@ -32,11 +34,11 @@ export function resetLaneOpsThrottle(): void {
  * otherwise repeat every 30-minute sweep for as long as the outage lasts. The window starts only after Telegram
  * accepted the message, so a failed send is retried by the next sweep.
  */
-export async function sendLaneOps(text: string, opts: { repeatKey?: string } = {}): Promise<void> {
+export async function sendLaneOps(text: string, opts: { repeatKey?: string; repeatMs?: number } = {}): Promise<void> {
   const key = opts.repeatKey;
   if (key !== undefined) {
     const last = lastSent.get(key);
-    if (last !== undefined && Date.now() - last < LANE_OPS_REPEAT_MS) return;
+    if (last !== undefined && Date.now() - last < (opts.repeatMs ?? LANE_OPS_REPEAT_MS)) return;
   }
   await sendToChat(text);
   if (key !== undefined) lastSent.set(key, Date.now());
