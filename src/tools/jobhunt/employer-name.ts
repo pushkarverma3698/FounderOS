@@ -5,8 +5,8 @@
  */
 
 const PLACEHOLDER = /^(.*?)_Managed_Posts$/i;
-// A registration id is digit-led (Singapore UEN "200510503Z"), so "1Password Inc" keeps its name.
-const REG_ID = /^\d{6,}[A-Z]{0,2}\s+(?=\S)/i;
+// A registration id is digits then a check letter (Singapore UEN "200510503Z"), so "1Password Inc" and "10000000 Inc" keep their names.
+const REG_ID = /^\d{8,}[A-Z]\s+(?=\S)/i;
 // Path segments that are routing, not a board slug (apply.workable.com/j/<id>, boards.greenhouse.io/embed/...).
 const NOT_A_SLUG = new Set(["j", "jobs", "embed", "job_app", "careers"]);
 const ATS_HOSTS = /(?:^|\.)(?:greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com)$/i;
@@ -46,8 +46,10 @@ export function normaliseEmployerName(name: string, applyUrl?: string | null): s
   let out = original;
   const ph = PLACEHOLDER.exec(out);
   if (ph) {
+    // The prefix is the company; the URL is only a fallback (a LinkedIn or Workday host is not the employer).
     const prefix = (ph[1] ?? "").replace(/_/g, " ").trim();
-    out = nameFromUrl(applyUrl) ?? prefix;
+    const named = prefix === prefix.toLowerCase() ? titleCase(prefix) : prefix;
+    out = named.length > 0 ? named : (nameFromUrl(applyUrl) ?? "");
   } else {
     out = out.replace(REG_ID, "").trim();
   }

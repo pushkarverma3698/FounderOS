@@ -2,18 +2,20 @@ import { describe, expect, it } from "vitest";
 import { normaliseEmployerName } from "../../../src/tools/jobhunt/employer-name.js";
 
 describe("normaliseEmployerName", () => {
-  it("derives the employer from the apply URL host for a _Managed_Posts placeholder", () => {
+  it("takes the employer from the prefix before _Managed_Posts, whatever the URL host", () => {
     expect(normaliseEmployerName("Canonical_Managed_Posts", "https://canonical.com/careers/123")).toBe("Canonical");
     expect(normaliseEmployerName("canonical_managed_posts", "https://www.canonical.com/x")).toBe("Canonical");
-  });
-  it("uses the board slug for ATS hosts", () => {
-    expect(normaliseEmployerName("Acme_Managed_Posts", "https://boards.greenhouse.io/canonical/jobs/1")).toBe("Canonical");
-    expect(normaliseEmployerName("X_Managed_Posts", "https://jobs.lever.co/some-co/abc")).toBe("Some Co");
-    expect(normaliseEmployerName("X_Managed_Posts", "https://jobs.ashbyhq.com/acme/1")).toBe("Acme");
-  });
-  it("falls back to the prefix before _Managed_Posts", () => {
     expect(normaliseEmployerName("Canonical_Managed_Posts", null)).toBe("Canonical");
     expect(normaliseEmployerName("Big_Co_Managed_Posts", "https://arbeitnow.com/jobs/1")).toBe("Big Co");
+    expect(normaliseEmployerName("Canonical_Managed_Posts", "https://www.linkedin.com/jobs/view/1")).toBe("Canonical");
+    expect(normaliseEmployerName("Canonical_Managed_Posts", "https://acme.wd3.myworkdayjobs.com/x")).toBe("Canonical");
+  });
+  it("falls back to the apply URL when the placeholder has no prefix", () => {
+    expect(normaliseEmployerName("_Managed_Posts", "https://canonical.com/careers/123")).toBe("Canonical");
+    expect(normaliseEmployerName("_Managed_Posts", "https://boards.greenhouse.io/canonical/jobs/1")).toBe("Canonical");
+    expect(normaliseEmployerName("_Managed_Posts", "https://jobs.lever.co/some-co/abc")).toBe("Some Co");
+    expect(normaliseEmployerName("_Managed_Posts", "https://jobs.ashbyhq.com/acme/1")).toBe("Acme");
+    expect(normaliseEmployerName("_Managed_Posts", "https://apply.workable.com/j/FB4C6D1E7A")).toBe("_Managed_Posts");
   });
   it("strips a leading registration id", () => {
     expect(normaliseEmployerName("200510503Z Thermo Fisher Scientific Pte. Ltd.")).toBe("Thermo Fisher Scientific Pte. Ltd.");
@@ -26,7 +28,7 @@ describe("normaliseEmployerName", () => {
   });
   it("keeps a digit-led brand name and skips routing segments on ATS hosts", () => {
     expect(normaliseEmployerName("1Password Inc")).toBe("1Password Inc");
-    expect(normaliseEmployerName("Acme_Managed_Posts", "https://apply.workable.com/j/FB4C6D1E7A")).toBe("Acme");
-    expect(normaliseEmployerName("Acme_Managed_Posts", "https://boards.greenhouse.io/embed/job_app?for=x")).toBe("Acme");
+    expect(normaliseEmployerName("10000000 Inc")).toBe("10000000 Inc");
+    expect(normaliseEmployerName("_Managed_Posts", "https://boards.greenhouse.io/embed/job_app?for=x")).toBe("_Managed_Posts");
   });
 });
