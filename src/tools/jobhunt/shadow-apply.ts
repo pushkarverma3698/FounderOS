@@ -31,7 +31,7 @@ import { hasNoEmployerLink, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl
 import { prepareApplicationForm } from "./form-runner.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
 import { artifactDirForChat, resolveResumePdf } from "./resume-pdf.js";
-import { formatShadowSummary, type ShadowRoutedRow } from "./shadow-apply-report.js";
+import { AUTO_SEND_FAILED_MARK, AUTO_SENT_PREFIX, urgentShadowRows, formatShadowSummary, type ShadowRoutedRow } from "./shadow-apply-report.js";
 
 /** What this pass reads off a job_applications row (a full JobApplication satisfies it). */
 export type ShadowRow = Pick<JobApplication, "id" | "company" | "title" | "url" | "track"> &
@@ -182,11 +182,11 @@ async function maybeAutoSend(
       await deps.record(row.id, needsYou, deps.now());
       return needsYou;
     }
-    return { lane: "auto", reason: out.kind === "sent" ? `auto-sent: ${out.detail}` : `${verdict.reason}; not auto-sent: ${out.detail}` };
+    return { lane: "auto", reason: out.kind === "sent" ? `${AUTO_SENT_PREFIX} ${out.detail}` : `${verdict.reason}; not auto-sent: ${out.detail}` };
   } catch (err) {
     // allow-failopen: a failed limit lookup or send crash leaves the row on the auto lane for the founder to send by hand.
     log.error({ rowId: row.id, err: (err as Error).message }, "Auto-send step failed; nothing further sent for this row");
-    return { lane: "auto", reason: `${verdict.reason}; auto-send failed: ${(err as Error).message}` };
+    return { lane: "auto", reason: `${verdict.reason}; ${AUTO_SEND_FAILED_MARK} ${(err as Error).message}` };
   }
 }
 
@@ -204,6 +204,9 @@ const NO_LINK_REASON = "No employer link found: the aggregator page gave none (o
 
 /** Default OFF: with it off the pass behaves exactly as before T-17 (no resolve, no stored URL, no drop, no count line). */
 export const resolveAggregatorsOn = (env: NodeJS.ProcessEnv): boolean => (env["SHADOW_RESOLVE_AGGREGATORS"] ?? "").trim().toLowerCase() === "on";
+
+/** Same switch as the evening batch (src/jobs/apply-evening-batch.ts, which tools must not import). */
+const eveningDigestOn = (env: NodeJS.ProcessEnv): boolean => (env["APPLY_EVENING_BATCH"] ?? "").trim().toLowerCase() === "on";
 
 /** Default OFF, and only effective with SHADOW_RESOLVE_AGGREGATORS on: a resolved aggregator row may duplicate a direct row, and the send guards are keyed by row id, not employer URL. */
 export const resolvedAutoSendOn = (env: NodeJS.ProcessEnv): boolean => (env["AUTO_APPLY_SEND_RESOLVED"] ?? "").trim().toLowerCase() === "on";
@@ -295,7 +298,9 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     }
   }
   const aggregatorLine = resolved + dropped > 0 ? [`Aggregator rows: ${resolved} resolved to an employer form, ${dropped} left out (no employer link).`] : [];
-  for (const message of [...formatShadowSummary(routed), ...aggregatorLine]) {
+  // With the evening batch on, its digest lists what waits for him, so a sweep message would only repeat it (T-32).
+  const messages = eveningDigestOn(env) ? formatShadowSummary(urgentShadowRows(routed)) : [...formatShadowSummary(routed), ...aggregatorLine];
+  for (const message of messages) {
     try {
       await deps.send(message);
     } catch (err) {

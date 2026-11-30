@@ -84,9 +84,8 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
   };
 }
 
-/** True when the day recorded nothing at all, so the evening batch can skip an empty line. */
-export const isEmptyScoreboard = (s: Scoreboard): boolean =>
-  s.caught + s.filled + s.sent + s.confirmed + s.failed.length + s.waiting.needsYou + s.waiting.handOff === 0;
+/** True when nothing was sent, confirmed or failed. What waits for him is in the evening digest, so a 0-sent board adds nothing (T-32). */
+export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.failed.length === 0;
 
 function lines(name: string, s: Scoreboard): string[] {
   const by = [`VPS ${s.sentBy.vps}`, `after your click ${s.sentBy.afterClick}`, ...(s.sentBy.byHand > 0 ? [`by hand ${s.sentBy.byHand}`] : [])].join(", ");
