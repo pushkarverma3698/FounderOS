@@ -206,4 +206,31 @@ describe("aggregator rows (T-17)", () => {
     const sent = send.mock.calls.map((c) => String((c as unknown[])[0]));
     expect(sent.some((m) => m.includes("Aggregator rows:"))).toBe(false);
   });
+
+  it("T-19: resolved plus direct rows never exceed the per-run prepare cap", async () => {
+    const resolveUrl = vi.fn(async () => "https://jobs.lever.co/acme/123");
+    const rows = [mk("r1", ARB), mk("d1", "https://jobs.lever.co/a/1"), mk("d2", "https://jobs.lever.co/b/2"), mk("d3", "https://jobs.lever.co/c/3")];
+    const { d, prepare } = deps({ p1: rows }, { resolveUrl, setUrl: async () => undefined });
+    await runShadowApply(d, { ...ON, AUTO_APPLY_PREPARE_PER_RUN: "3" });
+    expect(prepare).toHaveBeenCalledTimes(3);
+  });
+
+  it("T-19: a throw from setUrl is logged, the claim is released, and the other rows still run", async () => {
+    const release = vi.fn(async () => undefined);
+    const setUrl = vi.fn(async () => { throw new Error("db down"); });
+    const resolveUrl = vi.fn(async () => "https://jobs.lever.co/acme/123");
+    const { d, prepare } = deps({ p1: [mk("r1", ARB), mk("d1", "https://jobs.lever.co/a/1")] }, { resolveUrl, setUrl, release });
+    const out = await runShadowApply(d, ON);
+    expect(release).toHaveBeenCalledWith("r1");
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(out.routed).toHaveLength(1);
+  });
+
+  it("T-19: a throw from claim or record on one aggregator row does not stop the pass", async () => {
+    const claim = vi.fn(async (id: string) => { if (id === "r1") throw new Error("claim failed"); return true; });
+    const record = vi.fn(async (id: string) => { if (id === "r2") throw new Error("record failed"); });
+    const { d, prepare } = deps({ p1: [mk("r1", ARB), mk("r2", HIM), mk("d1", "https://jobs.lever.co/a/1")] }, { claim, record, resolveUrl: async (u) => u });
+    await expect(runShadowApply(d, ON)).resolves.toBeDefined();
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
 });
