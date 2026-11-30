@@ -216,7 +216,7 @@ PRs touching `src/tools/jobhunt/` carry the `unfreeze` label and a `Moves:` line
 
 ## 12. Founder decisions
 
-1. **The SCALE gate:** [ADR-033](../decisions/033-ai-native-studio-repositioning.md) (accepted 2026-06-17) and `docs/FOUNDER-PROFILE.md` defer any FounderOS SaaS until $5K+ is banked from client work and the system has run reliably for you for 4–6 weeks. Phases 1–3 supersede that gate. Either supersede it (a one-line ADR-033 status change), or keep it and do Phase 0 only, which stays inside it.
+1. **Answered 2026-11-30: the gate is cancelled.** **The SCALE gate:** [ADR-033](../decisions/033-ai-native-studio-repositioning.md) (accepted 2026-06-17) and `docs/FOUNDER-PROFILE.md` defer any FounderOS SaaS until $5K+ is banked from client work and the system has run reliably for you for 4–6 weeks. Phases 1–3 supersede that gate. Either supersede it (a one-line ADR-033 status change), or keep it and do Phase 0 only, which stays inside it.
 2. **Launch order:** international students in NL first, then A, then C (recommended). Or another order.
 3. **Segment A definition:** "early professionals with 1–5 years' experience going abroad" (recommended, matches the proof you have) or "students going abroad" (thin supply because of salary thresholds).
 4. **Billing entity:** which company bills students in India and in the EU. This decides GST, VAT and whether GDPR needs an EU representative.

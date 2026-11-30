@@ -1,7 +1,7 @@
 # ADR-033 — AI-Native Studio Repositioning
 
 - **Date:** 2026-06-17
-- **Status:** Accepted
+- **Status:** Accepted. The SCALE gate (the "FounderOS build" row) was cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked. The rest stands.
 - **Supersedes:** Generic agency positioning in BRAND.md, PHASE-D-REVENUE-FLYWHEEL Gumroad-first GTM, $500 starter pricing in FOUNDER-PROFILE.md
 
 ## Context
@@ -26,7 +26,7 @@ Lock **The Autonomous Studio** repositioning:
 | **Revenue goal** | 1 client/month @ ≥$8K = $96–240K/yr solo |
 | **Pricing floor** | $8K project / $5K-mo retainer; **retire $500 starter** |
 | **GTM split** | ~70% positioning/proof/distribution, ~30% build |
-| **FounderOS build** | Deferred until SCALE gate ($5K+ banked from client work) |
+| **FounderOS build** | ~~Deferred until SCALE gate ($5K+ banked from client work)~~ Gate cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked |
 
 ## Consequences
 
