@@ -77,7 +77,7 @@ Use marketing department for draft → HITL approve → post.
 
 ## SCALE gate — FounderOS feature build
 
-**Only after $5K+ banked from client work:**
+**Gate cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked.** The list below was written for the gate:
 
 | Feature | Purpose | Reuses |
 |---------|---------|--------|

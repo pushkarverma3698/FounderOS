@@ -82,7 +82,7 @@ Deliverables:
 | Offer | Status | Gate |
 |-------|--------|------|
 | Gumroad info packs ($29–299) | Deprioritized | Was Phase D old plan |
-| FounderOS SaaS | Deferred | Phase E — after SCALE gate |
+| FounderOS SaaS | Not deferred | SCALE gate cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked |
 | $500 starter | **Retired** | Commodity signal |
 
 ---

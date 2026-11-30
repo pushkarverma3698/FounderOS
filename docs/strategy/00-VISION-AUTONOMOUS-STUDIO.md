@@ -64,7 +64,7 @@ At solo scale: 1 client/month = **$96–240K/yr** — more than enough.
 FounderOS is **internal delivery infrastructure**, not the product being sold (yet).
 
 - **Now:** Proof of governed AI delivery + build-in-public content engine
-- **Deferred:** SaaS pivot, new departments, portal — until SCALE gate ($5K+ banked from client work)
+- **No longer deferred:** SaaS pivot. The SCALE gate was cancelled by the founder 2026-11-30: FounderOS product work no longer waits for $5K banked.
 
 ---
 
