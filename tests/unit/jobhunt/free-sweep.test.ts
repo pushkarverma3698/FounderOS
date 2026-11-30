@@ -41,10 +41,11 @@ vi.mock("../../../src/tools/jobhunt/free-boards.js", async (orig) => ({
 // gets for a given lane outcome; the fan-out across profiles is a different
 // question and is tested on its own in sweep-multi-profile.test.ts. Leaving both
 // profiles registered here would double every assertion for no added coverage.
+const profileOverride: { id?: string } = {};
 vi.mock("../../../src/tools/jobhunt/profile-config.js", async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
   const pushkar = actual["PUSHKAR_PROFILE"];
-  return { ...actual, listProfiles: () => [pushkar] };
+  return { ...actual, listProfiles: () => [{ ...(pushkar as object), ...profileOverride }] };
 });
 
 const mockSendToJobsChat = vi.fn(async () => {});
@@ -87,6 +88,7 @@ vi.mock("../../../src/db/job-heartbeat-queries.js", () => ({
   loadLaneHeartbeat: mockLoadLaneHeartbeat,
   saveLaneHeartbeat: mockSaveLaneHeartbeat,
   clearLaneHeartbeats: mockClearLaneHeartbeats,
+  lastNewRoleAt: async () => null,
 }));
 
 // Ranking and export both touch the database and the Sheets API. Neither is
@@ -160,6 +162,8 @@ function result(overrides: Partial<FreeIngestResult> = {}): FreeIngestResult {
 describe("runFreeSweep", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    delete profileOverride.id;
+    delete process.env["FUNNEL_ALERT_QUIET_DAY"];
     mockDigestStore.clear();
     vi.setSystemTime(SLOT_OPEN);
     // The alive-ping clock is persisted state that survives between tests.
@@ -389,6 +393,7 @@ describe("runFreeSweep", () => {
   });
 
   it("names how many boards are retired and why in the same alive ping, in one line", async () => {
+    process.env["FUNNEL_ALERT_QUIET_DAY"] = " ON ";
     await resetHeartbeat(new Date("2026-08-06T00:00:00Z"));
     vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
     mockRunFreeIngest.mockResolvedValue(
@@ -407,6 +412,63 @@ describe("runFreeSweep", () => {
 
     const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
     expect(text).toContain("Retired 3 dead boards, no longer polled: HTML instead of JSON ×2, HTTP 403 ×1.");
+    // Persisted with the heartbeat, so a restart cannot repeat the line inside the day (T-16).
+    const saved = [...mockHeartbeatStore.values()][0] as { retiredLineAt?: number } | undefined;
+    expect(saved?.retiredLineAt).toBe(new Date("2026-08-07T00:30:00Z").getTime());
+  });
+
+  it("flag OFF: the default profile's ping carries Retired and nothing extra is persisted", async () => {
+    await resetHeartbeat(new Date("2026-08-06T00:00:00Z"));
+    vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
+    mockRunFreeIngest.mockResolvedValue(
+      result({ lines: [line({ isNew: false })], boardsPolled: 285, retired: [{ board: "workday/c", reason: "HTTP 403" }] } as never),
+    );
+    await runFreeSweep();
+    const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
+    expect(text).toContain("Retired 1 dead boards");
+    const saved = [...mockHeartbeatStore.values()][0] as Record<string, unknown>;
+    expect(saved).not.toHaveProperty("retiredLineAt");
+    expect(saved).not.toHaveProperty("zeroPassAlerted");
+  });
+
+  it("flag OFF: a non-default profile's ping also carries Retired (beta behaviour)", async () => {
+    profileOverride.id = "wife-nl-finance";
+    mockHeartbeatStore.set("wife-nl-finance", {
+      quietSweeps: 0, boardsPolled: 0, lastMessageAt: new Date("2026-08-06T00:00:00Z").getTime(), zeroPassStreak: 0, lastFunnel: null,
+    });
+    vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
+    mockRunFreeIngest.mockResolvedValue(
+      result({ lines: [line({ isNew: false })], boardsPolled: 285, retired: [{ board: "workday/c", reason: "HTTP 403" }] } as never),
+    );
+    await runFreeSweep();
+    const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
+    expect(text).toContain("Retired");
+  });
+
+  it("flag ON: sends a non-default profile's quiet ping without the global Retired line (T-16: once a day, not once per profile)", async () => {
+    process.env["FUNNEL_ALERT_QUIET_DAY"] = "on";
+    profileOverride.id = "wife-nl-finance";
+    mockHeartbeatStore.set("wife-nl-finance", {
+      quietSweeps: 0,
+      boardsPolled: 0,
+      lastMessageAt: new Date("2026-08-06T00:00:00Z").getTime(),
+      zeroPassStreak: 0,
+      lastFunnel: null,
+    });
+    vi.setSystemTime(new Date("2026-08-07T00:30:00Z"));
+    mockRunFreeIngest.mockResolvedValue(
+      result({
+        lines: [line({ isNew: false })],
+        boardsPolled: 285,
+        retired: [{ board: "workday/c", reason: "HTTP 403" }],
+      } as never),
+    );
+
+    await runFreeSweep();
+
+    const [text] = (mockSendToChat.mock.calls as unknown as [string][])[0]!;
+    expect(text).toContain("alive");
+    expect(text).not.toContain("Retired");
   });
 
   it("DMs the founder an outage alert when boards failed and the sweep fetched nothing at all", async () => {

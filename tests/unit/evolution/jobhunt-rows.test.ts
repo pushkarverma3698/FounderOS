@@ -156,6 +156,21 @@ describe("toIngestRunRow", () => {
   });
 });
 
+describe("toHeartbeatRow with the alert flags stored in last_funnel (T-16)", () => {
+  const names = new Map<string, string>();
+  const funnel = { seen: 10, undated: 0, stale: 1, offTrack: 2, offMarket: 3, known: 4, bodyless: 0, screened: 0 };
+
+  it("reads a row holding only the flags as no funnel", () => {
+    const raw = { profileId: "p", zeroPassStreak: 3, lastFunnel: { _alerted: 1, _retiredAt: 1234 } };
+    expect(toHeartbeatRow(raw, names).lastFunnel).toBeNull();
+  });
+
+  it("reads funnel plus flags as the plain funnel", () => {
+    const raw = { profileId: "p", zeroPassStreak: 3, lastFunnel: { ...funnel, _alerted: 0, _retiredAt: 1234 } };
+    expect(toHeartbeatRow(raw, names).lastFunnel).toEqual(funnel);
+  });
+});
+
 describe("toHeartbeatRow", () => {
   const names = new Map([["wife-nl-finance", "Tashi Goyal"]]);
   const funnel = { seen: 900, undated: 0, stale: 0, offTrack: 0, offMarket: 0, known: 900, bodyless: 0, screened: 0 };
