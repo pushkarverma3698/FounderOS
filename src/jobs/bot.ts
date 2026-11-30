@@ -23,6 +23,7 @@ import { injectSenderProfile, parseSenderProfiles } from "../gateway/jobhunt-sen
 import { handleJobCallback } from "../gateway/jobhunt-callbacks.js";
 import { handleReplied, handleRejected } from "../gateway/live-application-commands.js";
 import { handleProfile } from "../gateway/profile-commands.js";
+import { handleDecisionCallback, handleDecisionReply, startDecisionLoop, stopDecisionLoop } from "../gateway/decision-loop.js";
 import { handleAnswerImportCallback, handleImportAnswers } from "../gateway/answer-import.js";
 import { handleQuestions } from "../gateway/questions-command.js";
 import { handleWifeCommands } from "../gateway/wife-commands.js";
@@ -145,6 +146,7 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
     const raw = ctx.message?.text ?? "";
     const text = ctx.chat?.type === "private" ? raw : stripBotMention(raw, ctx.me.username);
     if (!text.trim()) return;
+    if (await handleDecisionReply(ctx, text, access.ownerUserId)) return;
     if (await tryHandlePendingApplyReply(ctx, text)) return;
     log.info({ from: ctx.from?.id, chat: ctx.chat?.id, text: text.slice(0, 80) }, "Unhandled text");
     // Registered commands never reach here, so a /word is one that does not exist. Silence would read as a dead bot.
@@ -157,6 +159,7 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
   });
 
   bot.on("callback_query:data", async (ctx: Context) => {
+    if (await handleDecisionCallback(ctx, access.ownerUserId)) return;
     if (await handleAnswerImportCallback(ctx)) return;
     if (await handleJobCallback(ctx, jobsDeps)) return;
     await ctx.answerCallbackQuery({ text: "Unknown action" });
@@ -215,11 +218,13 @@ export async function startJobsBot(): Promise<void> {
   registerJobsHandlers(_bot);
   await publishCommandMenu(_bot);
   await publishApplyMenuButton(_bot.api);
+  startDecisionLoop(_bot.api, defaultChatAccess().ownerUserId);
   void pollUntilStopped(_bot, (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 }
 
 export async function stopJobsBot(): Promise<void> {
   if (!_bot) return;
+  stopDecisionLoop();
   await _bot.stop();
   _bot = undefined;
   log.info("Jobs bot stopped");
