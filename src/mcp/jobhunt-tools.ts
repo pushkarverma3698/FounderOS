@@ -106,8 +106,9 @@ export async function callJobhuntTool(
     const profile = profileFor(args["profile"]);
     if ("error" in profile) return formatError(profile.error);
     if (name === "jobhunt_shortlist") {
-      const n = Number(args["limit"]);
-      const limit = Number.isFinite(n) ? Math.min(50, Math.max(1, Math.floor(n))) : 15;
+      const n = args["limit"];
+      // Only a real number counts: Number(null | "" | false) is 0, which would clamp to 1.
+      const limit = typeof n === "number" && Number.isFinite(n) ? Math.min(50, Math.max(1, Math.floor(n))) : 15;
       const rows = (await deps.shortlist(profile.id)).slice(0, limit);
       return formatResult(rows.length ? rows.map((r, i) => `${i + 1}. [${r.brief_section ?? "-"}] ${line(r)}`).join("\n") : "The shortlist is empty.");
     }
