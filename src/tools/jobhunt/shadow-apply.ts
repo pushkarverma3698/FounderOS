@@ -14,7 +14,7 @@
  * sweep tick cannot stall. Workday and other unsupported hosts are routed from the URL alone, with no browser.
  */
 
-import { listLaneCandidates, claimLaneRow, recordLane, recordRowUrl } from "../../db/job-apply-lane-queries.js";
+import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRowUrl } from "../../db/job-apply-lane-queries.js";
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
@@ -59,6 +59,8 @@ export interface ShadowDeps {
   readonly candidates: (profileId: string, now: Date) => Promise<readonly ShadowRow[]>;
   readonly claim: (id: string, now: Date) => Promise<boolean>;
   readonly record: (id: string, verdict: LaneVerdict, now: Date) => Promise<void>;
+  /** Undo a claim on a row that was never recorded, so the next pass can retry it. Absent: the claim stays until its 24h window ends. */
+  readonly release?: (id: string) => Promise<void>;
   readonly prepare: typeof prepareApplicationForm;
   /** Aggregator URL (Arbeitnow, Himalayas) to the employer's own form, or the input unchanged (aggregator-apply-url.ts). Absent: not tried. */
   readonly resolveUrl?: (url: string) => Promise<string>;
@@ -97,6 +99,7 @@ export function realShadowDeps(): ShadowDeps {
     resumeFor: resumeIfPresent,
     candidates: listLaneCandidates,
     claim: claimLaneRow,
+    release: releaseLaneRow,
     record: (id, v, now) => recordLane(id, v.lane, v.reason, now),
     prepare: prepareApplicationForm,
     resolveUrl: (url) => resolveEmployerApplyUrl(url),
@@ -235,25 +238,43 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const resolveOn = resolveAggregatorsOn(env);
     const claimed = new Set<string>();
     const fromAggregator = new Set<string>();
-    for (const candidate of selectShadowBatch(await deps.candidates(profile.id, now), now, cap - opened)) {
+    const batch = selectShadowBatch(await deps.candidates(profile.id, now), now, cap - opened);
+    // Direct rows open a browser for sure; reserve their slots before any aggregator row resolves into one.
+    const directSlots = batch.filter((c) => (!resolveOn || !isAggregatorUrl(c.url)) && classifyFormUrl(c.url ?? "").supported).length;
+    for (const candidate of batch) {
       if (!resolveOn || !isAggregatorUrl(candidate.url)) {
         rows.push(candidate);
         continue;
       }
       // A resolved row opens a browser, so it takes a slot like any other; the rest wait for the next pass.
-      const slotsLeft = cap - opened - rows.filter((r) => classifyFormUrl(r.url ?? "").supported).length;
-      if (!isJobicyUrl(candidate.url ?? "") && slotsLeft <= 0) continue;
-      // Claim first: a second overlapping pass must not resolve, store a URL or record over this one.
-      if (!(await deps.claim(candidate.id, deps.now()))) continue;
-      claimed.add(candidate.id);
-      const fixed = await employerRow(deps, candidate);
-      if (fixed) {
-        resolved += 1;
-        fromAggregator.add(fixed.id);
-        rows.push(fixed);
-      } else {
-        dropped += 1;
-        await deps.record(candidate.id, { lane: "hand_off", reason: NO_LINK_REASON }, deps.now());
+      const resolvedSlots = rows.filter((r) => fromAggregator.has(r.id) && classifyFormUrl(r.url ?? "").supported).length;
+      if (!isJobicyUrl(candidate.url ?? "") && cap - opened - directSlots - resolvedSlots <= 0) continue;
+      try {
+        // Claim first: a second overlapping pass must not resolve, store a URL or record over this one.
+        if (!(await deps.claim(candidate.id, deps.now()))) continue;
+        claimed.add(candidate.id);
+        const fixed = await employerRow(deps, candidate);
+        if (fixed) {
+          resolved += 1;
+          fromAggregator.add(fixed.id);
+          rows.push(fixed);
+        } else {
+          dropped += 1;
+          await deps.record(candidate.id, { lane: "hand_off", reason: NO_LINK_REASON }, deps.now());
+        }
+      } catch (err) {
+        // allow-failopen: one row's DB error must not stop the pass; the row is released and retried next pass.
+        log.error({ rowId: candidate.id, err: (err as Error).message }, "Aggregator row failed before preparing; releasing it");
+        claimed.delete(candidate.id);
+        fromAggregator.delete(candidate.id);
+        const at = rows.findIndex((r) => r.id === candidate.id);
+        if (at >= 0) rows.splice(at, 1);
+        try {
+          await deps.release?.(candidate.id);
+        } catch (releaseErr) {
+          // allow-failopen: the claim then lapses with its 24h window; nothing was sent.
+          log.error({ rowId: candidate.id, err: (releaseErr as Error).message }, "Could not release the aggregator row claim");
+        }
       }
     }
     for (const row of rows) {

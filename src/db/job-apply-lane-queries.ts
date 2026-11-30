@@ -48,6 +48,11 @@ export async function claimLaneRow(id: string, now: Date): Promise<boolean> {
   return claimed.length > 0;
 }
 
+/** Undo a claim on a row that never got a lane, so the next pass can pick it up again (T-19). */
+export async function releaseLaneRow(id: string): Promise<void> {
+  await getDb().update(jobApplications).set({ apply_lane_at: null }).where(and(eq(jobApplications.id, id), isNull(jobApplications.apply_lane)));
+}
+
 export async function recordLane(id: string, lane: string, reason: string, now: Date): Promise<void> {
   await getDb()
     .update(jobApplications)
