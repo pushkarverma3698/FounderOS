@@ -38,3 +38,12 @@ export function formatShadowSummary(rows: readonly ShadowRoutedRow[]): string[] 
   messages.push(current);
   return messages;
 }
+
+/** Reason text of a row that was auto-sent (with the outcome) or whose auto-send broke. */
+export const AUTO_SENT_PREFIX = "auto-sent:";
+export const AUTO_SEND_FAILED_MARK = "auto-send failed:";
+
+/** Rows he hears about right away when the evening digest lists what waits: a send in his name, or one that broke. */
+export function urgentShadowRows(rows: readonly ShadowRoutedRow[]): ShadowRoutedRow[] {
+  return rows.filter((r) => r.reason.startsWith(AUTO_SENT_PREFIX) || r.reason.includes(AUTO_SEND_FAILED_MARK));
+}
