@@ -160,7 +160,8 @@ describe("aggregator rows (T-17)", () => {
     const [id, verdict] = record.mock.calls[0] as unknown as [string, { lane: string; reason: string }];
     expect(id).toBe("h1");
     expect(verdict.lane).toBe("hand_off");
-    expect(verdict.reason).toMatch(/no employer link/i);
+    expect(verdict.reason).toMatch(/no employer link found/i);
+    expect(verdict.reason).not.toMatch(/with no apply form/i);
     expect(out.dropped).toBe(1);
     expect(out.routed).toEqual([]);
     // Only the one count line: no per-row "aggregator page" hand-off message.

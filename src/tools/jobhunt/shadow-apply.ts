@@ -197,7 +197,10 @@ export interface ShadowOutcome {
 }
 
 const isAggregatorUrl = (url: string | null): boolean => !!url && (isArbeitnowUrl(url) || hasNoEmployerLink(url));
-const NO_LINK_REASON = "No employer link: the listing is an aggregator page with no apply form; left out before tailoring";
+const NO_LINK_REASON = "No employer link found: the aggregator page gave none (or could not be read); left out before tailoring";
+
+/** Default OFF: a resolved aggregator row may duplicate a direct row, and the send guards are keyed by row id, not employer URL. */
+export const resolvedAutoSendOn = (env: NodeJS.ProcessEnv): boolean => (env["AUTO_APPLY_SEND_RESOLVED"] ?? "").trim().toLowerCase() === "on";
 
 /** The row with its employer URL when the aggregator gives one; null when it is still an aggregator page. Never guesses a URL. */
 async function employerRow(deps: ShadowDeps, row: ShadowRow): Promise<ShadowRow | null> {
@@ -226,6 +229,8 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const dossier = await deps.loadDossier(profile.id);
     const now = deps.now();
     const rows: ShadowRow[] = [];
+    const claimed = new Set<string>();
+    const fromAggregator = new Set<string>();
     for (const candidate of selectShadowBatch(await deps.candidates(profile.id, now), now, cap - opened)) {
       if (!isAggregatorUrl(candidate.url)) {
         rows.push(candidate);
@@ -234,9 +239,13 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
       // A resolved row opens a browser, so it takes a slot like any other; the rest wait for the next pass.
       const slotsLeft = cap - opened - rows.filter((r) => classifyFormUrl(r.url ?? "").supported).length;
       if (!isJobicyUrl(candidate.url ?? "") && slotsLeft <= 0) continue;
+      // Claim first: a second overlapping pass must not resolve, store a URL or record over this one.
+      if (!(await deps.claim(candidate.id, deps.now()))) continue;
+      claimed.add(candidate.id);
       const fixed = await employerRow(deps, candidate);
       if (fixed) {
         resolved += 1;
+        fromAggregator.add(fixed.id);
         rows.push(fixed);
       } else {
         dropped += 1;
@@ -245,12 +254,18 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     }
     for (const row of rows) {
       const needsBrowser = classifyFormUrl(row.url ?? "").supported;
-      if (!(await deps.claim(row.id, deps.now()))) continue;
+      if (!claimed.has(row.id) && !(await deps.claim(row.id, deps.now()))) continue;
       if (needsBrowser) opened += 1;
       const input = await routeOne(deps, row, profile, applyProfile, dossier);
-      const { verdict: routedVerdict, ats } = await tailorAndGate(deps, row, profile, routeLane(input), budget);
+      const tailored = await tailorAndGate(deps, row, profile, routeLane(input), budget);
+      const ats = tailored.ats;
+      const blockSend = fromAggregator.has(row.id) && !resolvedAutoSendOn(env);
+      const routedVerdict: LaneVerdict =
+        blockSend && tailored.verdict.lane === "auto"
+          ? { lane: "auto", reason: `${tailored.verdict.reason}; not auto-sent: resolved from an aggregator` }
+          : tailored.verdict;
       await deps.record(row.id, routedVerdict, deps.now());
-      const verdict = input.kind === "prepared" ? await maybeAutoSend(deps, env, row, profile.id, routedVerdict, input.summary) : routedVerdict;
+      const verdict = input.kind === "prepared" && !blockSend ? await maybeAutoSend(deps, env, row, profile.id, routedVerdict, input.summary) : routedVerdict;
       routed.push({ company: row.company, title: row.title, profileId: profile.id, lane: verdict.lane, reason: verdict.reason, ...(ats ? { ats } : {}) });
     }
   }
