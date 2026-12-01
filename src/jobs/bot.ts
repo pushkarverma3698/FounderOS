@@ -24,6 +24,7 @@ import { handleJobCallback } from "../gateway/jobhunt-callbacks.js";
 import { handleReplied, handleRejected } from "../gateway/live-application-commands.js";
 import { handleProfile } from "../gateway/profile-commands.js";
 import { handleDecisionCallback, handleDecisionReply, startDecisionLoop, stopDecisionLoop } from "../gateway/decision-loop.js";
+import { startApplyRequestLoop, stopApplyRequestLoop } from "../gateway/apply-request-delivery.js";
 import { handleAnswerImportCallback, handleImportAnswers } from "../gateway/answer-import.js";
 import { handleQuestions } from "../gateway/questions-command.js";
 import { handleWifeCommands } from "../gateway/wife-commands.js";
@@ -219,12 +220,14 @@ export async function startJobsBot(): Promise<void> {
   await publishCommandMenu(_bot);
   await publishApplyMenuButton(_bot.api);
   startDecisionLoop(_bot.api, defaultChatAccess().ownerUserId);
+  startApplyRequestLoop(_bot.api, defaultChatAccess().ownerUserId);
   void pollUntilStopped(_bot, (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 }
 
 export async function stopJobsBot(): Promise<void> {
   if (!_bot) return;
   stopDecisionLoop();
+  stopApplyRequestLoop();
   await _bot.stop();
   _bot = undefined;
   log.info("Jobs bot stopped");

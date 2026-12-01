@@ -28,6 +28,7 @@ import { pathToFileURL } from "node:url";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { logger } from "../infra/logger.js";
 import { buildHubServer, type HubScope } from "./hub-server.js";
+import { handlePhoneSms } from "./code-relay.js";
 import { closeBridgeConnections } from "./hub-bridge.js";
 
 const log = logger.child({ module: "mcp-hub-http" });
@@ -87,6 +88,21 @@ export function createHubHttpServer(cfg: HubHttpConfig): Server {
     const path = (req.url ?? "/").split("?")[0];
     if (req.method === "GET" && path === "/healthz") {
       res.writeHead(200, { "content-type": "application/json" }).end('{"status":"ok"}');
+      return;
+    }
+    if (req.method === "POST" && path === "/code-relay/sms") {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      req.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size <= 4096) chunks.push(c);
+      });
+      req.on("end", () => {
+        const secret = req.headers["x-relay-secret"];
+        const status = size > 4096 ? 413 : handlePhoneSms(Array.isArray(secret) ? secret[0] : secret, Buffer.concat(chunks).toString("utf8"));
+        if (status === 401) log.warn({ remote: req.socket.remoteAddress }, "hub-http: code-relay push rejected");
+        res.writeHead(status).end();
+      });
       return;
     }
     if (path !== "/mcp") {
