@@ -19,6 +19,7 @@
  */
 
 import type { CvClaimKind, CvClaimViolation } from "./cv-claim-guard.js";
+import { matchedSurfaceForms } from "./skills.js";
 
 /** Claims named per kind before the summary switches to "+N more". */
 const SUMMARY_CLAIM_CAP = 6;
@@ -38,4 +39,17 @@ export function describeClaimViolations(violations: readonly CvClaimViolation[])
 
   const noun = violations.length === 1 ? "1 thing" : `${violations.length} things`;
   return `Tailored CV names ${noun} the base CV never states — ${groups.join("; ")}`;
+}
+
+/**
+ * For a technology claim, the exact words in the summary that tripped it, to
+ * quote in the repair prompt. The guard matches aliases ("data pipelines" ->
+ * ETL); a model told only to drop "ETL" cannot see which phrase to cut and
+ * writes the same phrase again (T-36: 5 of 7 days).
+ */
+export function bannedWordsNote(violation: CvClaimViolation, summary: string): string {
+  if (violation.kind !== "technology") return "";
+  const forms = matchedSurfaceForms(violation.claim, summary);
+  if (forms.length === 0) return "";
+  return ` — you wrote it as ${forms.map((f) => `"${f}"`).join(", ")}; remove those exact words and any paraphrase of them`;
 }
