@@ -143,6 +143,24 @@ describe("tailorCv — grounded technology vocabulary", () => {
     expect(promptOfCall(1)).toContain("Kubernetes");
   });
 
+  it("T-36: names the words the model wrote, not only the dictionary term, when a repair is needed", async () => {
+    // The guard reports "ETL" because the dictionary lists "data pipelines" as an alias.
+    // The model never wrote "ETL", so a repair that bans only "ETL" leaves it nothing to remove.
+    invokeMock
+      .mockResolvedValueOnce({ content: "Engineer who builds data pipelines in Python on PostgreSQL." })
+      .mockResolvedValueOnce({ content: GROUNDED_SUMMARY });
+
+    const res = await run(await loadTailorCv());
+
+    expect(res.success).toBe(true);
+    expect(invokeMock).toHaveBeenCalledTimes(2);
+    const turns = invokeMock.mock.calls[1]?.[0] as ReadonlyArray<{ content: string }>;
+    const repair = turns[turns.length - 1]?.content ?? "";
+    expect(repair).toContain('"ETL"');
+    expect(repair).toContain("data pipelines");
+    expect(res.tailoredMarkdown).not.toContain("data pipelines");
+  });
+
   it("still refuses a CV whose fabrication survives the repair round", async () => {
     invokeMock.mockResolvedValue({ content: FABRICATED_SUMMARY });
 

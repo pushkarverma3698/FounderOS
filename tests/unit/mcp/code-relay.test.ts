@@ -122,6 +122,29 @@ describe("wait_for_code", () => {
     expect(text(r)).toMatch(/60 s/);
   });
 
+  it("one-time code is handed to two concurrent callers", async () => {
+    const h = harness({ mail: mail("Notion <n@notion.so>", "Your code is 135790") });
+    const gate = new Promise<void>((r) => setTimeout(r, 5));
+    const deps = { ...h.deps, notify: async (html: string) => { h.notices.push(html); await gate; } };
+    const [a, b] = await Promise.all([
+      callCodeRelayTool("wait_for_code", { service: "Notion" }, deps),
+      callCodeRelayTool("wait_for_code", { service: "Notion" }, deps),
+    ]);
+    expect([a, b].filter((r) => !isError(r))).toHaveLength(1);
+    expect(h.notices).toHaveLength(1);
+  });
+
+  it("releases the code when the notice fails, and hands it out once afterwards", async () => {
+    const h = harness({ mail: mail("Notion <n@notion.so>", "Your code is 135791") });
+    const bad = await callCodeRelayTool("wait_for_code", { service: "Notion" }, { ...h.deps, notify: async () => { throw new Error("tg down"); } });
+    expect(isError(bad)).toBe(true);
+    const [c, d] = await Promise.all([
+      callCodeRelayTool("wait_for_code", { service: "Notion" }, h.deps),
+      callCodeRelayTool("wait_for_code", { service: "Notion" }, h.deps),
+    ]);
+    expect([c, d].filter((r) => !isError(r))).toHaveLength(1);
+  });
+
   it("withholds the code when the notice cannot be sent", async () => {
     const h = harness({ mail: mail("Notion <n@notion.so>", "Your code is 246810") });
     const r = await callCodeRelayTool("wait_for_code", { service: "Notion" }, { ...h.deps, notify: async () => { throw new Error("tg down"); } });

@@ -85,6 +85,16 @@ export class UsedCodes {
   mark(code: string): void {
     this.used.set(fingerprint(code), this.now() + MAX_CODE_AGE_MS);
   }
+  /** Atomic check-and-set (no await between): true for exactly one caller until `release`. */
+  reserve(code: string): boolean {
+    if (this.has(code)) return false;
+    this.mark(code);
+    return true;
+  }
+  /** Gives a reserved code back after a failed hand-out. */
+  release(code: string): void {
+    this.used.delete(fingerprint(code));
+  }
   private sweep(): void {
     const t = this.now();
     for (const [k, until] of this.used) if (until <= t) this.used.delete(k);

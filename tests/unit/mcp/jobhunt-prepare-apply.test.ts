@@ -71,7 +71,7 @@ describe("apply request delivery", () => {
     const sent: string[] = [];
     const d: DeliveryDeps = {
       now: () => NOW, undelivered: async () => [req()], pending: async () => [req()], rowById: async () => row(),
-      send: async (html) => { sent.push(html); return 77; }, delivered: vi.fn(async () => undefined), expire: vi.fn(async () => undefined), ...o,
+      send: async (html) => { sent.push(html); return 77; }, delivered: vi.fn(async () => undefined), expire: vi.fn(async () => undefined), sentIds: new Set<string>(), ...o,
     };
     return { d, sent };
   }
@@ -96,5 +96,12 @@ describe("apply request delivery", () => {
     const { d } = deps({ send: async () => { throw new Error("telegram down"); } });
     await deliverApplyRequests(d);
     expect(d.delivered).not.toHaveBeenCalled();
+  });
+  it("does not re-send a card when recording its message id fails after the send worked", async () => {
+    const { d, sent } = deps({ delivered: vi.fn(async () => { throw new Error("db down"); }) });
+    await deliverApplyRequests(d);
+    await deliverApplyRequests(d);
+    expect(sent).toHaveLength(1);
+    expect(d.delivered).toHaveBeenCalledTimes(1);
   });
 });
