@@ -8,8 +8,9 @@
  *
  * Off unless JOBHUNT_MCP_TOOLS=1, and only in hub scope "all" (see hub-server.ts).
  *
- * All tools are read-only: nothing here writes, sends or submits. The form fill and the send stay in
- * the jobs bot, behind the founder's tap (ADR-018).
+ * Four tools are reads. jobhunt_prepare_apply writes ONE pending hitl_approvals row and nothing else: it
+ * never opens a form or sends. The jobs bot shows the request to the founder, the form fill starts on his
+ * tap and the send on his Submit tap (ADR-018; tools/jobhunt/apply-request.ts).
  */
 
 import { getApplicationById, listApplyQueue } from "../db/apply-queries.js";
@@ -18,6 +19,7 @@ import type { JobApplication } from "../db/schema.js";
 import { TENANT } from "../core/config.js";
 import { countQueue, queueGroupOf, queueTotal, QUEUE_GROUP_TITLE } from "../tools/jobhunt/apply-queue.js";
 import { DEFAULT_PROFILE_ID, listProfiles, resolveProfileToken } from "../tools/jobhunt/profile-config.js";
+import { requestApply, type ApplyRequestResult } from "../tools/jobhunt/apply-request.js";
 import { formatError, formatResult, type McpToolResult } from "./brain-tools.js";
 
 /** Both gates: the flag is on and the caller holds the full token. */
@@ -49,6 +51,12 @@ export const JOBHUNT_TOOLS = [
     description: "Open roles the bot could not finish and handed to the founder (a Mac click or the company's site), with the reason. Read-only.",
     inputSchema: { type: "object", properties: { profile: PROFILE } },
   },
+  {
+    name: "jobhunt_prepare_apply",
+    description:
+      "Ask the founder to apply to one role. Queues a request in his Telegram; nothing is filled or sent until he taps Auto-Apply and then Submit. Calling again for the same role does not add a second request.",
+    inputSchema: { type: "object", properties: { row_id: ROW_ID }, required: ["row_id"] },
+  },
 ];
 
 const NAMES = new Set(JOBHUNT_TOOLS.map((t) => t.name));
@@ -58,6 +66,7 @@ export interface JobhuntDeps {
   queue: (profileId: string) => Promise<JobApplication[]>;
   shortlist: (profileId: string) => Promise<JobApplication[]>;
   rowById: (id: string) => Promise<JobApplication | null>;
+  requestApply: (row: JobApplication) => Promise<ApplyRequestResult>;
 }
 
 const defaultDeps: JobhuntDeps = {
@@ -65,6 +74,7 @@ const defaultDeps: JobhuntDeps = {
   queue: (profileId) => listQueueLaneRows(profileId, new Date()),
   shortlist: (profileId) => listApplyQueue(TENANT, profileId),
   rowById: (id) => getApplicationById(id, TENANT),
+  requestApply: (row) => requestApply(row),
 };
 
 /** A profile id from free text, the default when omitted, or an error line. */
@@ -90,6 +100,17 @@ export async function callJobhuntTool(
 ): Promise<McpToolResult | null> {
   if (!NAMES.has(name)) return null;
   try {
+    if (name === "jobhunt_prepare_apply") {
+      if (!isId(args["row_id"])) return formatError("jobhunt_prepare_apply needs row_id.");
+      const row = await deps.rowById(args["row_id"].trim());
+      if (!row) return formatError(`No role with id ${args["row_id"]}.`);
+      const r = await deps.requestApply(row);
+      if (!r.ok) return formatError(`Not queued: ${r.reason}.`);
+      return formatResult(
+        `${r.created ? "Queued" : "Already queued"} for the founder: ${row.company} | ${row.title}. ` +
+          "Nothing has been filled or sent; he approves in Telegram.",
+      );
+    }
     if (name === "jobhunt_apply_status") {
       if (!isId(args["row_id"])) return formatError("jobhunt_apply_status needs row_id.");
       const row = await deps.rowById(args["row_id"].trim());
