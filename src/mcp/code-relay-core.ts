@@ -51,12 +51,16 @@ function domainDenied(domain: string): boolean {
   return DENIED_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
 }
 
+/** Payment or transaction wording: such a message is never relayed, whatever the sender. */
+const PAYMENT_MARKER_RE = /₹|\bRs\.?\s*\d|\bINR\b|\ba\/c\b|\btxn\b|\btransaction\b|\bdebit(?:ed)?\b|\bcard ending\b|\bcredit card\b|\bnet\s?banking\b|\bbeneficiary\b|\bmandate\b|\bautopay\b/i;
+
 /** Why a request or message is refused, or null when it may pass. Checks service name AND sender domain. */
 export function denyReason(service: string, sender = "", text = ""): string | null {
   const names = `${service} ${sender}`;
   if (DENIED_WORD_RES.some((re) => re.test(names))) return "service on the deny list (bank, UPI, wallet, government, Google or Anthropic account)";
   if (domainDenied(senderDomain(sender)) || domainDenied(service.trim().toLowerCase())) return "sender domain on the deny list";
   if (text && DENIED_WORD_RES.some((re) => re.test(text.slice(0, 400)))) return "message names a service on the deny list";
+  if (text && PAYMENT_MARKER_RE.test(text)) return "message looks like a payment or transaction code";
   return null;
 }
 

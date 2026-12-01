@@ -63,6 +63,23 @@ describe("denyReason", () => {
   });
 });
 
+describe("payment markers", () => {
+  it("refuses a transaction OTP from an unlisted bank at phone intake", () => {
+    const inbox = new PhoneInbox();
+    expect(inbox.push("Your OTP for INR 4,999 txn on card ending 1234 at AMAZON is 482913")).toBe("denied");
+    expect(denyReason("amazon", "", "Your OTP for INR 4,999 txn on card ending 1234 at AMAZON is 482913")).not.toBeNull();
+  });
+
+  it("does not return a Gmail block with payment markers", async () => {
+    const h = harness({ mail: mail("Shop <no-reply@shop.example.com>", "Confirm this transaction of \u20b9499. Your code is 482913.") });
+    expect(isError(await callCodeRelayTool("wait_for_code", { service: "Shop" }, h.deps))).toBe(true);
+  });
+
+  it("still accepts a plain login code", () => {
+    expect(new PhoneInbox().push("Your Notion login code is 482913")).toBe(true);
+  });
+});
+
 describe("wait_for_code", () => {
   it("returns a mail code once, sends a notice without the code, and refuses a second use", async () => {
     const h = harness({ mail: mail("Notion <notify@mail.notion.so>", "Your verification code is 482913.") });
