@@ -139,14 +139,15 @@ export async function callCodeRelayTool(
       // allow-failopen: a failed mail read must not stop the phone source or the next poll
       log.warn({ service, err: err instanceof Error ? err.message : "read failed" }, "code-relay: mail read failed");
     }
-    if (found) {
+    // Reserve before any await: a second caller that found the same code loses here and keeps polling.
+    if (found && d.used.reserve(found.code)) {
       try {
         await d.notify(`Code relay: handed a one-time code from <b>${found.source}</b> to a Claude session for <b>${escapeHtml(service)}</b>.`);
       } catch {
+        d.used.release(found.code);
         log.error({ service, source: found.source }, "code-relay: notice failed, code withheld");
         return formatError("Could not send the founder the usage notice, so no code was released. Try again later.");
       }
-      d.used.mark(found.code);
       if (found.source === "phone") d.inbox.remove(found.code);
       log.info({ service, source: found.source }, "code-relay: code handed out");
       return formatResult(found.code);
