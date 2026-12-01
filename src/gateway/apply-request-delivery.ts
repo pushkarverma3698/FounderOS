@@ -34,6 +34,8 @@ export interface DeliveryDeps {
   readonly send: (html: string, keyboard: ReturnType<typeof packetKeyboard>) => Promise<number>;
   readonly delivered: (interruptId: string, messageId: number) => Promise<void>;
   readonly expire: (interruptId: string) => Promise<void>;
+  /** Request ids whose card was sent in this process; guards a re-send when `delivered` fails after a good send. */
+  readonly sentIds: Set<string>;
 }
 
 const rowIdOf = (r: ApplyRequestRow): string => r.thread_id.slice("jobhunt-apply:".length);
@@ -55,18 +57,28 @@ export async function deliverApplyRequests(deps: DeliveryDeps): Promise<void> {
   for (const req of await deps.undelivered()) {
     const row = await deps.rowById(rowIdOf(req));
     if (!row || row.applied_at || row.skipped_at || req.expires_at.getTime() <= now) continue; // closed above on the next pass
+    let mid: number;
+    if (deps.sentIds.has(req.interrupt_id)) continue; // card is already in the DM; only the message-id write failed earlier
     try {
-      const mid = await deps.send(requestText(row), packetKeyboard(row.id, row.url ?? "", true));
-      await deps.delivered(req.interrupt_id, mid);
+      mid = await deps.send(requestText(row), packetKeyboard(row.id, row.url ?? "", true));
     } catch (err) {
       // allow-failopen: a failed send leaves the request undelivered, so the next pass retries; one bad request must not block the rest.
       log.warn({ rowId: row.id, err: String(err) }, "Apply request could not be shown");
+      continue;
+    }
+    deps.sentIds.add(req.interrupt_id);
+    try {
+      await deps.delivered(req.interrupt_id, mid);
+    } catch (err) {
+      // allow-failopen: the card is already sent and remembered in sentIds, so the next pass must not re-send it; only the message-id record is lost.
+      log.error({ rowId: row.id, err: String(err) }, "Apply request shown but its message id was not saved");
     }
   }
 }
 
 function liveDeps(api: Api, chatId: string): DeliveryDeps {
   return {
+    sentIds: new Set<string>(),
     now: () => new Date(),
     undelivered: listUndeliveredApplyRequests,
     pending: listPendingApplyRequests,
