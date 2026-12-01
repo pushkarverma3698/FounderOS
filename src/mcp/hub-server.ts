@@ -22,6 +22,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { BRAIN_TOOLS, callBrainTool, formatError, type McpToolResult } from "./brain-tools.js";
 import { GOOGLE_TOOLS, callGoogleTool, type GoogleDeps } from "./hub-google.js";
 import { BRIDGE_TOOLS, callBridgeTool, type BridgeDeps } from "./hub-bridge.js";
+import { CODE_RELAY_TOOLS, callCodeRelayTool, codeRelayEnabled, type CodeRelayDeps } from "./code-relay.js";
 import { JOBHUNT_TOOLS, callJobhuntTool, jobhuntToolsEnabled, type JobhuntDeps } from "./jobhunt-tools.js";
 
 export const HUB_SCOPES = ["all", "brain"] as const;
@@ -35,9 +36,9 @@ export function parseHubScope(raw: string | undefined): HubScope {
 }
 
 /** `jobhunt` defaults to the JOBHUNT_MCP_TOOLS flag (off); the brain-only scope never gets those tools. */
-export function hubTools(scope: HubScope, jobhunt: boolean = jobhuntToolsEnabled(scope)) {
+export function hubTools(scope: HubScope, jobhunt: boolean = jobhuntToolsEnabled(scope), codeRelay: boolean = codeRelayEnabled(scope)) {
   if (scope === "brain") return [...BRAIN_TOOLS];
-  return [...BRAIN_TOOLS, ...GOOGLE_TOOLS, ...BRIDGE_TOOLS, ...(jobhunt ? JOBHUNT_TOOLS : [])];
+  return [...BRAIN_TOOLS, ...GOOGLE_TOOLS, ...BRIDGE_TOOLS, ...(jobhunt ? JOBHUNT_TOOLS : []), ...(codeRelay ? CODE_RELAY_TOOLS : [])];
 }
 
 const INSTRUCTIONS: Record<HubScope, string> = {
@@ -58,10 +59,13 @@ interface HubOptions {
   /** Overrides the JOBHUNT_MCP_TOOLS flag (tests). */
   jobhunt?: boolean;
   jobhuntDeps?: JobhuntDeps;
+  /** Overrides the CODE_RELAY_ENABLED flag (tests). */
+  codeRelay?: boolean;
+  codeRelayDeps?: Partial<CodeRelayDeps>;
 }
 
 export function buildHubServer(opts: HubOptions): Server {
-  const tools = hubTools(opts.scope, opts.jobhunt ?? jobhuntToolsEnabled(opts.scope));
+  const tools = hubTools(opts.scope, opts.jobhunt ?? jobhuntToolsEnabled(opts.scope), opts.codeRelay ?? codeRelayEnabled(opts.scope));
   const allowed = new Set(tools.map((t) => t.name));
   const server = new Server(
     { name: "founderos-hub", version: "1.0.0" },
@@ -78,6 +82,7 @@ export function buildHubServer(opts: HubOptions): Server {
       (await callBrainTool(name, args)) ??
       (await callGoogleTool(name, args, opts.google)) ??
       (await callJobhuntTool(name, args, opts.jobhuntDeps)) ??
+      (await callCodeRelayTool(name, args, opts.codeRelayDeps)) ??
       (await callBridgeTool(name, args, opts.bridge));
     return result ?? formatError(`Unknown tool: ${name}`);
   });
