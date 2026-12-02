@@ -19,7 +19,7 @@ const { newSession } = await import("../../../src/gateway/apply-session.js");
 const { buildHandoffDecision } = await import("../../../src/gateway/apply-handoff-queue.js");
 
 const ROW = "11111111-2222-4333-8444-555555555555";
-const KEYS = ["FOUNDEROS_DATA_ROOT", "APPLY_LINK_SECRET", "APPLY_LINK_BASE_URL", "HANDOFF_QUEUE_ENABLED", "FOUNDEROS_APP_URL", "FOUNDEROS_APP_TOKEN"];
+const KEYS = ["FOUNDEROS_DATA_ROOT", "APPLY_LINK_SECRET", "APPLY_LINK_BASE_URL", "HANDOFF_QUEUE_ENABLED", "FOUNDEROS_APP_URL", "FOUNDEROS_APP_TOKEN", "FOUNDEROS_APP_CALLBACK_SECRET"];
 let tmp: string;
 let saved: Record<string, string | undefined>;
 
@@ -43,6 +43,7 @@ describe("hand-off queue flag", () => {
     delete process.env["HANDOFF_QUEUE_ENABLED"];
     process.env["FOUNDEROS_APP_URL"] = "https://app.example.test";
     process.env["FOUNDEROS_APP_TOKEN"] = "tok-not-real";
+    process.env["FOUNDEROS_APP_CALLBACK_SECRET"] = "c".repeat(40);
   });
   afterEach(async () => {
     vi.unstubAllGlobals();
@@ -83,6 +84,17 @@ describe("hand-off queue flag", () => {
     expect(await sentFor()).toHaveLength(1);
     delete process.env["FOUNDEROS_APP_TOKEN"];
     expect(await sentFor()).toHaveLength(1);
+  });
+
+  it("flag on but no valid callback secret: nothing posted, today's message sent (answers would 404) (T-39)", async () => {
+    process.env["HANDOFF_QUEUE_ENABLED"] = "1";
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    delete process.env["FOUNDEROS_APP_CALLBACK_SECRET"];
+    expect(await sentFor()).toHaveLength(1);
+    process.env["FOUNDEROS_APP_CALLBACK_SECRET"] = "too-short";
+    expect(await sentFor()).toHaveLength(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("limits: title 60, reason 200", () => {
