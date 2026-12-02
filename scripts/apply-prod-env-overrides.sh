@@ -206,19 +206,24 @@ echo "==> Patched .env: AGENT_MODEL=$primary_model, WORKER_AGENT_MODEL=$worker_m
 #     canAutoSend passes (no bot check, every answer approved, cap, 30-day company cooldown). Load limits for the
 #     4-core VPS: one browser at a time (shadow-apply.ts), AUTO_APPLY_PREPARE_PER_RUN=5 forms per 30-min run,
 #     AUTO_APPLY_DAILY_CAP=10 sends per profile per day. Set AUTO_APPLY_SEND=off here to stop every send.
-grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP)=' .env > .env.patched || true
+#   SHADOW_RESOLVE_AGGREGATORS=on (T-35): Arbeitnow/Himalayas rows are resolved to the employer's own form before
+#     preparing, instead of ending as an "aggregator page" hand-off. AUTO_APPLY_SEND_RESOLVED=off stays explicit:
+#     a resolved row is prepared and shown, never auto-sent (send guards are keyed by row id, not employer URL).
+grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|SHADOW_RESOLVE_AGGREGATORS|AUTO_APPLY_SEND_RESOLVED|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP)=' .env > .env.patched || true
 {
   printf '%s\n' 'APIFY_PLAN=free'
   printf '%s\n' 'JOBHUNT_MONTHLY_CAP_USD=2.00'
   printf '%s\n' 'AUTO_APPLY_SHADOW=on'
   printf '%s\n' 'APPLY_EVENING_BATCH=on'
   printf '%s\n' 'AUTO_APPLY_SEND=on'
+  printf '%s\n' 'SHADOW_RESOLVE_AGGREGATORS=on'
+  printf '%s\n' 'AUTO_APPLY_SEND_RESOLVED=off'
   printf '%s\n' 'AUTO_APPLY_PREPARE_PER_RUN=5'
   printf '%s\n' 'AUTO_APPLY_DAILY_CAP=10'
 } >> .env.patched
 mv .env.patched .env
 chmod 600 .env
-echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day)"
+echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=off"
 # AI Studio key — forwarded from a GitHub secret so a PROD_DOTENV re-render can
 # never wipe it. Still required: image-gen/web-search/gap-scanner call
 # generativelanguage.googleapis.com directly with this key (not migrated to
