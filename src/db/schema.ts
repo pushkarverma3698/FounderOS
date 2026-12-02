@@ -1855,3 +1855,4 @@ export const macWorkerBeat = agentsSchema.table("mac_worker_beat", {
   worker_id: text("worker_id").primaryKey(),
   last_beat_at: timestamp("last_beat_at", { withTimezone: true }).notNull().defaultNow(),
 });
+export * from "./handoff-callback-schema.js";

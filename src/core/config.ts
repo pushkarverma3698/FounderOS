@@ -321,3 +321,24 @@ export function atsMinOverlap(): number {
   const n = Number(process.env["APPLY_ATS_MIN_OVERLAP"]);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 100) : 0;
 }
+
+/**
+ * Hand-off queue (T-37): post a hand-off to the founderos-app decision queue instead of a Telegram message, and
+ * act on its signed callback. OFF unless HANDOFF_QUEUE_ENABLED is 1/true/yes. Read per call so a test can set it.
+ * `baseUrl` is the app's https origin, `token` the tenant-bound system token for POST /decisions.
+ */
+export function handoffQueueEnabled(): boolean {
+  return boolEnv("HANDOFF_QUEUE_ENABLED", false);
+}
+
+export function handoffQueueConfig(): { readonly baseUrl: string; readonly token: string } | null {
+  const baseUrl = (process.env["FOUNDEROS_APP_URL"] ?? "").trim().replace(/\/+$/, "");
+  const token = (process.env["FOUNDEROS_APP_TOKEN"] ?? "").trim();
+  return /^https:\/\//i.test(baseUrl) && token ? { baseUrl, token } : null;
+}
+
+/** The secret registered with PUT /callbacks; the signature check needs it. Never logged. 32+ chars per the contract. */
+export function handoffCallbackSecret(): string | null {
+  const v = (process.env["FOUNDEROS_APP_CALLBACK_SECRET"] ?? "").trim();
+  return v.length >= 32 ? v : null;
+}
