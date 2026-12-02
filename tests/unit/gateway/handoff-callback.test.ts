@@ -155,3 +155,18 @@ describe("acting on an answer", () => {
     expect(await actOnAnswer(ROW, "Maybe", mk(open).deps)).toBe("stale");
   });
 });
+
+describe("a broken request never escapes the handler", () => {
+  it("a body stream error answers 400 instead of rejecting (an unhandled rejection exits the jobs bot)", async () => {
+    const { PassThrough } = await import("node:stream");
+    const req = Object.assign(new PassThrough(), { method: "POST", headers: {}, url: CALLBACK_PATH });
+    let status = 0;
+    const res = { writeHead: (s: number) => ((status = s), { end: () => undefined }) };
+    const done = handleHandoffCallback(req as never, res as never, {
+      now: () => NOW, secret: () => SECRET, act: vi.fn(), release: vi.fn(), claim: vi.fn(),
+    });
+    req.destroy(new Error("client aborted"));
+    await expect(done).resolves.toBeUndefined();
+    expect(status).toBe(400);
+  });
+});

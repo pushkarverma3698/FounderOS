@@ -4,6 +4,7 @@
  * POST /callbacks/founderos-app on the jobs health server. Contract: founderos-app docs/callbacks.md.
  * Exists only with HANDOFF_QUEUE_ENABLED on and the secret set; otherwise it is the same plain 404 as any unknown path.
  *
+ *   400  the request body could not be read (client dropped): nothing acted on
  *   401  signature, timestamp window or headers wrong: nothing acted on
  *   200  delivery id already handled (or acted on now): at most one action per id
  *   410  the row is no longer valid (or nothing to do for this payload): the app stops retrying
@@ -62,7 +63,13 @@ const header = (req: IncomingMessage, name: string): string | undefined => {
 export async function handleHandoffCallback(req: IncomingMessage, res: ServerResponse, deps: CallbackDeps = defaultCallbackDeps): Promise<void> {
   const secret = deps.secret();
   if (req.method !== "POST" || !secret) return reply(res, 404);
-  const raw = await readBody(req, MAX_BODY);
+  let raw: string | typeof TOO_LARGE;
+  try {
+    raw = await readBody(req, MAX_BODY);
+  } catch {
+    // allow-failopen: a dropped request has nothing to act on; letting it reject would exit the jobs bot.
+    return reply(res, 400);
+  }
   if (raw === TOO_LARGE) return reply(res, 401);
   const deliveryId = header(req, "x-founderos-delivery");
   const ok = verifyCallback(
