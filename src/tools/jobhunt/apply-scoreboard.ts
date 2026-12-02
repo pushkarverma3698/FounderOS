@@ -33,6 +33,8 @@ export interface ScoreboardInput {
   readonly submitted: readonly { readonly via: SubmitVia | null; /** "email-autoread" or "typed" when an emailed code was needed. */ readonly codeVia?: string | null }[];
   /** job_auto_send_result rows today. */
   readonly results: readonly { readonly result: string; readonly detail: string }[];
+  /** Lane of every aggregator row the shadow pass resolved to an employer URL today (T-35). Absent: none. */
+  readonly aggregatorLanes?: readonly (string | null)[];
 }
 
 export interface Scoreboard {
@@ -47,6 +49,8 @@ export interface Scoreboard {
   readonly clicks: number;
   readonly failed: readonly { readonly reason: string; readonly count: number }[];
   readonly waiting: { readonly needsYou: number; readonly handOff: number };
+  /** Aggregator rows that reached an employer form today, and how many of those the pass filled. */
+  readonly aggregator: { readonly reachedForm: number; readonly filled: number };
 }
 
 const reasonOf = (result: string, detail: string): string => {
@@ -54,6 +58,11 @@ const reasonOf = (result: string, detail: string): string => {
   const text = d ? `${result}: ${d}` : result;
   return text.length > MAX_REASON_CHARS ? `${text.slice(0, MAX_REASON_CHARS - 1)}…` : text;
 };
+
+/** Resolved aggregator rows: all reached the employer's form URL; `filled` is those the pass filled (auto or needs_you). */
+export function countAggregatorForms(lanes: readonly (string | null)[] = []): Scoreboard["aggregator"] {
+  return { reachedForm: lanes.length, filled: lanes.filter((l) => l === "auto" || l === "needs_you").length };
+}
 
 export function countScoreboard(i: ScoreboardInput): Scoreboard {
   const routed = i.caught.filter((r) => r.apply_lane_at && r.created_at && r.apply_lane_at.getTime() - r.created_at.getTime() <= ROUTE_WITHIN_MS);
@@ -77,6 +86,7 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
     codes: { auto: i.submitted.filter((x) => x.codeVia === "email-autoread").length, typed: i.submitted.filter((x) => x.codeVia === "typed").length },
     clicks: afterClick,
     failed: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)),
+    aggregator: countAggregatorForms(i.aggregatorLanes),
     waiting: {
       needsYou: i.waitingLanes.filter((l) => l === "needs_you").length,
       handOff: i.waitingLanes.filter((l) => l === "hand_off").length,
@@ -85,7 +95,7 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
 }
 
 /** True when nothing was sent, confirmed or failed. What waits for him is in the evening digest, so a 0-sent board adds nothing (T-32). */
-export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.failed.length === 0;
+export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.failed.length + s.aggregator.reachedForm === 0;
 
 function lines(name: string, s: Scoreboard): string[] {
   const by = [`VPS ${s.sentBy.vps}`, `after your click ${s.sentBy.afterClick}`, ...(s.sentBy.byHand > 0 ? [`by hand ${s.sentBy.byHand}`] : [])].join(", ");
@@ -95,6 +105,7 @@ function lines(name: string, s: Scoreboard): string[] {
     `Sent by: ${by}`,
     `Your clicks: ${s.clicks}`,
     ...(s.codes.auto + s.codes.typed > 0 ? [`Codes: ${s.codes.auto} auto-read, ${s.codes.typed} typed by you`] : []),
+    ...(s.aggregator.reachedForm > 0 ? [`Aggregator rows that reached an employer form: ${s.aggregator.reachedForm} (${s.aggregator.filled} filled)`] : []),
     `Waiting: needs you ${s.waiting.needsYou}, hand-off ${s.waiting.handOff}`,
   ];
   if (s.failed.length === 0) out.push("Failed: 0");
