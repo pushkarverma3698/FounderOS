@@ -351,6 +351,13 @@
       "when": 1791637308954,
       "tag": "0049_ats_json",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1791700000000,
+      "tag": "0050_handoff_callbacks",
+      "breakpoints": true
     }
   ]
 }
