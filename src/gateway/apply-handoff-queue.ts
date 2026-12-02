@@ -7,7 +7,7 @@
  * The row id is the external id; the snapshot saved by apply-handoff-card.ts is what the callback re-checks.
  */
 
-import { handoffQueueConfig, handoffQueueEnabled } from "../core/config.js";
+import { handoffCallbackSecret, handoffQueueConfig, handoffQueueEnabled } from "../core/config.js";
 import { childLogger } from "../infra/logger.js";
 import { postDecision, type DecisionPost } from "../infra/providers/founderos-app.js";
 
@@ -47,6 +47,11 @@ export async function postHandoffToQueue(
   const cfg = handoffQueueConfig();
   if (!cfg) {
     log.warn("hand-off queue is on but FOUNDEROS_APP_URL or FOUNDEROS_APP_TOKEN is missing or not https");
+    return false;
+  }
+  // Without the secret the callback route is a 404, so an answer in the app would never be acted on (T-39).
+  if (!handoffCallbackSecret()) {
+    log.warn("hand-off queue is on but FOUNDEROS_APP_CALLBACK_SECRET is missing or under 32 chars");
     return false;
   }
   const res = await (deps.post ?? postDecision)(cfg, buildHandoffDecision(row, reason, (deps.now ?? Date.now)()));
