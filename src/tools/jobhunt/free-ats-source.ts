@@ -327,7 +327,7 @@ export async function sweepBoards(
     .flat();
   // Boards a 429 kept Workday from asking are deferred to a later sweep, not failures (#1387).
   const wdKeys = fetchedKeys(results, "workday");
-  const workday = { total: boards.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
+  const workday = { total: plan.poll.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
   const deferred = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG).length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
   finishWorkdaySweep(poll.filter((b) => b.ats === "workday").length - deferred, workdayGate.tripped());

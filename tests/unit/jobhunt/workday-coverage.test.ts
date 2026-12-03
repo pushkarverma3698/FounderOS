@@ -6,6 +6,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const rows: Record<string, unknown>[] = [];
 vi.mock("../../../src/db/job-run-queries.js", () => ({ recordIngestRun: async (r: Record<string, unknown>) => void rows.push(r) }));
+vi.mock("../../../src/tools/jobhunt/board-health.js", async (orig) => {
+  const actual = await orig<typeof import("../../../src/tools/jobhunt/board-health.js")>();
+  return {
+    ...actual,
+    // the planner drops one dead Workday board (t0) and keeps the rest
+    planBoardPolls: async (boards: { token: string }[]) => ({
+      poll: boards.filter((b) => b.token !== "t0/wd5/site0"),
+      skipped: boards.filter((b) => b.token === "t0/wd5/site0"),
+    }),
+    recordBoardOutcomes: async () => undefined,
+  };
+});
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
@@ -47,6 +59,14 @@ describe("workday coverage metric", () => {
     const sweep = await p;
     expect(sweep.workday).toMatchObject({ total: 100, fetched: 40 });
     expect(sweep.workday?.fetchedKeys).toHaveLength(40);
+  });
+
+  it("total excludes a dead board the planner dropped", async () => {
+    mockFetch.mockImplementation(async () => reply200());
+    const boards = Array.from({ length: 10 }, (_, i) => wd(i));
+    const p = sweepBoards(boards, {} as never);
+    await vi.runAllTimersAsync();
+    expect((await p).workday?.total).toBe(9);
   });
 
   it("backoff after repeated 429s never exceeds 2 hours", () => {
@@ -96,5 +116,15 @@ describe("recordWorkdayCoverage counts distinct boards", () => {
     await run(keys(40, 40), at(12));
     const row = await run(keys(80, 10), at(25));
     expect(row).toMatchObject({ returned: 50, screened: 10 });
+  });
+  it("says at least when the process has been up under 24 h", () => {
+    expect(workdayCoverageLine({ sweeps: 5, fetched: 316, total: 395, uptimeMs: 3 * 3_600_000 })).toBe(
+      "Workday: at least 316 of 395 boards fetched in the last 24 h (80%) over 5 sweeps.",
+    );
+  });
+  it("is plain when the process has been up 24 h or more", () => {
+    expect(workdayCoverageLine({ sweeps: 48, fetched: 316, total: 395, uptimeMs: 24 * 3_600_000 })).toBe(
+      "Workday: 316 of 395 boards fetched in the last 24 h (80%) over 48 sweeps.",
+    );
   });
 });
