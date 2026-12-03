@@ -8,7 +8,7 @@
  * because /apply and the Telegram text-reply interceptor run in this process and share one
  * per-row lock with it. Nothing else is served.
  */
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { getPgPool } from "../db/client.js";
 import { defaultApplyRouteDeps, handleApplyRequest, isApplyPath, type ApplyRouteDeps } from "../gateway/apply-routes.js";
 import { defaultCallbackDeps, handleHandoffCallback, isCallbackPath, type CallbackDeps } from "../gateway/handoff-callback-routes.js";
@@ -30,6 +30,13 @@ async function dbAlive(): Promise<boolean> {
   }
 }
 
+/** A handler rejected (aborted body, bug). main.ts exits on an unhandled rejection, so answer 500 and log instead. */
+function failRequest(res: ServerResponse, err: unknown): void {
+  log.error({ err: (err as Error).message }, "request handler rejected");
+  if (!res.headersSent) res.writeHead(500);
+  res.end();
+}
+
 export function startJobsHealthServer(
   port = Number(process.env["HEALTH_PORT"] ?? 3001),
   applyDeps: Partial<ApplyRouteDeps> = {},
@@ -37,11 +44,11 @@ export function startJobsHealthServer(
 ): Server {
   const server = createServer((req, res) => {
     if (isCallbackPath(req.url)) {
-      void handleHandoffCallback(req, res, callbackDeps);
+      void handleHandoffCallback(req, res, callbackDeps).catch((err) => failRequest(res, err));
       return;
     }
     if (isApplyPath(req.url)) {
-      void handleApplyRequest(req, res, { ...defaultApplyRouteDeps(), ...applyDeps });
+      void handleApplyRequest(req, res, { ...defaultApplyRouteDeps(), ...applyDeps }).catch((err) => failRequest(res, err));
       return;
     }
     if (req.method !== "GET" || (req.url ?? "").split("?")[0] !== "/health") {

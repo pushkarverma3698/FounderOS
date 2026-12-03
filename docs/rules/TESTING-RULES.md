@@ -464,3 +464,8 @@ you do NOT batch it for later. In order:
 
 A bot that "passes after the fix" is only proven when step 4's evidence (reply + audit row)
 is in the report — not when the unit test goes green.
+
+## Rule 15: A fix PR proves red then green
+
+A fix's tests must fail against the base and pass on the branch. Run `pnpm red-green <test-file...>` (base defaults to `origin/beta`; pass `<base-ref>` first to change it).
+It restores the base's non-test `src/` files in a temp worktree, runs the tests there, runs them on HEAD, and prints a block like `Red on origin/beta (abc123): 2 failed | 16 passed`. Paste it into the PR body. It exits non-zero if the base is not red or HEAD is not green.

@@ -15,6 +15,8 @@
  *   R5 regex-routing     exported *_RE control-flow regexes outside the kernel
  *   R6 tombstones        deleted slop modules must STAY deleted (hard fail)
  *   R7 orphan-subsystem  every src/ subsystem is imported by src/ or a script
+ *   R8 unawaited-handler `void handler(req, res)` with no `.catch(` needs `allow-void: <reason>` (a rejection exits the bot)
+ *   R9 env-not-in-example every env var src/ reads is a key in .env.example (RUNTIME_ENV is the allowlist)
  *
  * Usage:
  *   node --import tsx/esm scripts/verify-architecture.ts            # verify
@@ -242,6 +244,59 @@ export function ruleTombstones(root: string = ROOT): RuleResult {
   return { rule: "tombstones", violations };
 }
 
+// ── R8 / R9 ───────────────────────────────────────────────────────────────────
+
+/**
+ * R8 — `void handler(req, res)` fires a request handler and drops its promise. If it rejects (an aborted POST body,
+ * a bug), src/jobs/main.ts exits on the unhandled rejection. Chain `.catch(` on the call, or tag the line (or the
+ * one above) with `allow-void: <reason>`. The call may span lines: the statement runs to the next `;`.
+ */
+export function ruleUnawaitedHandler(files: Array<{ rel: string; text: string }>): RuleResult {
+  const violations: Violation[] = [];
+  const call = /\bvoid\s+[A-Za-z_$][\w$.]*\(\s*(?:req|request)\s*,\s*(?:res|response)\b/g;
+  for (const { rel, text } of files) {
+    const lines = text.split("\n");
+    for (const m of text.matchAll(call)) {
+      const end = text.indexOf(";", m.index);
+      const stmt = text.slice(m.index, end === -1 ? undefined : end + 1);
+      if (stmt.includes(".catch(")) continue;
+      const line = text.slice(0, m.index).split("\n").length; // 1-based
+      if (lines[line - 1]!.includes("allow-void:") || (line > 1 && lines[line - 2]!.includes("allow-void:"))) continue;
+      violations.push({ rule: "unawaited-handler", file: rel, detail: `line ${line}: ${lines[line - 1]!.trim().slice(0, 80)}` });
+    }
+  }
+  return { rule: "unawaited-handler", violations };
+}
+
+/** Vars the runtime or the OS provides, not config an operator sets. Keep this short. */
+export const RUNTIME_ENV: readonly string[] = ["NODE_ENV", "HOME", "PATH", "CI", "USER", "TMPDIR", "PWD", "SHELL", "TZ", "LANG"];
+
+/** Every env var name src/ reads: `process.env.X`, `process.env["X"]`, `intEnv("X")`, `boolEnv("X")`, and the zod keys in config.ts. */
+export function envVarsRead(text: string): string[] {
+  const found = new Set<string>();
+  for (const m of text.matchAll(/process\.env(?:\.([A-Z][A-Z0-9_]*)|\[\s*["']([A-Z][A-Z0-9_]*)["']\s*\])/g)) found.add((m[1] ?? m[2])!);
+  for (const m of text.matchAll(/\b(?:intEnv|boolEnv)\(\s*["']([A-Z][A-Z0-9_]*)["']/g)) found.add(m[1]!);
+  for (const m of text.matchAll(/^\s+([A-Z][A-Z0-9_]{2,}):\s*z\./gm)) found.add(m[1]!);
+  return [...found];
+}
+
+/** Keys of `.env.example`: `NAME=` and the commented `# NAME=` form both document a var. */
+export function envExampleKeys(example: string): Set<string> {
+  return new Set([...example.matchAll(/^#?\s*([A-Z][A-Z0-9_]*)\s*=/gm)].map((m) => m[1]!));
+}
+
+export function ruleEnvNotInExample(files: Array<{ rel: string; text: string }>, example: string): RuleResult {
+  const keys = envExampleKeys(example);
+  const violations: Violation[] = [];
+  for (const { rel, text } of files) {
+    for (const name of envVarsRead(text)) {
+      if (keys.has(name) || RUNTIME_ENV.includes(name)) continue;
+      violations.push({ rule: "env-not-in-example", file: rel, detail: `${name} is read but missing from .env.example` });
+    }
+  }
+  return { rule: "env-not-in-example", violations };
+}
+
 // ── Ratchet ───────────────────────────────────────────────────────────────────
 
 type Baseline = Record<string, number>;
@@ -335,6 +390,8 @@ export function runAllRules(): RuleResult[] {
     ruleLocBudget(files),
     ruleRegexRouting(files),
     ruleOrphanSubsystem(files, scriptFiles(), packageEntrypoints(readFileSync(join(ROOT, "package.json"), "utf8"))),
+    ruleUnawaitedHandler(files),
+    ruleEnvNotInExample(files, readFileSync(join(ROOT, ".env.example"), "utf8")),
   ];
 }
 
