@@ -22,6 +22,9 @@ export interface WorkdayCoverage {
   readonly fetchedKeys: readonly string[];
 }
 
+/** When this process loaded the module: the trailing-24 h set cannot reach back past it. */
+export const WORKDAY_COVERAGE_STARTED_AT = Date.now();
+
 const DAY_MS = 24 * 60 * 60_000;
 const lastFetched = new Map<string, number>();
 
@@ -66,6 +69,8 @@ export interface CoverageWindow {
   /** Distinct boards fetched in the trailing 24 h, from the window's latest row. */
   readonly fetched: number;
   readonly total: number;
+  /** How long the process has been up at report time; under 24 h the fetched count is a floor. */
+  readonly uptimeMs?: number;
 }
 
 export function workdayCoverageLine(w: CoverageWindow): string {
@@ -73,5 +78,6 @@ export function workdayCoverageLine(w: CoverageWindow): string {
   const ratio = Math.min(1, w.fetched / w.total);
   const pct = Math.round(ratio * 100);
   const low = ratio < WORKDAY_COVERAGE_TARGET ? ", below the 80% target" : "";
-  return `Workday: ${Math.min(w.fetched, w.total)} of ${w.total} boards fetched in the last 24 h (${pct}%) over ${w.sweeps} sweeps${low}.`;
+  const floor = w.uptimeMs !== undefined && w.uptimeMs < DAY_MS ? "at least " : "";
+  return `Workday: ${floor}${Math.min(w.fetched, w.total)} of ${w.total} boards fetched in the last 24 h (${pct}%) over ${w.sweeps} sweeps${low}.`;
 }

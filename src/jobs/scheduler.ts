@@ -59,8 +59,9 @@ export async function runFreeSweepAndShadowApply(): Promise<void> {
 /** Daily one-line Workday coverage (T-40): boards fetched in the last 24 h against boards on file. */
 export async function runWorkdayCoverageReport(now: Date = new Date()): Promise<string> {
   const { summariseWorkdayCoverage } = await import("../db/job-run-queries.js");
-  const { workdayCoverageLine } = await import("../tools/jobhunt/workday-coverage.js");
-  const line = workdayCoverageLine(await summariseWorkdayCoverage(new Date(now.getTime() - 24 * 3_600_000)));
+  const { workdayCoverageLine, WORKDAY_COVERAGE_STARTED_AT } = await import("../tools/jobhunt/workday-coverage.js");
+  const window = await summariseWorkdayCoverage(new Date(now.getTime() - 24 * 3_600_000));
+  const line = workdayCoverageLine({ ...window, uptimeMs: now.getTime() - WORKDAY_COVERAGE_STARTED_AT });
   log.info({ line }, "Workday coverage");
   await sendToChat(line);
   return line;
