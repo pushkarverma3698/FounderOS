@@ -185,6 +185,17 @@ describe("aggregator rows (T-17)", () => {
     expect(String((send.mock.calls[0] as unknown[])[0])).not.toMatch(/aggregator page/i);
   });
 
+  it("writes one audit row per dropped aggregator row, after the lane is recorded (T-42)", async () => {
+    const recordDropped = vi.fn(async (_id: string, _p: string) => undefined);
+    const { d } = deps({ p1: [mk("h1", HIM)] }, { resolveUrl: async (u) => u, recordDropped });
+    await runShadowApply(d, ON);
+    expect(recordDropped).toHaveBeenCalledWith("h1", "p1");
+    const failing = deps({ p1: [mk("h2", HIM)] }, { resolveUrl: async (u) => u, recordDropped: async () => { throw new Error("db"); } });
+    const out = await runShadowApply(failing.d, ON);
+    expect(out.dropped).toBe(1);
+    expect(failing.record).toHaveBeenCalledTimes(1);
+  });
+
   it("prints the resolved and dropped counts in the summary", async () => {
     const { d, send } = deps({ p1: [mk("h1", HIM), mk("r1", ARB)] }, { resolveUrl: async (u) => (u === ARB ? "https://jobs.lever.co/acme/1" : u), setUrl: async () => undefined });
     await runShadowApply(d, ON);

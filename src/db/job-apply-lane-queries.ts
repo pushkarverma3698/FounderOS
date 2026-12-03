@@ -72,6 +72,20 @@ export async function recordRowUrl(id: string, url: string): Promise<void> {
   await writeAuditEntry({ action: AGGREGATOR_RESOLVED_ACTION, idempotency_key: `aggregator-resolved:${id}`, payload: { rowId: id }, tenant_id: TENANT });
 }
 
+/** Audit actions for shadow-pass outcomes the evening digest no longer prints (T-42). One SELECT on agents.action_log reads them per day. */
+export const TAILOR_FAILED_ACTION = "job_tailor_failed";
+export const AGGREGATOR_DROPPED_ACTION = "job_aggregator_dropped";
+
+/** One audit row per row whose tailoring failed (the base CV stays); `reason` is short. */
+export async function recordTailorFailure(id: string, profileId: string, reason: string): Promise<void> {
+  await writeAuditEntry({ action: TAILOR_FAILED_ACTION, idempotency_key: `tailor-failed:${id}`, payload: { rowId: id, profileId, reason: reason.slice(0, 120) }, tenant_id: TENANT });
+}
+
+/** One audit row per aggregator row left out because no employer link was found. */
+export async function recordAggregatorDropped(id: string, profileId: string): Promise<void> {
+  await writeAuditEntry({ action: AGGREGATOR_DROPPED_ACTION, idempotency_key: `aggregator-dropped:${id}`, payload: { rowId: id, profileId }, tenant_id: TENANT });
+}
+
 /** Store the ATS fit + tailoring result. Written once per row; its presence is the "already tried" marker. */
 export async function recordAts(id: string, atsJson: string): Promise<void> {
   await getDb().update(jobApplications).set({ ats_json: atsJson }).where(eq(jobApplications.id, id));
