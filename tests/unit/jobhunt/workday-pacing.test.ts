@@ -87,23 +87,25 @@ describe("#1387 cross-sweep rotation and backoff", () => {
     expect(fetched.size).toBe(390);
   });
 
-  it("the first 429 ends Workday for the sweep: no retries, the rest are deferred not failed, and the next sweep backs off", async () => {
+  it("a 429 ends that tenant for the sweep (no retries, no double ask) and the next sweep moves on to other boards (T-47)", async () => {
     resetWorkdayRotation();
     mockFetch.mockImplementation(async () => reply429());
     const boards = Array.from({ length: 200 }, (_, i) => wdBoard(i));
+    const urls = () => mockFetch.mock.calls.map((c) => String(c[0]));
     const first = sweepBoards(boards);
     await vi.runAllTimersAsync();
     const sweep = await first;
-    expect(mockFetch.mock.calls.length).toBeLessThanOrEqual(4); // one 429 per in-flight worker, no retries
-    expect(sweep.failures.length).toBeLessThanOrEqual(4);
+    const firstUrls = urls();
+    expect(firstUrls.length).toBe(40); // every board is its own tenant: asked once each, no retries
     expect(sweep.failures.join()).not.toContain("budget spent");
 
     mockFetch.mockClear();
     vi.setSystemTime(Date.now() + 10 * 60_000); // still inside the 30 min backoff
     const second = sweepBoards(boards);
     await vi.runAllTimersAsync();
-    expect((await second).failures).toEqual([]);
-    expect(mockFetch).not.toHaveBeenCalled();
+    await second;
+    expect(urls().length).toBeGreaterThan(0);
+    expect(urls().filter((u) => firstUrls.includes(u))).toEqual([]); // the rotation did not stick on the 429ed boards
   });
 });
 
