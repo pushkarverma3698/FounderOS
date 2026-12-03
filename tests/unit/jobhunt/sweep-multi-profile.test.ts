@@ -146,6 +146,14 @@ describe("runFreeSweep", () => {
     }
   });
 
+  it("tags every profile's ledger row with ONE sweep id (T-41: one slot = one sweep_id)", async () => {
+    await runFreeSweep();
+    const ids = runFreeIngest.mock.calls.map((c) => c[0].sweepId);
+    expect(ids).toHaveLength(listProfiles().length);
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(new Set(ids).size).toBe(1);
+  });
+
   it("ranks each profile's rows under that profile", async () => {
     await runFreeSweep();
     const ranked = buildDailyBrief.mock.calls.map((c) => c[0].profile.id).sort();

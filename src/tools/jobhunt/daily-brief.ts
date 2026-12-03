@@ -15,6 +15,7 @@ import { childLogger } from "../../infra/logger.js";
 import { intEnv } from "../../core/config.js";
 import { recordLiveness, type QueueAxis } from "../../db/job-queries.js";
 import { inScope, loadBriefQueue, scopeMayBeIncomplete, todaysSpend } from "./brief-queue.js";
+import { isWorkdayUrl } from "./handoff-rows.js";
 import { compareOverlap, overlapScore, type OverlapResult } from "./overlap.js";
 import { loadTrackCvs, UNCLASSIFIED_TRACK } from "./brief-cv.js";
 import { loadWeekProgress } from "./brief-progress.js";
@@ -109,7 +110,7 @@ function publishedDaysAgo(row: JobApplication, now: Date): number {
 }
 
 /**
- * Rank the actionable pool: freshest day first, best CV overlap inside a day.
+ * Rank the actionable pool: freshest day first, Workday (hand_off-only, T-3) after the rest of its day, then CV overlap.
  *
  * FRESHNESS LEADS, since 2026-09-08 (founder decision). `/jobs` carries no age
  * limit now, and overlap alone over an unbounded population fills APPLY TODAY's
@@ -136,7 +137,7 @@ export function rankRows(
   const scored = applications.map((row) => ({
     row,
     overlap: overlapScore(row.description ?? "", cvs.get(row.track) ?? "", profile.skillsDictionaryName),
-    freshness: publishedDaysAgo(row, now),
+    freshness: publishedDaysAgo(row, now) * 2 + (row.url && isWorkdayUrl(row.url) ? 1 : 0), // odd = Workday: after its day
   }));
   scored.sort((a, b) => a.freshness - b.freshness || compareOverlap(a.overlap, b.overlap));
   log.debug({ ranked: scored.length, now: now.toISOString() }, "Brief rows ranked");

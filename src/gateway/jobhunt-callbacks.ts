@@ -16,7 +16,8 @@ import { childLogger } from "../infra/logger.js";
 import { draftRow } from "./jobhunt-commands.js";
 import { handleAutoApplyTap, parseAutoApplyCallback } from "./autoapply-command.js";
 import { handleAutoApplyCallback } from "./auto-apply.js";
-import { isMultiRoleKeyboard, keyboardAfterTap, markRowApplied, markRowSkipped, parseJobCallback, JOB_CALLBACK_PREFIX } from "./jobhunt-buttons.js";
+import { markAppliedSelfReported } from "./self-reported-audit.js";
+import { isMultiRoleKeyboard, keyboardAfterTap, markRowSkipped, parseJobCallback, JOB_CALLBACK_PREFIX } from "./jobhunt-buttons.js";
 import { draftButtonsFor, parseViewCallback, type ViewCallback } from "./jobhunt-compact.js";
 import { gapAddReply, parseGapCallback } from "./jobhunt-gap-buttons.js";
 import { buildJobsCsv, type JobsViewDeps } from "./jobhunt-view.js";
@@ -78,7 +79,7 @@ export async function handleJobCallback(ctx: Context, jobs?: JobsViewDeps): Prom
 
   if (parsed.action === "applied" || parsed.action === "skipped") {
     const applied = parsed.action === "applied";
-    const result = applied ? await markRowApplied(row) : await markRowSkipped(row);
+    const result = applied ? await markAppliedSelfReported(row, "button") : await markRowSkipped(row);
     if (!result.ok) {
       await ctx.answerCallbackQuery({ text: "Couldn't save that. Nothing changed." });
       return true;

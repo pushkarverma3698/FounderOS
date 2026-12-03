@@ -14,7 +14,7 @@
  * sweep tick cannot stall. Workday and other unsupported hosts are routed from the URL alone, with no browser.
  */
 
-import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRowUrl } from "../../db/job-apply-lane-queries.js";
+import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRowUrl, recordAggregatorDropped } from "../../db/job-apply-lane-queries.js";
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
@@ -66,6 +66,8 @@ export interface ShadowDeps {
   readonly resolveUrl?: (url: string) => Promise<string>;
   /** Store a resolved employer URL on the row, so every later step prepares and sends to the same form. */
   readonly setUrl?: (id: string, url: string) => Promise<void>;
+  /** Audit row for an aggregator row left out for lack of an employer link (T-42). Absent: not recorded. */
+  readonly recordDropped?: (id: string, profileId: string) => Promise<void>;
   /** Tailor the CV and run the ATS check for one row (ats-tailor.ts). Absent: no tailoring. Never throws. */
   readonly tailorRow?: (row: ShadowRow, profile: JobSearchProfile, budget: TailorBudget) => Promise<AtsRecord | null>;
   readonly send: (html: string) => Promise<void>;
@@ -104,6 +106,7 @@ export function realShadowDeps(): ShadowDeps {
     prepare: prepareApplicationForm,
     resolveUrl: (url) => resolveEmployerApplyUrl(url),
     setUrl: recordRowUrl,
+    recordDropped: recordAggregatorDropped,
     tailorRow: async (row, profile, budget) => {
       const { jobsChatId } = await import("../../infra/telegram-send.js");
       return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget);
@@ -264,6 +267,10 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
         } else {
           dropped += 1;
           await deps.record(candidate.id, { lane: "hand_off", reason: NO_LINK_REASON }, deps.now());
+          await deps.recordDropped?.(candidate.id, profile.id).catch((err: Error) => {
+            // allow-failopen: a lost drop count must not undo the recorded lane.
+            log.warn({ rowId: candidate.id, err: err.message }, "Aggregator drop could not be recorded");
+          });
         }
       } catch (err) {
         // allow-failopen: one row's DB error must not stop the pass; the row is released and retried next pass.

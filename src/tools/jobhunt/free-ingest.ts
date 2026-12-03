@@ -205,10 +205,16 @@ export async function runFreeIngest(
     readonly maxAgeHours?: number;
     readonly profile?: JobSearchProfile;
     readonly sweep?: BoardSweep;
+    /**
+     * The sweep this screening belongs to. `runFreeSweep` passes ONE id to every profile it
+     * screens, so the ledger's GROUP BY sweep_id counts a 30-minute slot once, not once per
+     * profile (T-41: two rows 4-13 s apart were two profiles off one poll, not two sweeps).
+     */
+    readonly sweepId?: string;
   } = {},
 ): Promise<FreeIngestResult> {
   const now = opts.now ?? new Date();
-  const sweepId = randomUUID();
+  const sweepId = opts.sweepId ?? randomUUID();
   const profile = opts.profile ?? getProfile();
   // The registry is read ONLY when this call has to poll for itself. Reading it
   // eagerly makes a caller that already holds a sweep depend on a file it never
