@@ -29,7 +29,8 @@ import { getProfile } from "../tools/jobhunt/profile-config.js";
 import { authorize, type ApiDeps, type OkAuth } from "./apply-api.js";
 import { renderHandoffPanel, renderHandoffShell, type HandoffModel } from "./apply-handoff-page.js";
 import { APPLY_PAGE_HEADERS, applyPageHeaders, renderNoticePage } from "./apply-page.js";
-import { markRowApplied } from "./jobhunt-buttons.js";
+import type { markRowApplied } from "./jobhunt-buttons.js";
+import { markAppliedSelfReported } from "./self-reported-audit.js";
 
 const log = logger.child({ module: "apply-handoff" });
 
@@ -122,7 +123,7 @@ async function applied(res: ServerResponse, a: OkAuth, deps: HandoffRouteDeps): 
   const io = deps.handoff ?? {};
   const row = await (io.loadRow ?? defaultLoadRow)(a.rowId, a.profileId);
   if (!row) return json(res, 404, { error: "not found" });
-  const result = await (io.markApplied ?? markRowApplied)(row);
+  const result = await markAppliedSelfReported(row, "handoff", io.markApplied);
   if (!result.ok) return json(res, 500, { error: "The row could not be marked applied." });
   log.info({ rowId: a.rowId, already: result.already }, "hand-off: marked applied by the candidate");
   json(res, 200, { state: "applied", already: result.already });

@@ -54,6 +54,15 @@ describe("countScoreboard", () => {
     expect(formatScoreboard("", a).join("\n")).toContain("Aggregator rows that reached an employer form: 4 (2 filled)");
     expect(formatScoreboard("", s).join("\n")).not.toContain("Aggregator rows");
   });
+  it("a self-reported 'I applied' is not a confirmed send: counted and printed on its own (T-43)", () => {
+    const own = countScoreboard({ ...input, submitted: [...input.submitted, { via: "self-reported" }, { via: "self-reported" }] });
+    expect(own.confirmed).toBe(5);
+    expect(own.selfReported).toBe(2);
+    expect(formatScoreboard("", own).join("\n")).toContain("You marked applied yourself: 2");
+    expect(formatScoreboard("", s).join("\n")).not.toContain("marked applied yourself");
+    const quiet = { ...input, attempts: 0, submitted: [{ via: "self-reported" }], results: [] };
+    expect(isEmptyScoreboard(countScoreboard(quiet))).toBe(false);
+  });
   it("a quiet day with resolved aggregator rows still prints the board (T-35)", () => {
     const quiet = { ...input, attempts: 0, submitted: [], results: [] };
     expect(isEmptyScoreboard(countScoreboard({ ...quiet, aggregatorLanes: ["hand_off"] }))).toBe(false);

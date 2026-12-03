@@ -16,6 +16,7 @@ const markSkipped = vi.fn();
 vi.mock("../../../src/db/apply-queries.js", () => ({ getApplicationById, listApplyQueue: vi.fn(), markSkipped }));
 vi.mock("../../../src/db/job-queries.js", () => ({ updateApplicationStage }));
 vi.mock("../../../src/gateway/jobhunt-commands.js", () => ({ draftRow }));
+vi.mock("../../../src/db/queries.js", () => ({ writeAuditEntry: vi.fn(async () => ({ written: true })), hasBeenAudited: vi.fn(async () => false) }));
 const handleAutoApplyTap = vi.fn();
 vi.mock("../../../src/gateway/autoapply-command.js", async (orig) => ({ ...(await orig<object>()), handleAutoApplyTap }));
 
