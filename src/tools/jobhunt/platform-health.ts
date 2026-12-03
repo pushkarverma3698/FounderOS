@@ -109,10 +109,15 @@ export interface PlatformRow {
   readonly error: string | null;
 }
 
-/** Scoreboard lines, plain words: one per platform whose latest sweep fetched under 80% of its live boards. */
+/**
+ * Scoreboard lines, plain words: one per platform whose latest sweep fetched under 80% of its live boards.
+ * Workday is left out: it rotates a slice of its boards per sweep by design, so one sweep is never 80%;
+ * its 24-hour coverage line (workday-coverage.ts) already reports it.
+ */
 export function platformHealthLines(latest: readonly PlatformRow[]): string[] {
   const out: string[] = [];
   for (const r of latest) {
+    if (r.ats === "workday") continue;
     const dead = /dead skipped (\d+)/.exec(r.error ?? "");
     const live = r.requested - (dead ? Number(dead[1]) : 0);
     if (live <= 0) continue;

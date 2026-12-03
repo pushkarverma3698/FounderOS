@@ -43,6 +43,14 @@ describe("platform health", () => {
       { ats: "greenhouse", requested: 2, returned: 2, error: null },
       { ats: "ashby", requested: 5, returned: 4, error: "dead skipped 1" },
     ]);
-    expect(lines).toEqual(["workday: only 0 of 4 boards fetched on the last sweep (0%), below the 80% target."]);
+    expect(lines).toEqual([]);
+  });
+
+  it("scoreboard flags a non-Workday platform under 80%, never Workday's by-design rotation slice", () => {
+    const lines = platformHealthLines([
+      { ats: "workday", requested: 395, returned: 40, error: null },
+      { ats: "lever", requested: 10, returned: 3, error: "failed 500 x7" },
+    ]);
+    expect(lines).toEqual(["lever: only 3 of 10 boards fetched on the last sweep (30%), below the 80% target."]);
   });
 });
