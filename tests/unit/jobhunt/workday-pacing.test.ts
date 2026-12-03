@@ -99,7 +99,7 @@ describe("#1387 cross-sweep rotation and backoff", () => {
     expect(sweep.failures.join()).not.toContain("budget spent");
 
     mockFetch.mockClear();
-    vi.setSystemTime(Date.now() + 30 * 60_000); // next slot, still inside the 1 h backoff
+    vi.setSystemTime(Date.now() + 10 * 60_000); // still inside the 30 min backoff
     const second = sweepBoards(boards);
     await vi.runAllTimersAsync();
     expect((await second).failures).toEqual([]);
