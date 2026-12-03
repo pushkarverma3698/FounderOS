@@ -48,9 +48,9 @@ describe("countScoreboard", () => {
     expect(isEmptyScoreboard(countScoreboard({ ...quiet, results: [{ result: "failed", detail: "captcha" }] }))).toBe(false);
   });
   it("counts aggregator rows that reached an employer form, and how many of those were filled (T-35)", () => {
-    expect(s.aggregator).toEqual({ reachedForm: 0, filled: 0 });
+    expect(s.aggregator).toEqual({ reachedForm: 0, filled: 0, dropped: 0 });
     const a = countScoreboard({ ...input, aggregatorLanes: ["auto", "needs_you", "hand_off", null] });
-    expect(a.aggregator).toEqual({ reachedForm: 4, filled: 2 });
+    expect(a.aggregator).toEqual({ reachedForm: 4, filled: 2, dropped: 0 });
     expect(formatScoreboard("", a).join("\n")).toContain("Aggregator rows that reached an employer form: 4 (2 filled)");
     expect(formatScoreboard("", s).join("\n")).not.toContain("Aggregator rows");
   });
@@ -66,6 +66,17 @@ describe("countScoreboard", () => {
   it("a quiet day with resolved aggregator rows still prints the board (T-35)", () => {
     const quiet = { ...input, attempts: 0, submitted: [], results: [] };
     expect(isEmptyScoreboard(countScoreboard({ ...quiet, aggregatorLanes: ["hand_off"] }))).toBe(false);
+  });
+  it("counts tailoring failures by reason and dropped aggregator rows, and a day with only those still prints (T-42)", () => {
+    const quiet = { ...input, attempts: 0, submitted: [], results: [] };
+    const t42 = countScoreboard({ ...quiet, tailorFailures: ["pdf parse", "no usable description", "pdf parse"], aggregatorDropped: 2 });
+    expect(t42.tailorFailed).toEqual([{ reason: "pdf parse", count: 2 }, { reason: "no usable description", count: 1 }]);
+    expect(t42.aggregator.dropped).toBe(2);
+    expect(isEmptyScoreboard(t42)).toBe(false);
+    const text = formatScoreboard("", t42).join("\n");
+    expect(text).toContain("CV tailoring failed: 3 (2 × pdf parse; 1 × no usable description)");
+    expect(text).toContain("Aggregator rows left out (no employer link): 2");
+    expect(formatScoreboard("", s).join("\n")).not.toContain("tailoring failed");
   });
   it("is empty only when nothing happened", () => {
     expect(isEmptyScoreboard(countScoreboard({ caught: [], waitingLanes: [], attempts: 0, submitted: [], results: [] }))).toBe(true);
