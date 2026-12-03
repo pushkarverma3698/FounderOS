@@ -292,7 +292,7 @@ export async function runFreeSweep(): Promise<void> {
     // log line, whole tick gone. The suite missed it because its one test for
     // this property injected at the site already covered.
     try {
-      await runFreeSweepForProfile(profile, sweep);
+      await runFreeSweepForProfile(profile, sweep, sweepId);
     } catch (err) {
       log.error(
         { err: (err as Error).message, profile: profile.id },
