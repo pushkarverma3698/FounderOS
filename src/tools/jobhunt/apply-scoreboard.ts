@@ -44,6 +44,8 @@ export interface Scoreboard {
   readonly sent: number;
   readonly sentBy: { readonly vps: number; readonly afterClick: number; readonly byHand: number };
   readonly confirmed: number;
+  /** Rows the founder marked applied himself (/applied, "I applied", hand-off page): audited, but nothing was sent (T-43). */
+  readonly selfReported: number;
   /** Confirmed sends that needed an emailed code: read from Gmail vs typed by the founder. */
   readonly codes: { readonly auto: number; readonly typed: number };
   readonly clicks: number;
@@ -69,6 +71,8 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
   const via = (v: string) => i.submitted.filter((s) => s.via === v).length;
   const afterClick = via("telegram") + via("miniapp");
   const byHand = via("by-hand");
+  const selfReported = via("self-reported");
+  const sends = i.submitted.filter((x) => x.via !== "self-reported");
   const vps = i.attempts;
   const reasons = new Map<string, number>();
   for (const r of i.results) {
@@ -82,7 +86,8 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
     filled: i.caught.filter((r) => r.apply_lane === "auto" || r.apply_lane === "needs_you").length,
     sent: vps + afterClick + byHand,
     sentBy: { vps, afterClick, byHand },
-    confirmed: i.submitted.length,
+    confirmed: sends.length,
+    selfReported,
     codes: { auto: i.submitted.filter((x) => x.codeVia === "email-autoread").length, typed: i.submitted.filter((x) => x.codeVia === "typed").length },
     clicks: afterClick,
     failed: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)),
@@ -94,8 +99,8 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
   };
 }
 
-/** True when nothing was sent, confirmed or failed. What waits for him is in the evening digest, so a 0-sent board adds nothing (T-32). */
-export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.failed.length + s.aggregator.reachedForm === 0;
+/** True when nothing was sent, confirmed, self-reported or failed. What waits for him is in the evening digest, so a 0-sent board adds nothing (T-32). */
+export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.selfReported + s.failed.length + s.aggregator.reachedForm === 0;
 
 function lines(name: string, s: Scoreboard): string[] {
   const by = [`VPS ${s.sentBy.vps}`, `after your click ${s.sentBy.afterClick}`, ...(s.sentBy.byHand > 0 ? [`by hand ${s.sentBy.byHand}`] : [])].join(", ");
@@ -104,6 +109,7 @@ function lines(name: string, s: Scoreboard): string[] {
     `Caught ${s.caught} → routed within 2h ${s.routedWithin2h} → filled ${s.filled} → sent ${s.sent} → confirmed ${s.confirmed}`,
     `Sent by: ${by}`,
     `Your clicks: ${s.clicks}`,
+    ...(s.selfReported > 0 ? [`You marked applied yourself: ${s.selfReported}`] : []),
     ...(s.codes.auto + s.codes.typed > 0 ? [`Codes: ${s.codes.auto} auto-read, ${s.codes.typed} typed by you`] : []),
     ...(s.aggregator.reachedForm > 0 ? [`Aggregator rows that reached an employer form: ${s.aggregator.reachedForm} (${s.aggregator.filled} filled)`] : []),
     `Waiting: needs you ${s.waiting.needsYou}, hand-off ${s.waiting.handOff}`,
