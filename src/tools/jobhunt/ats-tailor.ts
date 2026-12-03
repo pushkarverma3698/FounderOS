@@ -39,6 +39,8 @@ export interface TailorDeps {
   readonly fileExists: (filePath: string) => Promise<boolean>;
   readonly writeFile: (filePath: string, data: Buffer) => Promise<void>;
   readonly recordAts: (id: string, atsJson: string) => Promise<void>;
+  /** One audit row per tailoring failure, so the nightly scoreboard can count them (T-42). Absent: not recorded. */
+  readonly recordFailure?: (id: string, profileId: string, reason: string) => Promise<void>;
 }
 
 /** Tailor calls still allowed in this pass. Shared by every row of the run. */
@@ -73,6 +75,10 @@ export function realTailorDeps(): TailorDeps {
       const { recordAts } = await import("../../db/job-apply-lane-queries.js");
       await recordAts(id, json);
     },
+    recordFailure: async (id, profileId, reason) => {
+      const { recordTailorFailure } = await import("../../db/job-apply-lane-queries.js");
+      await recordTailorFailure(id, profileId, reason);
+    },
   };
 }
 
@@ -84,6 +90,15 @@ async function save(deps: TailorDeps, id: string, ats: AtsRecord): Promise<AtsRe
     log.warn({ rowId: id, err: (err as Error).message }, "ATS record could not be stored");
   }
   return ats;
+}
+
+async function noteFailure(deps: TailorDeps, id: string, profileId: string, reason: string): Promise<void> {
+  try {
+    await deps.recordFailure?.(id, profileId, reason);
+  } catch (err) {
+    // allow-failopen: a lost failure count must not stop the send.
+    log.warn({ rowId: id, err: (err as Error).message }, "Tailor failure could not be recorded");
+  }
 }
 
 /**
@@ -105,6 +120,7 @@ export async function tailorForRow(
   }
   const description = row.description?.trim() ?? "";
   if (description.length < MIN_DESCRIPTION_CHARS) {
+    await noteFailure(deps, row.id, profile.id, "no usable description");
     return save(deps, row.id, buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: "failed no usable description" }));
   }
   if (budget.left <= 0) return null;
@@ -136,6 +152,7 @@ export async function tailorForRow(
     // allow-failopen: a tailor failure keeps the base CV and is recorded; it must never block the send.
     const reason = (err as Error).message;
     log.warn({ rowId: row.id, reason }, "Tailoring failed; the base CV stays");
+    await noteFailure(deps, row.id, profile.id, reason);
     return save(deps, row.id, buildAtsRecord({ ratio, matched, missing, tailored: false, tailor: `failed ${reason}`, track: cvTrack }));
   }
 }

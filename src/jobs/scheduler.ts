@@ -56,6 +56,17 @@ export async function runFreeSweepAndShadowApply(): Promise<void> {
   }
 }
 
+/** Daily one-line Workday coverage (T-40): boards fetched in the last 24 h against boards on file. */
+export async function runWorkdayCoverageReport(now: Date = new Date()): Promise<string> {
+  const { summariseWorkdayCoverage } = await import("../db/job-run-queries.js");
+  const { workdayCoverageLine, WORKDAY_COVERAGE_STARTED_AT } = await import("../tools/jobhunt/workday-coverage.js");
+  const window = await summariseWorkdayCoverage(new Date(now.getTime() - 24 * 3_600_000));
+  const line = workdayCoverageLine({ ...window, uptimeMs: now.getTime() - WORKDAY_COVERAGE_STARTED_AT });
+  log.info({ line }, "Workday coverage");
+  await sendToChat(line);
+  return line;
+}
+
 export interface JobsCron {
   readonly name: string;
   readonly expr: string;
@@ -77,6 +88,7 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   // 09:30 in appTimeZone(): the server is on UTC, so a bare "30 9" would fire at 15:00 IST.
   // 19:00 Amsterdam, DST-safe because node-cron evaluates the expression in that zone. Off unless APPLY_EVENING_BATCH=on.
   { name: "apply-evening-batch", expr: EVENING_CRON, run: () => runEveningBatch(), timezone: EVENING_TIME_ZONE },
+  { name: "workday-coverage", expr: "35 9 * * *", run: () => runWorkdayCoverageReport(), local: true },
   { name: "findings", expr: "30 9 * * *", run: runJobhuntFindingsCheck, local: true },
 ];
 
