@@ -52,6 +52,21 @@ describe("tailorForRow", () => {
     expect((await tailorForRow(deps, row(), profile, "/art", { left: 5 }))?.tailor).toBe("failed pdf parse");
   });
 
+  it("records one failure row with a short reason when tailoring fails or the description is missing (T-42)", async () => {
+    const recordFailure = vi.fn(async (_id: string, _p: string, _r: string) => undefined);
+    const a = mkDeps({ recordFailure, pdfText: async () => "" });
+    await tailorForRow(a.deps, row(), profile, "/art", { left: 5 });
+    expect(recordFailure).toHaveBeenCalledWith("abcdef12-0000", "p1", "pdf parse");
+    await tailorForRow(mkDeps({ recordFailure }).deps, row({ description: "short" }), profile, "/art", { left: 5 });
+    expect(recordFailure).toHaveBeenLastCalledWith("abcdef12-0000", "p1", "no usable description");
+    const ok = vi.fn();
+    await tailorForRow(mkDeps({ recordFailure: ok }).deps, row(), profile, "/art", { left: 5 });
+    expect(ok).not.toHaveBeenCalled();
+    // a failing recorder never blocks the row
+    const out = await tailorForRow(mkDeps({ recordFailure: async () => { throw new Error("db"); }, pdfText: async () => "" }).deps, row(), profile, "/art", { left: 5 });
+    expect(out?.tailor).toBe("failed pdf parse");
+  });
+
   it("is idempotent: a recorded row or an existing file never calls the model again", async () => {
     const a = mkDeps();
     const prior = JSON.stringify(buildAtsRecord({ ratio: 0.3, matched: ["a"], missing: ["b"], tailored: false, tailor: "failed x" }));
