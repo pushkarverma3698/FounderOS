@@ -56,6 +56,9 @@ pnpm build:all
 # Only files this user owns: a few stale root-owned build files in dist/ are already readable and cannot be chmod'd.
 find dist -user "$(id -un)" -exec chmod a+rX {} +
 
+echo "==> Installing crontab block (watchdog + backup)"
+"$APP_DIR/deploy/install-crontab.sh"
+
 echo "==> Ensuring Postgres + Ollama are up"
 docker compose -f deploy/stack.compose.yml up -d
 

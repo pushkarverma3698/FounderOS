@@ -143,11 +143,7 @@ curl -fsS http://127.0.0.1:3001/health   # {"status":"ok",...}
 
 ## 6. Nightly DB backup (cron)
 
-```bash
-crontab -e
-# 3am daily dump + 14-day prune (off-box sync recommended — see backup-db.sh)
-0 3 * * *  /opt/founderos/deploy/backup-db.sh >> /var/log/founderos-backup.log 2>&1
-```
+Installed by `deploy/install-crontab.sh` (run by `deploy/deploy.sh` on every deploy): a marked block with the watchdog (every 2 min) and the 03:17 dump + 14-day prune. Preview with `deploy/install-crontab.sh --dry-run`. Off-box sync is still recommended — see backup-db.sh.
 
 ## 7. Uptime monitoring (closes the loop)
 
