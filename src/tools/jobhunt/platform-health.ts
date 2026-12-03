@@ -1,0 +1,124 @@
+/**
+ * Per-platform fetch health (T-48). The free-ats ledger row is one line for every board, so a platform
+ * fetching 0 boards was invisible. One row per platform per sweep (feed "free-ats-platform:<ats>"),
+ * on existing columns, no migration:
+ *   requested = boards on file, returned = boards fetched OK, errored = boards that failed,
+ *   screened  = postings returned by the fetched boards,
+ *   error     = "failed 404 x2, 429 x1; dead skipped 12; deferred 3" (null when all three are zero).
+ * Read it with:
+ *   SELECT feed, requested, returned, errored, screened, error, created_at FROM agents.job_ingest_runs
+ *   WHERE feed LIKE 'free-ats-platform:%' ORDER BY created_at DESC LIMIT 10;
+ */
+import { recordIngestRun } from "../../db/job-run-queries.js";
+import { TENANT } from "../../core/config.js";
+import { childLogger } from "../../infra/logger.js";
+
+const log = childLogger({ module: "jobhunt:platform-health" });
+
+export const PLATFORM_FEED_PREFIX = "free-ats-platform:";
+export const PLATFORM_FETCH_TARGET = 0.8;
+
+export interface PlatformHealth {
+  readonly ats: string;
+  readonly onFile: number;
+  readonly fetched: number;
+  readonly failed: number;
+  /** Failed boards by HTTP status ("transport" when no status came back). */
+  readonly failedByStatus: Readonly<Record<string, number>>;
+  readonly deadSkipped: number;
+  /** Boards a pause kept from being asked this sweep: neither fetched nor failed. */
+  readonly deferred: number;
+  readonly postings: number;
+}
+
+interface Outcome {
+  readonly board: { readonly ats: string };
+  readonly ok: boolean;
+  readonly status?: number;
+  readonly error?: string;
+  readonly candidates?: readonly unknown[];
+}
+
+/** Pure: boards on file, skipped boards, this sweep's outcomes and the deferred outcomes, grouped by platform. */
+export function buildPlatformHealth(
+  onFile: readonly { readonly ats: string }[],
+  deadSkipped: readonly { readonly ats: string }[],
+  results: readonly Outcome[],
+  deferred: readonly { readonly board: { readonly ats: string } }[],
+): PlatformHealth[] {
+  const by = new Map<string, { -readonly [K in keyof PlatformHealth]: PlatformHealth[K] }>();
+  const get = (ats: string) => {
+    let p = by.get(ats);
+    if (!p) by.set(ats, (p = { ats, onFile: 0, fetched: 0, failed: 0, failedByStatus: {}, deadSkipped: 0, deferred: 0, postings: 0 }));
+    return p;
+  };
+  for (const b of onFile) get(b.ats).onFile++;
+  for (const b of deadSkipped) get(b.ats).deadSkipped++;
+  for (const d of deferred) get(d.board.ats).deferred++;
+  for (const r of results) {
+    const p = get(r.board.ats);
+    if (r.ok) {
+      p.fetched++;
+      p.postings += r.candidates?.length ?? 0;
+    } else {
+      p.failed++;
+      const k = r.status === undefined ? "transport" : String(r.status);
+      p.failedByStatus = { ...p.failedByStatus, [k]: (p.failedByStatus[k] ?? 0) + 1 };
+    }
+  }
+  return [...by.values()].sort((a, b) => a.ats.localeCompare(b.ats));
+}
+
+export function describePlatformError(p: PlatformHealth): string | null {
+  const parts: string[] = [];
+  const f = Object.entries(p.failedByStatus).map(([s, n]) => `${s} x${n}`);
+  if (f.length) parts.push(`failed ${f.join(", ")}`);
+  if (p.deadSkipped) parts.push(`dead skipped ${p.deadSkipped}`);
+  if (p.deferred) parts.push(`deferred ${p.deferred}`);
+  return parts.length ? parts.join("; ") : null;
+}
+
+/** One row per platform. Never throws into the sweep. */
+export async function recordPlatformHealth(sweepId: string, health: readonly PlatformHealth[]): Promise<void> {
+  for (const p of health) {
+    if (p.onFile === 0) continue;
+    try {
+      await recordIngestRun({
+        tenant_id: TENANT,
+        sweep_id: sweepId,
+        feed: `${PLATFORM_FEED_PREFIX}${p.ats}`,
+        pool: "free-boards",
+        track: "all",
+        requested: p.onFile,
+        returned: p.fetched,
+        errored: p.failed,
+        screened: p.postings,
+        error: describePlatformError(p),
+      });
+    } catch (err) {
+      // allow-failopen: a lost health row blinds one sweep for one platform; it must not cost the sweep.
+      log.warn({ err: (err as Error).message, ats: p.ats }, "Platform health row could not be written");
+    }
+  }
+}
+
+export interface PlatformRow {
+  readonly ats: string;
+  readonly requested: number;
+  readonly returned: number;
+  readonly error: string | null;
+}
+
+/** Scoreboard lines, plain words: one per platform whose latest sweep fetched under 80% of its live boards. */
+export function platformHealthLines(latest: readonly PlatformRow[]): string[] {
+  const out: string[] = [];
+  for (const r of latest) {
+    const dead = /dead skipped (\d+)/.exec(r.error ?? "");
+    const live = r.requested - (dead ? Number(dead[1]) : 0);
+    if (live <= 0) continue;
+    const ratio = r.returned / live;
+    if (ratio >= PLATFORM_FETCH_TARGET) continue;
+    out.push(`${r.ats}: only ${r.returned} of ${live} boards fetched on the last sweep (${Math.round(ratio * 100)}%), below the 80% target.`);
+  }
+  return out;
+}

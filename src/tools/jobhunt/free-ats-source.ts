@@ -32,6 +32,7 @@ import { describeSkips, getLastRegistrySkips, type FreeAts, type FreeBoard } fro
 import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
 import { fetchedKeys } from "./workday-coverage.js";
+import { buildPlatformHealth, type PlatformHealth } from "./platform-health.js";
 import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep } from "./workday-pacing.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
@@ -281,6 +282,8 @@ export interface BoardSweep {
   readonly boardsPolled: number;
   /** Workday boards on file vs fetched OK this sweep. Paused and failed boards are not fetched (T-40). */
   readonly workday?: { readonly total: number; readonly fetched: number; readonly fetchedKeys: readonly string[] };
+  /** Boards fetched, failed, skipped and postings per platform this sweep (T-48). */
+  readonly platformHealth?: readonly PlatformHealth[];
 }
 
 /**
@@ -328,9 +331,12 @@ export async function sweepBoards(
   // Boards a 429 kept Workday from asking are deferred to a later sweep, not failures (#1387).
   const wdKeys = fetchedKeys(results, "workday");
   const workday = { total: plan.poll.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
-  const deferred = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG).length;
+  const deferredResults = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG);
+  const deferred = deferredResults.length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
   finishWorkdaySweep(poll.filter((b) => b.ats === "workday").length - deferred, workdayGate.tripped());
+
+  const platformHealth = buildPlatformHealth(boards, plan.skipped, results, deferredResults);
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
 
@@ -380,20 +386,13 @@ export async function sweepBoards(
     ...(retired === undefined ? {} : { retired }),
     boardsPolled: poll.length - deferred,
     workday,
+    platformHealth,
   };
 }
 
-// hydrateDescriptions and DESCRIPTION_TIMEOUT_MS moved to free-ats-hydrate.ts
-// (2026-09-08) — merging the detail payload's LOCATION into the candidate, the
-// fix for a Paris vacancy that reached a Netherlands-only brief, pushed this file
-// past the 400-line budget. Re-exported so every existing import site and test
-// keeps resolving here, same as the transport and mapper splits before it.
+// hydrateDescriptions moved to free-ats-hydrate.ts (400-line budget); re-exported so imports keep resolving.
 export { hydrateDescriptions, DESCRIPTION_TIMEOUT_MS } from "./free-ats-hydrate.js";
 export { summariseFailures } from "./free-ats-failure-summary.js";
 
-// decodeJobBody moved to free-ats-mappers.ts (2026-08-20) — Recruitee's
-// mapper needs the same tag-to-space HTML decode this Greenhouse hydration
-// step does, and mappers has no network dependency this file could import
-// back from. Re-exported (imported above) so this module's existing public
-// surface, and its tests, keep resolving unchanged.
+// decodeJobBody lives in free-ats-mappers.ts; re-exported so imports keep resolving.
 export { decodeJobBody };
