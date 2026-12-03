@@ -232,6 +232,10 @@ hand. Measured against the live queue 2026-08-25: **13 of 62 rows** (21%) matche
 the other 49 (mostly Workday, SmartRecruiters) are manual. This is the real ceiling on
 apply *volume* per session, independent of the CV question.
 
+**Workday route (T-3, 2026-12-02):** deprioritise, no account-per-tenant flow. Workday is hand_off-only and needs an
+account per company, so `rankRows` (`daily-brief.ts`) places Workday roles after every other role published the same
+day. They stay in the brief.
+
 Recruitee coverage matters disproportionately: it was added because the IND sponsor register match
 rate for NL-native ATS platforms (2.50%) is roughly 7x the US-centric platforms (0.36%) — see
 `docs/plans/2026-08-20-jobhunt-sponsor-board-import.md`.

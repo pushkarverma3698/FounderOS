@@ -89,12 +89,13 @@ export async function publishSheet(): Promise<{ link: string | null; notice: str
 export async function runFreeSweepForProfile(
   profile: JobSearchProfile,
   sweep: Awaited<ReturnType<typeof import("./free-ats-source.js").sweepBoards>>,
+  sweepId?: string,
 ): Promise<void> {
   const { runFreeIngest } = await import("./free-ingest.js");
 
   let result: Awaited<ReturnType<typeof runFreeIngest>>;
   try {
-    result = await runFreeIngest({ profile, sweep });
+    result = await runFreeIngest({ profile, sweep, ...(sweepId === undefined ? {} : { sweepId }) });
   } catch (err) {
     // Called by the cron (which wraps every sweep in its own `.catch()`, same
     // as the rest of startScheduler) AND directly by callers/tests. Either way

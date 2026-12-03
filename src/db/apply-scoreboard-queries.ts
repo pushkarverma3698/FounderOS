@@ -6,7 +6,7 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { getDb } from "./client.js";
 import { ATTEMPT_ACTION, RESULT_ACTION } from "./job-auto-send-queries.js";
-import { AGGREGATOR_RESOLVED_ACTION, listWaitingLaneRows } from "./job-apply-lane-queries.js";
+import { AGGREGATOR_DROPPED_ACTION, AGGREGATOR_RESOLVED_ACTION, TAILOR_FAILED_ACTION, listWaitingLaneRows } from "./job-apply-lane-queries.js";
 import { actionLog, jobApplications } from "./schema.js";
 import type { ScoreboardInput } from "../tools/jobhunt/apply-scoreboard.js";
 
@@ -23,11 +23,13 @@ export async function loadScoreboardInput(profileId: string, start: Date, end: D
       .select({ payload: actionLog.payload })
       .from(actionLog)
       .where(and(eq(actionLog.action, action), sql`${actionLog.payload}->>'profileId' = ${profileId}`, gte(actionLog.created_at, start), lt(actionLog.created_at, end)));
-  const [attempts, submitted, results, waiting] = await Promise.all([
+  const [attempts, submitted, results, waiting, tailorFailed, dropped] = await Promise.all([
     logRows(ATTEMPT_ACTION),
     logRows(SUBMITTED_ACTION),
     logRows(RESULT_ACTION),
     listWaitingLaneRows(profileId, now),
+    logRows(TAILOR_FAILED_ACTION),
+    logRows(AGGREGATOR_DROPPED_ACTION),
   ]);
   const resolvedIds = (
     await db.select({ payload: actionLog.payload }).from(actionLog).where(and(eq(actionLog.action, AGGREGATOR_RESOLVED_ACTION), gte(actionLog.created_at, start), lt(actionLog.created_at, end)))
@@ -36,11 +38,13 @@ export async function loadScoreboardInput(profileId: string, start: Date, end: D
     resolvedIds.length === 0
       ? []
       : await db.select({ apply_lane: jobApplications.apply_lane }).from(jobApplications).where(and(eq(jobApplications.profile_id, profileId), inArray(jobApplications.id, resolvedIds)));
-  const p = (r: { payload: unknown }) => (r.payload ?? {}) as { via?: string; codeVia?: string; result?: string; detail?: string };
+  const p = (r: { payload: unknown }) => (r.payload ?? {}) as { via?: string; codeVia?: string; result?: string; detail?: string; reason?: string };
   return {
     caught,
     waitingLanes: waiting.map((w) => w.apply_lane),
     aggregatorLanes: aggregatorRows.map((r) => r.apply_lane),
+    tailorFailures: tailorFailed.map((r) => p(r).reason ?? "unknown"),
+    aggregatorDropped: dropped.length,
     attempts: attempts.length,
     submitted: submitted.map((r) => ({ via: p(r).via ?? null, codeVia: p(r).codeVia ?? null })),
     results: results.map((r) => ({ result: p(r).result ?? "unknown", detail: p(r).detail ?? "" })),

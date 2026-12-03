@@ -31,6 +31,7 @@ import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
 import { describeSkips, getLastRegistrySkips, type FreeAts, type FreeBoard } from "./free-boards.js";
 import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
+import { fetchedKeys } from "./workday-coverage.js";
 import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep } from "./workday-pacing.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
@@ -278,6 +279,8 @@ export interface BoardSweep {
   readonly retired?: readonly BoardReason[];
   /** Boards actually asked this sweep, not boards on file. */
   readonly boardsPolled: number;
+  /** Workday boards on file vs fetched OK this sweep. Paused and failed boards are not fetched (T-40). */
+  readonly workday?: { readonly total: number; readonly fetched: number; readonly fetchedKeys: readonly string[] };
 }
 
 /**
@@ -323,6 +326,8 @@ export async function sweepBoards(
   )
     .flat();
   // Boards a 429 kept Workday from asking are deferred to a later sweep, not failures (#1387).
+  const wdKeys = fetchedKeys(results, "workday");
+  const workday = { total: boards.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
   const deferred = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG).length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
   finishWorkdaySweep(poll.filter((b) => b.ats === "workday").length - deferred, workdayGate.tripped());
@@ -374,6 +379,7 @@ export async function sweepBoards(
     skippedDead: plan.skipped.map((b) => `${b.ats}/${b.token}`),
     ...(retired === undefined ? {} : { retired }),
     boardsPolled: poll.length - deferred,
+    workday,
   };
 }
 
