@@ -32,7 +32,7 @@ import { describeSkips, getLastRegistrySkips, type FreeAts, type FreeBoard } fro
 import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
 import { fetchedKeys } from "./workday-coverage.js";
-import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep } from "./workday-pacing.js";
+import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, workdayTenant } from "./workday-pacing.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
 import { getAdapter } from "./adapters/index.js";
@@ -233,7 +233,7 @@ export async function fetchBoard(
       let payload: unknown;
       for (let attempt = 1; ; attempt++) {
         try {
-          payload = await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, boardCache, request));
+          payload = await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, boardCache, request), undefined, workdayTenant(board.token));
           break;
         } catch (err) {
           if (attempt >= attemptsFor(board.ats, BOARD_ATTEMPTS) || !isRetryable(err)) throw err;
@@ -330,7 +330,7 @@ export async function sweepBoards(
   const workday = { total: plan.poll.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
   const deferred = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG).length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
-  finishWorkdaySweep(poll.filter((b) => b.ats === "workday").length - deferred, workdayGate.tripped());
+  finishWorkdaySweep(workdayGate.trippedTenants(), wdKeys.map(workdayTenant));
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
 
