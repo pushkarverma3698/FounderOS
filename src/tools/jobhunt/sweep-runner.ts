@@ -238,6 +238,8 @@ export async function runFreeSweep(): Promise<void> {
     return;
   }
 
+  if (sweep.workday) await (await import("./workday-coverage.js")).recordWorkdayCoverage(sweepId, sweep.workday);
+
   // AGGREGATOR SWEEP — runs AFTER the board sweep, merges results in. Fails
   // open: aggregator outages must never block the 1,297-board ATS sweep that
   // has always worked without them. Board token harvesting logged separately.

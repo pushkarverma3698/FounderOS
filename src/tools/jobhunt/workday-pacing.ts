@@ -128,8 +128,13 @@ export function attemptsFor(ats: FreeAts, base: number): number {
 
 /** Boards fetched per sweep, round-robin: 48 sweeps a day cover ~390 boards many times over. */
 export const WORKDAY_BOARDS_PER_SWEEP = 40;
-const BACKOFF_FIRST_MS = 60 * 60_000;
-const BACKOFF_MAX_MS = 12 * 60 * 60_000;
+/**
+ * T-40: first probe one sweep slot after a 429, doubling to a 2 h cap (was 1 h to 12 h). The old
+ * ladder spent most of a day paused: 395 boards at 40 per sweep need ~10 clean sweeps, so every
+ * hour of pause is ~2 sweeps of lost rotation.
+ */
+const BACKOFF_FIRST_MS = 30 * 60_000;
+export const WORKDAY_BACKOFF_MAX_MS = 2 * 60 * 60_000;
 
 /** Kept across sweeps in this process: where the round-robin stopped, and the 429 backoff. */
 let cursor = 0;
@@ -156,7 +161,7 @@ export function selectWorkdayBoards<T extends { readonly ats: FreeAts }>(boards:
 export function finishWorkdaySweep(fetched: number, wasTripped: boolean, t = Date.now()): void {
   cursor += fetched;
   if (wasTripped) {
-    backoffMs = backoffMs === 0 ? BACKOFF_FIRST_MS : Math.min(backoffMs * 2, BACKOFF_MAX_MS);
+    backoffMs = backoffMs === 0 ? BACKOFF_FIRST_MS : Math.min(backoffMs * 2, WORKDAY_BACKOFF_MAX_MS);
     backoffUntil = t + backoffMs;
   } else if (fetched > 0) {
     backoffMs = 0;

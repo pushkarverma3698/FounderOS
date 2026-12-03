@@ -11,7 +11,7 @@
  * exactly on the days something is wrong.
  */
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { getDb } from "./client.js";
 import { jobIngestRuns, type JobIngestRun, type NewJobIngestRun } from "./schema.js";
 
@@ -76,6 +76,7 @@ export async function summariseSpend(
       and(
         eq(jobIngestRuns.tenant_id, opts.tenantId ?? DEFAULT_TENANT),
         gte(jobIngestRuns.created_at, since),
+        ne(jobIngestRuns.feed, "workday-coverage"), // a coverage row is a metric, not a feed call
       ),
     );
 
@@ -88,4 +89,26 @@ export async function summariseSpend(
     failed: Number(row?.failed ?? 0),
     fresh: Number(row?.fresh ?? 0),
   };
+}
+
+/** Workday coverage rows since `since` (written per sweep by workday-coverage.ts). */
+export async function summariseWorkdayCoverage(
+  since: Date,
+  opts: { tenantId?: string } = {},
+): Promise<{ sweeps: number; fetched: number; total: number }> {
+  const [row] = await getDb()
+    .select({
+      sweeps: sql<number>`count(*)`,
+      fetched: sql<number>`coalesce(sum(${jobIngestRuns.returned}), 0)`,
+      total: sql<number>`coalesce(max(${jobIngestRuns.requested}), 0)`,
+    })
+    .from(jobIngestRuns)
+    .where(
+      and(
+        eq(jobIngestRuns.tenant_id, opts.tenantId ?? DEFAULT_TENANT),
+        eq(jobIngestRuns.feed, "workday-coverage"),
+        gte(jobIngestRuns.created_at, since),
+      ),
+    );
+  return { sweeps: Number(row?.sweeps ?? 0), fetched: Number(row?.fetched ?? 0), total: Number(row?.total ?? 0) };
 }
