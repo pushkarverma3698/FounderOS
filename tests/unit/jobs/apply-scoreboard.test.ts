@@ -47,6 +47,17 @@ describe("countScoreboard", () => {
     expect(isEmptyScoreboard(countScoreboard(quiet))).toBe(true);
     expect(isEmptyScoreboard(countScoreboard({ ...quiet, results: [{ result: "failed", detail: "captcha" }] }))).toBe(false);
   });
+  it("counts aggregator rows that reached an employer form, and how many of those were filled (T-35)", () => {
+    expect(s.aggregator).toEqual({ reachedForm: 0, filled: 0 });
+    const a = countScoreboard({ ...input, aggregatorLanes: ["auto", "needs_you", "hand_off", null] });
+    expect(a.aggregator).toEqual({ reachedForm: 4, filled: 2 });
+    expect(formatScoreboard("", a).join("\n")).toContain("Aggregator rows that reached an employer form: 4 (2 filled)");
+    expect(formatScoreboard("", s).join("\n")).not.toContain("Aggregator rows");
+  });
+  it("a quiet day with resolved aggregator rows still prints the board (T-35)", () => {
+    const quiet = { ...input, attempts: 0, submitted: [], results: [] };
+    expect(isEmptyScoreboard(countScoreboard({ ...quiet, aggregatorLanes: ["hand_off"] }))).toBe(false);
+  });
   it("is empty only when nothing happened", () => {
     expect(isEmptyScoreboard(countScoreboard({ caught: [], waitingLanes: [], attempts: 0, submitted: [], results: [] }))).toBe(true);
     expect(isEmptyScoreboard(s)).toBe(false);

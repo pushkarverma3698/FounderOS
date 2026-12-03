@@ -3,7 +3,9 @@
  */
 
 import { and, asc, eq, gte, inArray, isNotNull, isNull, like, lt, ne, not, or } from "drizzle-orm";
+import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
+import { writeAuditEntry } from "./queries.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -60,9 +62,14 @@ export async function recordLane(id: string, lane: string, reason: string, now: 
     .where(eq(jobApplications.id, id));
 }
 
+/** Audit action written once per aggregator row resolved to an employer URL (T-35). */
+export const AGGREGATOR_RESOLVED_ACTION = "job_aggregator_resolved";
+
 /** Replace an aggregator URL with the employer's own apply URL (T-17). */
 export async function recordRowUrl(id: string, url: string): Promise<void> {
   await getDb().update(jobApplications).set({ url }).where(eq(jobApplications.id, id));
+  // One audit row per resolved row: the nightly scoreboard counts these (T-35). The stored URL no longer shows where the row came from.
+  await writeAuditEntry({ action: AGGREGATOR_RESOLVED_ACTION, idempotency_key: `aggregator-resolved:${id}`, payload: { rowId: id }, tenant_id: TENANT });
 }
 
 /** Store the ATS fit + tailoring result. Written once per row; its presence is the "already tried" marker. */

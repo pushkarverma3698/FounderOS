@@ -11,6 +11,7 @@
 import { createServer, type Server } from "node:http";
 import { getPgPool } from "../db/client.js";
 import { defaultApplyRouteDeps, handleApplyRequest, isApplyPath, type ApplyRouteDeps } from "../gateway/apply-routes.js";
+import { defaultCallbackDeps, handleHandoffCallback, isCallbackPath, type CallbackDeps } from "../gateway/handoff-callback-routes.js";
 import { logger } from "../infra/logger.js";
 
 const log = logger.child({ module: "jobs-health" });
@@ -32,8 +33,13 @@ async function dbAlive(): Promise<boolean> {
 export function startJobsHealthServer(
   port = Number(process.env["HEALTH_PORT"] ?? 3001),
   applyDeps: Partial<ApplyRouteDeps> = {},
+  callbackDeps: CallbackDeps = defaultCallbackDeps,
 ): Server {
   const server = createServer((req, res) => {
+    if (isCallbackPath(req.url)) {
+      void handleHandoffCallback(req, res, callbackDeps);
+      return;
+    }
     if (isApplyPath(req.url)) {
       void handleApplyRequest(req, res, { ...defaultApplyRouteDeps(), ...applyDeps });
       return;
