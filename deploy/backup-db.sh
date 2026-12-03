@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # FounderOS — nightly Postgres backup. Dumps the DB to a local dir and prunes
-# backups older than 14 days. Wire via cron on the server:
-#
-#   crontab -e
-#   0 3 * * *  /opt/founderos/deploy/backup-db.sh >> /var/log/founderos-backup.log 2>&1
+# backups older than 14 days. The cron line (17 3 * * *) is installed by
+# deploy/install-crontab.sh on every deploy; do not edit it with `crontab -e`.
 #
 # For off-box durability, sync BACKUP_DIR to a Hetzner Storage Box / S3 after
 # the dump (rclone/restic) — a backup on the same disk does not survive disk loss.
