@@ -155,6 +155,14 @@ describe("B5 — freshest first, then best match", () => {
     expect(ranked.map((s) => s.row.id)).toEqual(["strong", "weak"]);
   });
 
+  it("ranks a Workday role below a non-Workday one of the same day, but keeps it (T-3)", () => {
+    const wd = { ...application("wd", 0, "TypeScript Postgres Kubernetes Terraform Go"), url: "https://acme.wd5.myworkdayjobs.com/en-US/x/job/1" };
+    const other = { ...application("other", 0, "COBOL"), url: "https://boards.greenhouse.io/acme/jobs/1" };
+    const old = application("oldwd", 3, "TypeScript Postgres Kubernetes Terraform Go");
+    const ranked = rankRows([wd, other, { ...old, url: "https://x.myworkdayjobs.com/j" } as JobApplication], cvs, NOW);
+    expect(ranked.map((s) => s.row.id)).toEqual(["other", "wd", "oldwd"]);
+  });
+
   it("measures freshness on posted_at, falling back to created_at", () => {
     // The same coalesce the queue predicate uses. A row the founder pasted
     // himself has no `posted_at` and is as fresh as the minute he found it.
