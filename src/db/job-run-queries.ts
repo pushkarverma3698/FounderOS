@@ -11,7 +11,7 @@
  * exactly on the days something is wrong.
  */
 
-import { and, eq, gte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { getDb } from "./client.js";
 import { jobIngestRuns, type JobIngestRun, type NewJobIngestRun } from "./schema.js";
 
@@ -91,24 +91,28 @@ export async function summariseSpend(
   };
 }
 
-/** Workday coverage rows since `since` (written per sweep by workday-coverage.ts). */
+/**
+ * Workday coverage since `since`: the LATEST row's distinct boards fetched (trailing 24 h) over boards
+ * on file, plus the number of sweeps in the window. Rows are per sweep, so summing them would count
+ * the same board many times.
+ */
 export async function summariseWorkdayCoverage(
   since: Date,
   opts: { tenantId?: string } = {},
 ): Promise<{ sweeps: number; fetched: number; total: number }> {
-  const [row] = await getDb()
-    .select({
-      sweeps: sql<number>`count(*)`,
-      fetched: sql<number>`coalesce(sum(${jobIngestRuns.returned}), 0)`,
-      total: sql<number>`coalesce(max(${jobIngestRuns.requested}), 0)`,
-    })
+  const where = and(
+    eq(jobIngestRuns.tenant_id, opts.tenantId ?? DEFAULT_TENANT),
+    eq(jobIngestRuns.feed, "workday-coverage"),
+    gte(jobIngestRuns.created_at, since),
+  );
+  const db = getDb();
+  const [latest] = await db
+    .select({ returned: jobIngestRuns.returned, requested: jobIngestRuns.requested })
     .from(jobIngestRuns)
-    .where(
-      and(
-        eq(jobIngestRuns.tenant_id, opts.tenantId ?? DEFAULT_TENANT),
-        eq(jobIngestRuns.feed, "workday-coverage"),
-        gte(jobIngestRuns.created_at, since),
-      ),
-    );
-  return { sweeps: Number(row?.sweeps ?? 0), fetched: Number(row?.fetched ?? 0), total: Number(row?.total ?? 0) };
+    .where(where)
+    .orderBy(desc(jobIngestRuns.created_at))
+    .limit(1);
+  const [cnt] = await db.select({ sweeps: sql<number>`count(*)` }).from(jobIngestRuns).where(where);
+  const total = Number(latest?.requested ?? 0);
+  return { sweeps: Number(cnt?.sweeps ?? 0), fetched: Math.min(Number(latest?.returned ?? 0), total), total };
 }

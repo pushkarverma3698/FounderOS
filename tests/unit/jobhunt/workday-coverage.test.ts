@@ -4,6 +4,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
+const rows: Record<string, unknown>[] = [];
+vi.mock("../../../src/db/job-run-queries.js", () => ({ recordIngestRun: async (r: Record<string, unknown>) => void rows.push(r) }));
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
@@ -11,7 +13,7 @@ const { sweepBoards } = await import("../../../src/tools/jobhunt/free-ats-source
 const { resetWorkdayRotation, finishWorkdaySweep, selectWorkdayBoards, WORKDAY_BACKOFF_MAX_MS } = await import(
   "../../../src/tools/jobhunt/workday-pacing.js"
 );
-const { workdayCoverageLine } = await import("../../../src/tools/jobhunt/workday-coverage.js");
+const { workdayCoverageLine, recordWorkdayCoverage, resetWorkdayCoverage } = await import("../../../src/tools/jobhunt/workday-coverage.js");
 import type { FreeBoard } from "../../../src/tools/jobhunt/free-boards.js";
 
 const wd = (i: number): FreeBoard => ({ name: `T${i}`, ats: "workday", token: `t${i}/wd5/site${i}`, markets: ["NL"] });
@@ -43,7 +45,8 @@ describe("workday coverage metric", () => {
     const p = sweepBoards(boards);
     await vi.runAllTimersAsync();
     const sweep = await p;
-    expect(sweep.workday).toEqual({ total: 100, fetched: 40 });
+    expect(sweep.workday).toMatchObject({ total: 100, fetched: 40 });
+    expect(sweep.workday?.fetchedKeys).toHaveLength(40);
   });
 
   it("backoff after repeated 429s never exceeds 2 hours", () => {
@@ -59,9 +62,39 @@ describe("workdayCoverageLine", () => {
       "Workday: 316 of 395 boards fetched in the last 24 h (80%) over 48 sweeps.",
     );
   });
-  it("caps at 100% and flags the low case", () => {
-    expect(workdayCoverageLine({ sweeps: 48, fetched: 1920, total: 395 })).toContain("(100%)");
+  it("flags the low case", () => {
     expect(workdayCoverageLine({ sweeps: 10, fetched: 12, total: 395 })).toContain("below the 80% target");
     expect(workdayCoverageLine({ sweeps: 0, fetched: 0, total: 0 })).toBe("Workday: no sweep recorded in the last 24 h.");
+  });
+});
+
+describe("recordWorkdayCoverage counts distinct boards", () => {
+  const keys = (from: number, n: number) => Array.from({ length: n }, (_, i) => `t${from + i}`);
+  const t0 = new Date("2026-12-03T00:00:00Z");
+  const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
+  const run = async (k: string[], now: Date) => {
+    await recordWorkdayCoverage("s", { total: 395, fetched: k.length, fetchedKeys: k }, now);
+    return rows.at(-1);
+  };
+  beforeEach(() => {
+    resetWorkdayCoverage();
+    rows.length = 0;
+  });
+
+  it("the same 40 boards fetched again and again stay 40", async () => {
+    let row;
+    for (let i = 0; i < 10; i++) row = await run(keys(0, 40), at(i));
+    expect(row).toMatchObject({ requested: 395, returned: 40, screened: 40 });
+  });
+  it("different boards accumulate", async () => {
+    await run(keys(0, 40), at(0));
+    const row = await run(keys(40, 40), at(1));
+    expect(row).toMatchObject({ returned: 80, screened: 40 });
+  });
+  it("boards older than 24 h drop out", async () => {
+    await run(keys(0, 40), at(0));
+    await run(keys(40, 40), at(12));
+    const row = await run(keys(80, 10), at(25));
+    expect(row).toMatchObject({ returned: 50, screened: 10 });
   });
 });
