@@ -38,6 +38,18 @@ const FOREIGN = [
   "brussels", "hamburg", "oslo", "helsinki", "tel aviv", "tokyo", "bangkok", "vancouver", "montreal",
 ];
 const FOREIGN_ABBR = /\b(?:USA|US|U\.S\.A?\.?|UK)\b/;
+/** Words that may follow a place and still mean the place ("London Office", "New York City"). */
+const PLACE_TAIL = new Set(["City", "Area", "Office", "Metro", "Region", "Hub", "HQ", "Bay", "Based", "Remote", "Hybrid", "Onsite"]);
+const FOREIGN_THEN_WORD = new RegExp(
+  `\\b(?:${FOREIGN.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\s+([A-Za-z][\\w&-]*)`,
+  "gi",
+);
+/** A place word that starts a capitalised name ("Boston Consulting Group") names a company, not the role's place. */
+function withoutCompanyNames(title: string): string {
+  return title.replace(FOREIGN_THEN_WORD, (m, next: string) =>
+    /^[A-Z]/.test(next) && !PLACE_TAIL.has(next) && !mentionsAny(next, FOREIGN) ? " " : m);
+}
+
 /** A region that contains the Netherlands: a title naming it cannot rule the role out. */
 const NL_REGION = /\bEU\b|\b(?:emea|europe|european|benelux)\b/i;
 /** Wording that spreads a role past one place; the whole-ad read stands down on it. */
@@ -108,7 +120,7 @@ export function inferCountry(input: InferInput): PostingCountry {
   //    line, which the remote-scope gate words better than "not a Dutch role".
   //    A target market from the title stands only if the body names no foreign
   //    place ("APJC - India Market", body "based in Singapore" stays unknown).
-  const fromTitle = decide(scan(input.title, profile));
+  const fromTitle = decide(scan(withoutCompanyNames(input.title), profile));
   // A title that opens the role to a region holding NL ("EU/UK remote") is not "other".
   if (fromTitle === "other") return NL_REGION.test(input.title) ? "unknown" : fromTitle;
   if (fromTitle !== null) return bodyScan.foreign ? "unknown" : fromTitle;

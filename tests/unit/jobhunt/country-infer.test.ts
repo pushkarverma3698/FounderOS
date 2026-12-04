@@ -62,3 +62,21 @@ describe("inferCountry: never asserts a wrong country", () => {
     expect(infer("Engineer", "Offices in Berlin.", "Amsterdam, Netherlands")).toBe("NL");
   });
 });
+
+describe("inferCountry: a place word that starts a company name is not where the role is", () => {
+  it.each([
+    "Senior Engineer, Boston Consulting Group",
+    "Platform Engineer - Austin Capital",
+  ])("%s stays unknown", (title) => {
+    expect(infer(title, "Join our team.")).toBe("unknown");
+  });
+  it.each([
+    "Backend Engineer - Canada",
+    "Backend Engineer (London)",
+    "Backend Engineer, London Office",
+    "Backend Engineer - New York City",
+    "Backend Engineer - Berlin Germany",
+  ])("%s still reads as another country", (title) => {
+    expect(infer(title, "Join our team.")).toBe("other");
+  });
+});
