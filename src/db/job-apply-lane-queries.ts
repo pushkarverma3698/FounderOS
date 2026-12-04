@@ -6,23 +6,28 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, like, lt, ne, not, or } 
 import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
+import { sql } from "drizzle-orm";
+import { POSTING_WINDOW_MS } from "../tools/jobhunt/apply-lane.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 const CANDIDATE_LIMIT = 200;
 
 /**
- * Coarse SQL cut of the shadow-apply pool, oldest first. It drops rows with a flag or reject gate here, so rows
+ * Coarse SQL cut of the shadow-apply pool: posted within 7 days (T-51), no lane yet, best fit first then oldest. It drops rows with a flag or reject gate here, so rows
  * that can never be routed do not fill the limit and starve the ones that can. `isShadowCandidate` is the exact rule applied on top. */
 export async function listLaneCandidates(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
+  const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
+  const anchor = sql`coalesce(${jobApplications.posted_at}, ${jobApplications.created_at})`;
   return getDb()
     .select()
     .from(jobApplications)
     .where(
       and(
         eq(jobApplications.profile_id, profileId),
-        gte(jobApplications.created_at, cutoff),
+        sql`${anchor} >= ${postedCutoff}`,
+        isNull(jobApplications.apply_lane),
         isNotNull(jobApplications.gate_json),
         not(like(jobApplications.gate_json, '%"status":"flag"%')),
         not(like(jobApplications.gate_json, '%"status":"reject"%')),
@@ -32,7 +37,7 @@ export async function listLaneCandidates(profileId: string, now: Date): Promise<
         or(isNull(jobApplications.apply_lane_at), lt(jobApplications.apply_lane_at, cutoff)),
       ),
     )
-    .orderBy(asc(jobApplications.created_at))
+    .orderBy(sql`${jobApplications.fit_score} desc nulls last`, asc(anchor))
     .limit(CANDIDATE_LIMIT);
 }
 
@@ -118,6 +123,8 @@ export async function listNeedsYouReasons(profileId: string, since: Date): Promi
 /** Roles the shadow pass routed to a person in the last 24h that are still open: the evening batch's list. */
 export async function listWaitingLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
+  const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
+  const anchor = sql`coalesce(${jobApplications.posted_at}, ${jobApplications.created_at})`;
   return getDb()
     .select()
     .from(jobApplications)
@@ -136,6 +143,8 @@ export async function listWaitingLaneRows(profileId: string, now: Date): Promise
 /** Every open role the shadow pass routed in the last 24h, including `auto` (ready to send): the apply queue's list. */
 export async function listQueueLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
+  const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
+  const anchor = sql`coalesce(${jobApplications.posted_at}, ${jobApplications.created_at})`;
   return getDb()
     .select()
     .from(jobApplications)

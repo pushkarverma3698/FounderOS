@@ -75,28 +75,49 @@ export interface LaneCandidateRow {
   readonly skipped_at: Date | null;
   readonly liveness: string;
   readonly apply_lane_at: Date | null;
+  /** When the employer published it; the posting-age window reads this first (T-51). */
+  readonly posted_at?: Date | null;
+  /** 0-1 CV fit as stored (numeric text); ranks the batch best-first (T-51). */
+  readonly fit_score?: string | null;
+  /** A row that already has a lane is never re-picked (T-51). */
+  readonly apply_lane?: string | null;
 }
 
+/** A claim stamp blocks a second open of the same form for this long. */
 export const LANE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** A row stays in the lane while its posting is at most this old (T-51; was 24h of created_at). */
+export const POSTING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Posting age anchor: the employer's date when known, else when we first saw it. */
+export function postingAnchor(row: Pick<LaneCandidateRow, "posted_at" | "created_at">): Date | null {
+  return row.posted_at ?? row.created_at;
+}
 
 /**
  * Should this row be opened and routed now? Every gate is a recorded pass (a row with no `gate_json` is
- * legacy: its statuses were never stored, so it is not a yes), caught in the last 24h, not applied or
- * skipped, not known expired, and not routed in the last 24h. Not gated on brief_section.
+ * legacy: its statuses were never stored, so it is not a yes), posted in the last 7 days, not applied or
+ * skipped, not known expired, with no lane yet, and not claimed in the last 24h. Not gated on brief_section.
  */
 export function isShadowCandidate(row: LaneCandidateRow, now: Date): boolean {
   const { gates, legacy } = parseGates({ gate_json: row.gate_json });
   if (legacy || gates.length === 0 || gates.some((g) => g.status !== "pass")) return false;
-  if (!row.created_at || now.getTime() - row.created_at.getTime() > LANE_WINDOW_MS) return false;
+  const anchor = postingAnchor(row);
+  if (!anchor || now.getTime() - anchor.getTime() > POSTING_WINDOW_MS) return false;
+  if (row.apply_lane) return false;
   if (row.applied_at || row.skipped_at || row.liveness === "expired") return false;
   return !row.apply_lane_at || now.getTime() - row.apply_lane_at.getTime() >= LANE_WINDOW_MS;
 }
 
 /**
- * The rows one pass handles, oldest first (the oldest is closest to leaving the 24h window). Rows that need no
+ * The rows one pass handles, best fit first, then oldest (closest to leaving the 7-day window). Rows that need no
  * browser (Workday, aggregators, any unsupported host) are all taken: they are routed from the URL alone and
  * never use a slot. Rows that open a browser fill at most `browserSlots`.
  */
+function fitOf(r: Pick<LaneCandidateRow, "fit_score">): number {
+  const n = r.fit_score == null ? NaN : Number(r.fit_score);
+  return Number.isFinite(n) ? n : -1;
+}
+
 export function selectShadowBatch<R extends LaneCandidateRow & { readonly url: string | null }>(
   rows: readonly R[],
   now: Date,
@@ -104,7 +125,7 @@ export function selectShadowBatch<R extends LaneCandidateRow & { readonly url: s
 ): R[] {
   const oldestFirst = rows
     .filter((r) => isShadowCandidate(r, now))
-    .sort((a, b) => (a.created_at?.getTime() ?? 0) - (b.created_at?.getTime() ?? 0));
+    .sort((a, b) => fitOf(b) - fitOf(a) || (postingAnchor(a)?.getTime() ?? 0) - (postingAnchor(b)?.getTime() ?? 0));
   let slots = Math.max(0, browserSlots);
   return oldestFirst.filter((r) => {
     if (!classifyFormUrl(r.url ?? "").supported) return true;
