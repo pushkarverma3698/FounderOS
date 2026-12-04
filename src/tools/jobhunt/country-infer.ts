@@ -34,10 +34,12 @@ const FOREIGN = [
   "lithuania", "latvia", "serbia", "croatia", "dubai", "united arab emirates",
   "london", "berlin", "paris", "dublin", "madrid", "barcelona", "munich", "san francisco",
   "new york", "seattle", "austin", "toronto", "sydney", "stockholm", "copenhagen", "zurich", "lisbon",
+  "boston", "chicago", "denver", "los angeles", "manchester", "edinburgh", "warsaw", "prague", "vienna",
+  "brussels", "hamburg", "oslo", "helsinki", "tel aviv", "tokyo", "bangkok", "vancouver", "montreal",
 ];
-const FOREIGN_ABBR = /\b(?:USA|U\.S\.A?\.?|UK)\b/;
+const FOREIGN_ABBR = /\b(?:USA|US|U\.S\.A?\.?|UK)\b/;
 /** Wording that spreads a role past one place; the whole-ad read stands down on it. */
-const SPREAD = /\b(?:remote|anywhere|worldwide|global(?:ly)?|distributed|emea|apac|europe|european)\b/i;
+const SPREAD = /\b(?:remote|anywhere|worldwide|global(?:ly)?|distributed|emea|apac|apj|apjc|europe|european)\b/i;
 
 /** Entity-decode and strip tags: feeds ship descriptions as escaped HTML. */
 export function plainText(raw: string): string {
@@ -96,20 +98,29 @@ export function inferCountry(input: InferInput): PostingCountry {
   if (own !== "unknown") return own;
 
   const body = plainText(input.description);
+  const bodyScan = scan(body, profile);
+  // An ad that spreads the role (remote, a region) names its HQ city, not the job's.
+  const spread = SPREAD.test(`${input.title} ${body}`);
   // 1. The title speaks for the ROLE, so it may say "other" ("- Canada"). The body
   //    may not: a foreign country there is an office list or a US-only residency
   //    line, which the remote-scope gate words better than "not a Dutch role".
+  //    A target market from the title stands only if the body names no foreign
+  //    place ("APJC - India Market", body "based in Singapore" stays unknown).
   const fromTitle = decide(scan(input.title, profile));
-  if (fromTitle !== null) return fromTitle;
-  // 2. An explicitly labelled location line, for a target market only.
-  for (const piece of labelled(body)) {
+  if (fromTitle === "other") return fromTitle;
+  if (fromTitle !== null) return bodyScan.foreign ? "unknown" : fromTitle;
+  if (spread) return "unknown";
+  // 2. An explicitly labelled location line, for a target market only. A label that
+  //    names no target ("Location: Boston, MA") ends the search: the ad has said where.
+  const pieces = labelled(body);
+  for (const piece of pieces) {
     const s = scan(piece, profile);
     if (s.targets.size === 1 && !s.foreign) return [...s.targets][0] as string;
   }
-  // 3. The whole ad, but only for a target market, only if it names nothing else, and
-  //    never on a remote or region-wide ad: there a lone "Amsterdam" is the HQ, not the job.
+  if (pieces.length > 0) return "unknown";
+  // 3. The whole ad, but only for a target market and only if it names nothing else.
   const whole = scan(`${input.title} ${body}`, profile);
-  if (whole.targets.size === 1 && !whole.foreign && !SPREAD.test(`${input.title} ${body}`)) return [...whole.targets][0] as string;
+  if (whole.targets.size === 1 && !whole.foreign) return [...whole.targets][0] as string;
   // Board `markets` are deliberately NOT a fallback. They record where a board was
   // sourced from, not where its postings are: measured on 285 prod unknowns, the
   // NL/IN-tagged boards were Canonical (EMEA), GitLab (Remote), Stripe, Cloudflare,

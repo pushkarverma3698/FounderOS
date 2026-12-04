@@ -49,6 +49,11 @@ describe("inferCountry: never asserts a wrong country", () => {
     expect(infer("Backend Engineer", "We are a fully remote company with our HQ in Amsterdam. Work from anywhere.", "")).toBe("unknown");
     expect(infer("Data Engineer", "Hiring across EMEA; our engineering hub is in Bangalore.", "")).toBe("unknown");
   });
+  it("verifier cases from prod: title market, remote HQ, labelled foreign city", () => {
+    expect(infer("Senior Solutions Architect, APJC (Developer Platform) - India Market", "This role is based in Singapore and supports customers across India and APJC.", "Hybrid")).toBe("unknown");
+    expect(infer("Senior Data Engineer", "All Your BI is a remote-first data agency based in Rotterdam.", "")).toBe("unknown");
+    expect(infer("Backend Engineer", "Location: Boston, MA. Relocation help if you move to our Amsterdam office.", "")).toBe("unknown");
+  });
   it("a location the feed already read is returned untouched", () => {
     expect(infer("Engineer", "Offices in Berlin.", "Amsterdam, Netherlands")).toBe("NL");
   });
