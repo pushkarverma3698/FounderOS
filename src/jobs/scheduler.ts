@@ -62,9 +62,22 @@ export async function runWorkdayCoverageReport(now: Date = new Date()): Promise<
   const { workdayCoverageLine, WORKDAY_COVERAGE_STARTED_AT } = await import("../tools/jobhunt/workday-coverage.js");
   const window = await summariseWorkdayCoverage(new Date(now.getTime() - 24 * 3_600_000));
   const line = workdayCoverageLine({ ...window, uptimeMs: now.getTime() - WORKDAY_COVERAGE_STARTED_AT });
-  log.info({ line }, "Workday coverage");
-  await sendToChat(line);
-  return line;
+  const { latestPlatformHealth } = await import("../db/job-run-queries.js");
+  const { platformHealthLines } = await import("../tools/jobhunt/platform-health.js");
+  const low = platformHealthLines(await latestPlatformHealth(new Date(now.getTime() - 24 * 3_600_000)));
+  const text = [line, ...low].join("\n");
+  log.info({ line, low }, "Workday coverage");
+  await sendToChat(text);
+  return text;
+}
+
+/** Weekly (T-49): re-probe the dead boards, revive the ones that answer, report the rest with replacements. */
+export async function runDeadBoardReportJob(): Promise<unknown> {
+  const { runDeadBoardReport } = await import("../tools/jobhunt/dead-board-report.js");
+  const { boardHealthDeps } = await import("../tools/jobhunt/board-health.js");
+  const { getFreeBoards } = await import("../tools/jobhunt/free-boards.js");
+  const { fetchBoard } = await import("../tools/jobhunt/free-ats-source.js");
+  return runDeadBoardReport({ registry: getFreeBoards, fetch: (b) => fetchBoard(b), health: boardHealthDeps(), send: (t) => sendToChat(t) });
 }
 
 export interface JobsCron {
@@ -89,6 +102,7 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   // 19:00 Amsterdam, DST-safe because node-cron evaluates the expression in that zone. Off unless APPLY_EVENING_BATCH=on.
   { name: "apply-evening-batch", expr: EVENING_CRON, run: () => runEveningBatch(), timezone: EVENING_TIME_ZONE },
   { name: "workday-coverage", expr: "35 9 * * *", run: () => runWorkdayCoverageReport(), local: true },
+  { name: "dead-board-report", expr: "15 10 * * 1", run: runDeadBoardReportJob, local: true },
   { name: "findings", expr: "30 9 * * *", run: runJobhuntFindingsCheck, local: true },
 ];
 

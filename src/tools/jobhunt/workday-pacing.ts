@@ -25,6 +25,11 @@ export class PacingBudgetError extends Error {
 /** Message of the error a tripped gate throws; the sweep counts these boards as deferred, not failed. */
 export const WORKDAY_PAUSED_MSG = "Workday paused for this sweep after a 429";
 
+/** Workday tenant of a board token (`tenant/wdN/site`): a 429 pauses this tenant only (T-47). */
+export function workdayTenant(token: string): string {
+  return token.split("/")[0] ?? token;
+}
+
 /** Thrown (never retried) once a 429 has ended Workday for the current sweep (#1387). */
 export class WorkdayPausedError extends Error {
   constructor() {
@@ -45,11 +50,13 @@ export interface RequestGateOptions {
 
 export interface RequestGate {
   /** Run `fn` once it is this caller's turn; feeds the outcome back into the pacing. */
-  run<T>(fn: () => Promise<T>): Promise<T>;
+  run<T>(fn: () => Promise<T>, tenant?: string): Promise<T>;
   /** Start a sweep: base gap, no cooldown, budget counted from now. */
   reset(): void;
-  /** True once a 429 ended Workday for this sweep. */
+  /** True once a 429 paused any tenant for this sweep. */
   tripped(): boolean;
+  /** Tenants a 429 paused for this sweep (T-47: other tenants keep going). */
+  trippedTenants(): string[];
   /** Current spacing, for tests and logs. */
   gapMs(): number;
 }
@@ -61,10 +68,11 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
   let nextAt = 0;
   let cooldownUntil = 0;
   let budgetEnd = Infinity; // unbounded until the first reset()
-  let tripped = false;
+  const trippedSet = new Set<string>();
+  let trippedAll = false; // a 429 with no tenant named still ends the sweep
 
-  async function acquire(): Promise<void> {
-    if (tripped) throw new WorkdayPausedError();
+  async function acquire(tenant: string | undefined): Promise<void> {
+    if (trippedAll || (tenant !== undefined && trippedSet.has(tenant))) throw new WorkdayPausedError();
     const at = Math.max(now(), nextAt, cooldownUntil);
     if (at > budgetEnd) throw new PacingBudgetError();
     nextAt = at + gap;
@@ -74,8 +82,10 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
     }
   }
 
-  function limited(retryAfterMs: number | undefined): void {
-    tripped = true; // #1387: the first 429 ends Workday for this sweep; the backoff lives across sweeps
+  function limited(retryAfterMs: number | undefined, tenant: string | undefined): void {
+    // #1387 / T-47: a 429 ends that tenant for this sweep; other tenants keep going, backoff lives across sweeps
+    if (tenant === undefined) trippedAll = true;
+    else trippedSet.add(tenant);
     const t = now();
     if (t < cooldownUntil) return; // already cooling down for this burst
     gap = Math.min(gap * 2, opts.maxGapMs);
@@ -85,14 +95,14 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
   }
 
   return {
-    async run<T>(fn: () => Promise<T>): Promise<T> {
-      await acquire();
+    async run<T>(fn: () => Promise<T>, tenant?: string): Promise<T> {
+      await acquire(tenant);
       try {
         const result = await fn();
         gap = Math.max(opts.baseGapMs, Math.floor(gap * 0.95));
         return result;
       } catch (err) {
-        if (err instanceof HttpStatusError && err.status === 429) limited(err.retryAfterMs);
+        if (err instanceof HttpStatusError && err.status === 429) limited(err.retryAfterMs, tenant);
         throw err;
       }
     },
@@ -100,10 +110,12 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
       gap = opts.baseGapMs;
       nextAt = 0;
       cooldownUntil = 0;
-      tripped = false;
+      trippedSet.clear();
+      trippedAll = false;
       budgetEnd = opts.budgetMs === undefined ? Infinity : now() + opts.budgetMs;
     },
-    tripped: () => tripped,
+    tripped: () => trippedAll || trippedSet.size > 0,
+    trippedTenants: () => [...trippedSet],
     gapMs: () => gap,
   };
 }
@@ -117,8 +129,8 @@ export const workdayGate: RequestGate = createRequestGate({
 });
 
 /** Run a board request through its platform's gate (only Workday has one). */
-export function paced<T>(ats: FreeAts, fn: () => Promise<T>, gate: RequestGate = workdayGate): Promise<T> {
-  return ats === "workday" ? gate.run(fn) : fn();
+export function paced<T>(ats: FreeAts, fn: () => Promise<T>, gate: RequestGate = workdayGate, tenant?: string): Promise<T> {
+  return ats === "workday" ? gate.run(fn, tenant) : fn();
 }
 
 /** Workday gets extra attempts for 5xx (a 429 is never retried: it trips the gate). */
@@ -136,35 +148,45 @@ export const WORKDAY_BOARDS_PER_SWEEP = 40;
 const BACKOFF_FIRST_MS = 30 * 60_000;
 export const WORKDAY_BACKOFF_MAX_MS = 2 * 60 * 60_000;
 
-/** Kept across sweeps in this process: where the round-robin stopped, and the 429 backoff. */
+/** Kept across sweeps in this process: where the round-robin stopped, and each tenant's 429 backoff. */
 let cursor = 0;
-let backoffMs = 0;
-let backoffUntil = 0;
+const tenantBackoff = new Map<string, { ms: number; until: number }>();
 
 export function resetWorkdayRotation(): void {
   cursor = 0;
-  backoffMs = 0;
-  backoffUntil = 0;
+  tenantBackoff.clear();
 }
 
-/** The boards to poll this sweep: non-Workday untouched, Workday capped, rotated, and none while backing off. */
-export function selectWorkdayBoards<T extends { readonly ats: FreeAts }>(boards: readonly T[], t = Date.now()): T[] {
+/**
+ * The boards to poll this sweep: non-Workday untouched, Workday capped and rotated. Tenants still
+ * backing off a 429 are passed over, not waited for. The cursor moves past every board looked at
+ * (T-47: it used to advance only by boards fetched, so a 429 on the leading boards re-picked them forever).
+ */
+export function selectWorkdayBoards<T extends { readonly ats: FreeAts; readonly token?: string }>(boards: readonly T[], t = Date.now()): T[] {
   const wd = boards.filter((b) => b.ats === "workday");
   const rest = boards.filter((b) => b.ats !== "workday");
-  if (t < backoffUntil || wd.length === 0) return rest;
-  const n = Math.min(WORKDAY_BOARDS_PER_SWEEP, wd.length);
+  if (wd.length === 0) return rest;
   const start = cursor % wd.length;
-  return [...rest, ...Array.from({ length: n }, (_, i) => wd[(start + i) % wd.length]!)];
+  const picked: T[] = [];
+  let scanned = 0;
+  while (scanned < wd.length && picked.length < WORKDAY_BOARDS_PER_SWEEP) {
+    const b = wd[(start + scanned) % wd.length]!;
+    scanned++;
+    const bo = tenantBackoff.get(workdayTenant(b.token ?? ""));
+    if (bo && t < bo.until) continue;
+    picked.push(b);
+  }
+  cursor += scanned;
+  return [...rest, ...picked];
 }
 
-/** After a sweep: advance the round-robin by the boards actually fetched; a 429 doubles the backoff, a clean sweep clears it. */
-export function finishWorkdaySweep(fetched: number, wasTripped: boolean, t = Date.now()): void {
-  cursor += fetched;
-  if (wasTripped) {
-    backoffMs = backoffMs === 0 ? BACKOFF_FIRST_MS : Math.min(backoffMs * 2, WORKDAY_BACKOFF_MAX_MS);
-    backoffUntil = t + backoffMs;
-  } else if (fetched > 0) {
-    backoffMs = 0;
-    backoffUntil = 0;
+/** After a sweep: a tenant that 429ed doubles its own backoff; one fetched cleanly clears it. */
+export function finishWorkdaySweep(trippedTenants: Iterable<string>, fetchedTenants: Iterable<string>, t = Date.now()): void {
+  const tripped = new Set(trippedTenants);
+  for (const tenant of tripped) {
+    const prev = tenantBackoff.get(tenant)?.ms ?? 0;
+    const ms = prev === 0 ? BACKOFF_FIRST_MS : Math.min(prev * 2, WORKDAY_BACKOFF_MAX_MS);
+    tenantBackoff.set(tenant, { ms, until: t + ms });
   }
+  for (const tenant of fetchedTenants) if (!tripped.has(tenant)) tenantBackoff.delete(tenant);
 }

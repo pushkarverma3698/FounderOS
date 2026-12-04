@@ -48,7 +48,33 @@ describe("workday coverage metric", () => {
     const sweep = await p;
     expect(sweep.workday?.total).toBe(100);
     expect(sweep.workday?.fetched).toBe(0); // every request got 429; the paused rest were never asked
-    expect(sweep.boardsPolled).toBeLessThanOrEqual(4);
+    expect(mockFetch).toHaveBeenCalledTimes(40); // T-47: a 429 pauses its own tenant only; each of the 40 was asked once
+  });
+
+  it("T-47: a 429 on one tenant does not stop the others in the same sweep", async () => {
+    mockFetch.mockImplementation(async (url: string) => (String(url).includes("//t1.") ? reply429() : reply200()));
+    const boards = Array.from({ length: 6 }, (_, i) => wd(i + 1));
+    const p = sweepBoards(boards);
+    await vi.runAllTimersAsync();
+    const sweep = await p;
+    expect(sweep.workday?.fetched).toBe(5);
+  });
+
+  it("T-47: the sweep after a 429 on the leading board starts on a different board", () => {
+    const boards = Array.from({ length: 100 }, (_, i) => wd(i));
+    const first = selectWorkdayBoards(boards, 0);
+    expect(first[0]!.token).toBe("t0/wd5/site0");
+    finishWorkdaySweep(["t0"], [], 0); // t0 returned 429, nothing fetched
+    const second = selectWorkdayBoards(boards, 31 * 60_000); // backoff over, t0 eligible again
+    expect(second[0]!.token).toBe("t40/wd5/site40");
+  });
+
+  it("T-47: a tenant backing off is passed over, the rest fill the sweep", () => {
+    const boards = Array.from({ length: 100 }, (_, i) => wd(i));
+    finishWorkdaySweep(["t0"], [], 0);
+    const picked = selectWorkdayBoards(boards, 60_000);
+    expect(picked).toHaveLength(40);
+    expect(picked.some((b) => b.token.startsWith("t0/"))).toBe(false);
   });
 
   it("counts boards that answered", async () => {
@@ -70,7 +96,7 @@ describe("workday coverage metric", () => {
   });
 
   it("backoff after repeated 429s never exceeds 2 hours", () => {
-    for (let i = 0; i < 8; i++) finishWorkdaySweep(0, true, 0);
+    for (let i = 0; i < 8; i++) finishWorkdaySweep(["t1"], [], 0);
     expect(WORKDAY_BACKOFF_MAX_MS).toBe(2 * 60 * 60_000);
     expect(selectWorkdayBoards([wd(1)], WORKDAY_BACKOFF_MAX_MS + 1)).toHaveLength(1);
   });

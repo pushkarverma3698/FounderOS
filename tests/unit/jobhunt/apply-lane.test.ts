@@ -25,7 +25,9 @@ describe("isShadowCandidate", () => {
     expect(isShadowCandidate(row({ gate_json: "[]" }), NOW)).toBe(false);
   });
   it("rejects rows older than 24h, applied, skipped or expired", () => {
-    expect(isShadowCandidate(row({ created_at: hoursAgo(25) }), NOW)).toBe(false);
+    expect(isShadowCandidate(row({ created_at: hoursAgo(24 * 8) }), NOW)).toBe(false);
+    expect(isShadowCandidate(row({ created_at: hoursAgo(1), posted_at: hoursAgo(24 * 8) }), NOW)).toBe(false);
+    expect(isShadowCandidate(row({ apply_lane: "auto", created_at: hoursAgo(30), apply_lane_at: hoursAgo(30) }), NOW)).toBe(false);
     expect(isShadowCandidate(row({ created_at: null }), NOW)).toBe(false);
     expect(isShadowCandidate(row({ applied_at: hoursAgo(1) }), NOW)).toBe(false);
     expect(isShadowCandidate(row({ skipped_at: hoursAgo(1) }), NOW)).toBe(false);
@@ -103,6 +105,23 @@ describe("formatShadowSummary", () => {
     expect(msgs.length).toBeGreaterThan(1);
     expect(msgs.every((m) => m.length <= 3600)).toBe(true);
     expect(msgs.join("\n").match(/•/g)).toHaveLength(80);
+  });
+});
+
+describe("posting-age window (T-51)", () => {
+  it("keeps a row created 2 days ago and posted 3 days ago", () => {
+    expect(isShadowCandidate(row({ created_at: hoursAgo(48), posted_at: hoursAgo(72) }), NOW)).toBe(true);
+  });
+  it("two days of rows over the cap all reach a lane across passes, best fit first", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({
+      ...row({ created_at: hoursAgo(1 + i * 4), fit_score: String(i / 20) }), id: `r${i}`, url: "https://jobs.lever.co/a/" + i, apply_lane: null as string | null,
+    }));
+    const routed: string[] = [];
+    for (let pass = 0; pass < 3; pass++) {
+      for (const r of selectShadowBatch(rows, NOW, 5)) { r.apply_lane = "auto"; routed.push(r.id); }
+    }
+    expect(routed).toHaveLength(12);
+    expect(routed.slice(0, 5)).toEqual(["r11", "r10", "r9", "r8", "r7"]);
   });
 });
 

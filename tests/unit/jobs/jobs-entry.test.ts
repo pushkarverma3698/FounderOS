@@ -52,9 +52,10 @@ describe("scheduler", () => {
       "paid-sweep",
       "apply-evening-batch",
       "workday-coverage",
+      "dead-board-report",
       "findings",
     ]);
-    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "0 10 1 * *", "30 18 * * *", "0 19 * * *", "35 9 * * *", "30 9 * * *"]);
+    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "0 10 1 * *", "30 18 * * *", "0 19 * * *", "35 9 * * *", "15 10 * * 1", "30 9 * * *"]);
     expect(registered.at(-1)?.tz).toBeTruthy(); // findings run in the founder's timezone
   });
 });

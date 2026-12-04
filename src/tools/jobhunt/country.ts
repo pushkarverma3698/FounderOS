@@ -273,7 +273,7 @@ const IN_CITIES = [
 ];
 
 /** Word-boundary test for any phrase in the list. */
-function mentionsAny(haystack: string, phrases: readonly string[]): boolean {
+export function mentionsAny(haystack: string, phrases: readonly string[]): boolean {
   return phrases.some((phrase) => {
     const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`\\b${escaped}\\b`, "i").test(haystack);

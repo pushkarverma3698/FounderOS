@@ -11,7 +11,7 @@
  * exactly on the days something is wrong.
  */
 
-import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, like, ne, notLike, sql } from "drizzle-orm";
 import { getDb } from "./client.js";
 import { jobIngestRuns, type JobIngestRun, type NewJobIngestRun } from "./schema.js";
 
@@ -77,6 +77,7 @@ export async function summariseSpend(
         eq(jobIngestRuns.tenant_id, opts.tenantId ?? DEFAULT_TENANT),
         gte(jobIngestRuns.created_at, since),
         ne(jobIngestRuns.feed, "workday-coverage"), // a coverage row is a metric, not a feed call
+        notLike(jobIngestRuns.feed, "free-ats-platform:%"), // so is a per-platform health row (T-48)
       ),
     );
 
@@ -115,4 +116,29 @@ export async function summariseWorkdayCoverage(
   const [cnt] = await db.select({ sweeps: sql<number>`count(*)` }).from(jobIngestRuns).where(where);
   const total = Number(latest?.requested ?? 0);
   return { sweeps: Number(cnt?.sweeps ?? 0), fetched: Math.min(Number(latest?.returned ?? 0), total), total };
+}
+
+/** The latest per-platform health row of each platform since `since` (T-48). */
+export async function latestPlatformHealth(
+  since: Date,
+  opts: { tenantId?: string } = {},
+): Promise<{ ats: string; requested: number; returned: number; error: string | null }[]> {
+  const db = getDb();
+  const rows = await db
+    .select({ feed: jobIngestRuns.feed, requested: jobIngestRuns.requested, returned: jobIngestRuns.returned, error: jobIngestRuns.error })
+    .from(jobIngestRuns)
+    .where(
+      and(
+        eq(jobIngestRuns.tenant_id, opts.tenantId ?? DEFAULT_TENANT),
+        like(jobIngestRuns.feed, "free-ats-platform:%"),
+        gte(jobIngestRuns.created_at, since),
+      ),
+    )
+    .orderBy(desc(jobIngestRuns.created_at));
+  const seen = new Map<string, { ats: string; requested: number; returned: number; error: string | null }>();
+  for (const r of rows) {
+    const ats = r.feed.slice("free-ats-platform:".length);
+    if (!seen.has(ats)) seen.set(ats, { ats, requested: r.requested, returned: r.returned, error: r.error });
+  }
+  return [...seen.values()];
 }

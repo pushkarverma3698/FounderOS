@@ -93,7 +93,7 @@ jobs:
           find .git -name '*.lock' -delete 2>/dev/null || true
           git fetch --quiet origin main
           git checkout --force --detach origin/main 2>/dev/null || git checkout -B main origin/main
-          chmod +x scripts/apply-prod-env-overrides.sh deploy/deploy.sh 2>/dev/null || true
+          chmod +x scripts/apply-prod-env-overrides.sh deploy/deploy.sh deploy/install-crontab.sh 2>/dev/null || true
           bash scripts/apply-prod-env-overrides.sh </dev/null
           ./deploy/deploy.sh </dev/null
           REMOTE
