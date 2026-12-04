@@ -45,6 +45,10 @@ describe("inferCountry: never asserts a wrong country", () => {
   it("Indiana is not India, the pronoun us is not the US", () => {
     expect(infer("Engineer", "Join us in Indiana.", "")).toBe("unknown");
   });
+  it("a remote or region-wide ad that names its HQ city does not become that country", () => {
+    expect(infer("Backend Engineer", "We are a fully remote company with our HQ in Amsterdam. Work from anywhere.", "")).toBe("unknown");
+    expect(infer("Data Engineer", "Hiring across EMEA; our engineering hub is in Bangalore.", "")).toBe("unknown");
+  });
   it("a location the feed already read is returned untouched", () => {
     expect(infer("Engineer", "Offices in Berlin.", "Amsterdam, Netherlands")).toBe("NL");
   });
