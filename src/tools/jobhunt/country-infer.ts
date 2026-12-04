@@ -38,6 +38,8 @@ const FOREIGN = [
   "brussels", "hamburg", "oslo", "helsinki", "tel aviv", "tokyo", "bangkok", "vancouver", "montreal",
 ];
 const FOREIGN_ABBR = /\b(?:USA|US|U\.S\.A?\.?|UK)\b/;
+/** A region that contains the Netherlands: a title naming it cannot rule the role out. */
+const NL_REGION = /\bEU\b|\b(?:emea|europe|european|benelux)\b/i;
 /** Wording that spreads a role past one place; the whole-ad read stands down on it. */
 const SPREAD = /\b(?:remote|anywhere|worldwide|global(?:ly)?|distributed|emea|apac|apj|apjc|europe|european)\b/i;
 
@@ -107,7 +109,8 @@ export function inferCountry(input: InferInput): PostingCountry {
   //    A target market from the title stands only if the body names no foreign
   //    place ("APJC - India Market", body "based in Singapore" stays unknown).
   const fromTitle = decide(scan(input.title, profile));
-  if (fromTitle === "other") return fromTitle;
+  // A title that opens the role to a region holding NL ("EU/UK remote") is not "other".
+  if (fromTitle === "other") return NL_REGION.test(input.title) ? "unknown" : fromTitle;
   if (fromTitle !== null) return bodyScan.foreign ? "unknown" : fromTitle;
   if (spread) return "unknown";
   // 2. An explicitly labelled location line, for a target market only. A label that

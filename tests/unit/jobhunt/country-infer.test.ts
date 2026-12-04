@@ -54,6 +54,10 @@ describe("inferCountry: never asserts a wrong country", () => {
     expect(infer("Senior Data Engineer", "All Your BI is a remote-first data agency based in Rotterdam.", "")).toBe("unknown");
     expect(infer("Backend Engineer", "Location: Boston, MA. Relocation help if you move to our Amsterdam office.", "")).toBe("unknown");
   });
+  it("an EU/UK remote title stays unknown, a UK-only title stays other", () => {
+    expect(infer("Software Engineer, Backend/Funds Transfer *EU/UK remote*", "Join our team.", "Remote")).toBe("unknown");
+    expect(infer("Sr Forward Deployed Engineer - UK", "Join our team.", "")).toBe("other");
+  });
   it("a location the feed already read is returned untouched", () => {
     expect(infer("Engineer", "Offices in Berlin.", "Amsterdam, Netherlands")).toBe("NL");
   });
