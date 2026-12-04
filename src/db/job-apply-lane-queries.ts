@@ -2,11 +2,10 @@
  * job_applications: shadow apply lane reads and writes (kept out of job-queries.ts, over its line budget).
  */
 
-import { and, asc, eq, gte, inArray, isNotNull, isNull, like, lt, ne, not, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, like, lt, ne, not, or, sql } from "drizzle-orm";
 import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
-import { sql } from "drizzle-orm";
 import { POSTING_WINDOW_MS } from "../tools/jobhunt/apply-lane.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
@@ -123,8 +122,6 @@ export async function listNeedsYouReasons(profileId: string, since: Date): Promi
 /** Roles the shadow pass routed to a person in the last 24h that are still open: the evening batch's list. */
 export async function listWaitingLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
-  const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
-  const anchor = sql`coalesce(${jobApplications.posted_at}, ${jobApplications.created_at})`;
   return getDb()
     .select()
     .from(jobApplications)
@@ -143,8 +140,6 @@ export async function listWaitingLaneRows(profileId: string, now: Date): Promise
 /** Every open role the shadow pass routed in the last 24h, including `auto` (ready to send): the apply queue's list. */
 export async function listQueueLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
-  const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
-  const anchor = sql`coalesce(${jobApplications.posted_at}, ${jobApplications.created_at})`;
   return getDb()
     .select()
     .from(jobApplications)
