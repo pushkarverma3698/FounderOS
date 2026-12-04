@@ -24,6 +24,7 @@ import { matchSponsor, type SponsorMatch } from "./sponsor-match.js";
 import { getSponsorRegister, registerStaleness } from "./sponsor-registry.js";
 import { extractPostingFacts, type PostingRoute } from "./extract.js";
 import { countryFromLocation, type PostingCountry } from "./country.js";
+import { inferCountry } from "./country-infer.js";
 import { normaliseEmployerName } from "./employer-name.js";
 import { screenIndianPay, inrFloorFor } from "./pay-india.js";
 import { basesForPosting, gateProfile, isLiveBasis, nonLiveBasisRejectGate } from "./permit-routes.js";
@@ -193,10 +194,10 @@ export async function screenPosting(input: PostingInput): Promise<ScreenOutcome>
 
   // WHERE THE JOB IS, AS A FETCHED FACT. The caller's explicit country wins (the
   // Indeed sweep knows whether it queried NL or IN); otherwise it is read off the
-  // feed's own location string. Only when neither exists does anything downstream
-  // fall back to the ad's wording — which is what used to file Indian roles as
-  // Dutch ones on the strength of the word "hybrid".
-  const country = input.country ?? countryFromLocation(input.location ?? "", profile);
+  // feed's own location string, then (T-50) from the title and body if still unknown;
+  // never from the word "hybrid", which used to file Indian roles as Dutch ones.
+  const fetched = input.country ?? countryFromLocation(input.location ?? "", profile);
+  const country = fetched === "unknown" ? inferCountry({ title, description, profile }) : fetched;
   const facts = extractPostingFacts(description, country);
   const scope = remoteScope(input.location ?? "", description);
   const postingRoute = routeForScope(facts.route, country, scope);

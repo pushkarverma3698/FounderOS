@@ -42,7 +42,7 @@ import { buildKnownIndex, isKnownPosting } from "./known-postings.js";
 import { getProfile, type JobSearchProfile } from "./profile-config.js";
 import type { RawPosting } from "./ats-source.js";
 import { FREE_PRICING } from "./cost.js";
-import { countryFromLocation } from "./country.js";
+import { inferCountry } from "./country-infer.js";
 import { dedupeKey } from "./filters.js";
 import { getFreeBoards, type FreeBoard } from "./free-boards.js";
 import {
@@ -100,7 +100,12 @@ export function toRawPosting(
     postedAt: candidate.postedAt,
     source: FREE_INGEST_SOURCE,
     externalId: candidate.externalId,
-    country: countryFromLocation(candidate.location, profile),
+    country: inferCountry({
+      title: candidate.title,
+      description,
+      location: candidate.location,
+      profile,
+    }),
   };
 }
 
