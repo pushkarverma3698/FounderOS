@@ -21,6 +21,7 @@ async function setup(registry: FreeBoard[], deadKeys: string[]) {
       registry: () => registry,
       health: { root, now: () => NOW },
       send,
+      staggerMs: 0,
       fetch: async (board) => {
         const a = answers[`${board.ats}:${board.token}`];
         return a === true ? { ok: true, board, candidates: [] } : { ok: false, board, error: "HTTP 404", status: 404 };
@@ -52,7 +53,7 @@ describe("dead board weekly report", () => {
     expect(report.stillDead.map((d) => [d.board.token, d.replacement])).toEqual([["acme", "greenhouse/acme"], ["gone", undefined]]);
     expect((await loadBoardHealth(root))["ashby:acme"]?.streak).toBeGreaterThanOrEqual(DEAD_BOARD_STREAK);
     const text = (send.mock.calls[0] as unknown as [string])[0];
-    expect(text).toContain("ashby/acme (HTTP 404) -> greenhouse/acme");
+    expect(text).toContain("ashby/acme (HTTP 404) -&gt; greenhouse/acme");
     expect(text).toContain("No replacement found:");
   });
 
@@ -61,5 +62,17 @@ describe("dead board weekly report", () => {
     const { send, run } = await setup(registry, []);
     expect((await run({})).probed).toBe(0);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends 150 dead boards as several Telegram-sized, HTML-safe parts", async () => {
+    const many = Array.from({ length: 150 }, (_, i) => b(`Bloom & Wild ${i} <Group>`, "lever", `bloom-and-wild-${i}`));
+    const { send, run } = await setup([...many, live], many.map((x) => `lever:${x.token}`));
+    await run({});
+    const parts = send.mock.calls.map((c) => (c as unknown as [string])[0]);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const p of parts) expect(p.length).toBeLessThanOrEqual(4096);
+    const all = parts.join("\n");
+    expect(all).toContain("Bloom &amp; Wild 149 &lt;Group&gt;");
+    expect(all).not.toMatch(/ & |<Group>/);
   });
 });

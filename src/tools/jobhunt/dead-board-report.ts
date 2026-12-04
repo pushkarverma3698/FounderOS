@@ -11,6 +11,7 @@ import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
 import { DEAD_BOARD_STREAK, boardKey, loadBoardHealth, recordBoardOutcomes, type BoardHealth, type BoardHealthDeps, type BoardOutcome } from "./board-health.js";
 import type { BoardFetch } from "./free-ats-source.js";
 import type { FreeBoard } from "./free-boards.js";
+import { esc, splitForTelegram } from "./telegram-format.js";
 
 export interface DeadBoardLine {
   readonly board: FreeBoard;
@@ -44,6 +45,8 @@ export interface DeadBoardDeps {
   readonly fetch: (board: FreeBoard) => Promise<BoardFetch>;
   readonly health: BoardHealthDeps;
   readonly send: (text: string) => Promise<unknown>;
+  /** Gap between probe starts, polite to the boards; tests pass 0. */
+  readonly staggerMs?: number;
 }
 
 /** Re-probe the dead boards, record the answers, report. Never throws on a single board. */
@@ -51,7 +54,7 @@ export async function runDeadBoardReport(deps: DeadBoardDeps): Promise<DeadBoard
   const registry = deps.registry();
   const before = await loadBoardHealth(deps.health.root);
   const dead = registry.filter((b) => isDead(before, b));
-  const results = await mapWithConcurrencyLimit(dead, 4, deps.fetch, 250);
+  const results = await mapWithConcurrencyLimit(dead, 4, deps.fetch, deps.staggerMs ?? 250);
   const outcomes: BoardOutcome[] = results.map((r) =>
     r.ok ? { board: r.board, ok: true } : { board: r.board, ok: false, ...(r.status === undefined ? {} : { status: r.status }), ...(r.kind ? { kind: r.kind } : {}) },
   );
@@ -66,23 +69,24 @@ export async function runDeadBoardReport(deps: DeadBoardDeps): Promise<DeadBoard
       return { board, reason: entry?.reason ?? "HTTP 404", since: entry?.first_failed_at ?? "", ...(replacement ? { replacement } : {}) };
     });
   const report = { probed: dead.length, revived, stillDead };
-  if (dead.length > 0) await deps.send(formatDeadBoardReport(report));
+  // One report, split on line boundaries: 140 lines pass Telegram's 4,096-char cap in one message.
+  if (dead.length > 0) for (const part of splitForTelegram(formatDeadBoardReport(report))) await deps.send(part);
   return report;
 }
 
-/** One message: counts, revived list, then each remaining board with its reason and replacement. */
+/** The report (HTML-escaped; split by the caller): counts, revived list, then each remaining board with its reason and replacement. */
 export function formatDeadBoardReport(r: DeadBoardReport): string {
   const lines = [`Dead boards, weekly re-probe: ${r.probed} asked, ${r.revived.length} revived, ${r.stillDead.length} still dead.`];
-  if (r.revived.length > 0) lines.push(`Revived: ${r.revived.map((b) => `${b.ats}/${b.token}`).join(", ")}`);
+  if (r.revived.length > 0) lines.push(esc(`Revived: ${r.revived.map((b) => `${b.ats}/${b.token}`).join(", ")}`));
   const withFix = r.stillDead.filter((d) => d.replacement);
   if (withFix.length > 0) {
     lines.push("Replace in docs/strategy/data/free-ats-boards.csv:");
-    for (const d of withFix) lines.push(`- ${d.board.name}: ${d.board.ats}/${d.board.token} (${d.reason}) -> ${d.replacement}`);
+    for (const d of withFix) lines.push(esc(`- ${d.board.name}: ${d.board.ats}/${d.board.token} (${d.reason}) -> ${d.replacement}`));
   }
   const noFix = r.stillDead.filter((d) => !d.replacement);
   if (noFix.length > 0) {
     lines.push("No replacement found:");
-    for (const d of noFix) lines.push(`- ${d.board.name}: ${d.board.ats}/${d.board.token} (${d.reason})`);
+    for (const d of noFix) lines.push(esc(`- ${d.board.name}: ${d.board.ats}/${d.board.token} (${d.reason})`));
   }
   return lines.join("\n");
 }
