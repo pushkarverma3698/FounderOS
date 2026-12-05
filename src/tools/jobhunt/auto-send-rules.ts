@@ -44,6 +44,8 @@ export interface AutoSendHistory {
 /** What the send path reports back to the shadow pass (the gateway's richer outcome satisfies it). */
 export interface AutoSendOutcomeLite {
   readonly kind: "sent" | "no-letter" | "skipped";
+  /** For `sent`: how the click ended. `failed` and `refused` mean nothing went out (T-57). */
+  readonly result?: "confirmed" | "unconfirmed" | "failed" | "code-needed" | "refused";
   readonly detail: string;
 }
 
