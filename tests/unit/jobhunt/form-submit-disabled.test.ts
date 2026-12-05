@@ -4,8 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { describeDisabledSubmit, diagnoseDisabledSubmit } from "../../../src/tools/jobhunt/form-submit-diagnose.js";
 
 let browser: Browser;
-beforeAll(async () => { browser = await chromium.launch(process.env["PW_CHROME"] ? { executablePath: process.env["PW_CHROME"] } : {}); }, 60_000);
-afterAll(async () => { await browser?.close(); });
+let browserReady = false;
+// CI has no Playwright browser download: the DOM cases skip there, as in form-zero-size-checkbox.test.ts.
+beforeAll(async () => {
+  try {
+    browser = await chromium.launch(process.env["PW_CHROME"] ? { executablePath: process.env["PW_CHROME"] } : {});
+    browserReady = true;
+  } catch (err) {
+    if (!(err as Error).message.includes("Executable doesn't exist")) throw err;
+  }
+}, 60_000);
+afterAll(async () => { if (browserReady) await browser.close(); });
 
 const page = (disabled: boolean) => `<form>
   <label>Email <input id="e" type="email" required value="a@b.c"></label>
@@ -27,6 +36,7 @@ describe("describeDisabledSubmit", () => {
 
 describe("diagnoseDisabledSubmit (real DOM)", () => {
   it("returns a reason naming the consent box and empty field for a disabled button, without clicking or ticking", async () => {
+    if (!browserReady) return;
     const p = await browser.newPage();
     await p.setContent(page(true));
     const reason = await diagnoseDisabledSubmit(p, p.locator("#s"));
@@ -36,6 +46,7 @@ describe("diagnoseDisabledSubmit (real DOM)", () => {
     await p.close();
   });
   it("returns null for an enabled button", async () => {
+    if (!browserReady) return;
     const p = await browser.newPage();
     await p.setContent(page(false));
     expect(await diagnoseDisabledSubmit(p, p.locator("#s"))).toBeNull();
