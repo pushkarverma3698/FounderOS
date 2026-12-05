@@ -102,6 +102,8 @@ export interface BriefRow {
    * number, and inventing one would point the command at somebody else's row.
    */
   readonly rank?: number;
+  /** T-54: how often we can send roles on this platform, from lane history. Null or absent: not enough history. */
+  readonly sendableNote?: string | null;
   /**
    * Days since the still-open check last ran, or null when it never has.
    *
@@ -319,6 +321,7 @@ export function renderRow(
     `${heading}\n` +
     `${meta}\n` +
     `    ${whyLine(row, section)}\n` +
+    (row.sendableNote ? `    <i>${esc(row.sendableNote)}</i>\n` : "") +
     `${gateLines(row.gates)}\n` +
     `${skillsLine(row.overlap)}\n` +
     `    ${livenessLine(row.liveness, row.livenessAgeDays)}${action}`
