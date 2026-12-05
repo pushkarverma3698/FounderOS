@@ -106,10 +106,15 @@ export async function runAutoSend(
       log.error({ rowId: row.id, err: message }, "Auto-send crashed after the attempt was recorded");
       await deps.record(row.id, profileId, "error", message);
       await deps.text(chatId, `🤖 <b>Auto-send crashed</b> for ${safeHtml(full.company)} (${safeHtml(full.title)}): ${safeHtml(message)}. Not retried; check your email before applying by hand.`);
-      return { kind: "sent", result: "failed", detail: message };
+      // A crash may have come after the click, so it is "unconfirmed" (stays on the auto lane, never repeated), not "failed".
+      return { kind: "sent", result: "unconfirmed", detail: message };
     }
     const detail = detailOf(result);
     await deps.record(row.id, profileId, result.kind, detail);
+    if (result.kind === "failed") {
+      await deps.text(chatId, `🤖 <b>Auto-send failed</b> for ${safeHtml(full.company)}, ${safeHtml(full.title)}: ${safeHtml(detail)}. Nothing was sent; moved to hand-off for you to apply by hand.`);
+      return { kind: "sent", result: result.kind, detail };
+    }
     await deps.text(chatId, `🤖 <b>Auto-sent</b> — ${safeHtml(full.company)}, ${safeHtml(full.title)}: ${RESULT_LABEL[result.kind]}. ${safeHtml(detail)}`);
     return { kind: "sent", result: result.kind, detail };
   } finally {

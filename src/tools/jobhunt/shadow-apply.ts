@@ -177,13 +177,21 @@ async function maybeAutoSend(
     );
     if (!decision.ok) {
       log.info({ rowId: row.id, reason: decision.reason }, "Auto-send not allowed for this row");
-      return { lane: "auto", reason: `${verdict.reason}; not auto-sent: ${decision.reason}` };
+      const notSent: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; not auto-sent: ${decision.reason}` };
+      await deps.record(row.id, notSent, deps.now()); // T-57: the row itself says why it was not attempted
+      return notSent;
     }
     const out = await auto.send(row, profileId, summary);
     if (out.kind === "no-letter") {
       const needsYou: LaneVerdict = { lane: "needs_you", reason: out.detail };
       await deps.record(row.id, needsYou, deps.now());
       return needsYou;
+    }
+    if (out.kind === "sent" && out.result === "failed") {
+      // T-57: nothing went out, so the founder finishes it by hand; the row leaves the auto lane with the reason.
+      const handOff: LaneVerdict = { lane: "hand_off", reason: `${AUTO_SEND_FAILED_MARK} ${out.detail}` };
+      await deps.record(row.id, handOff, deps.now());
+      return handOff;
     }
     return { lane: "auto", reason: out.kind === "sent" ? `${AUTO_SENT_PREFIX} ${out.detail}` : `${verdict.reason}; not auto-sent: ${out.detail}` };
   } catch (err) {
