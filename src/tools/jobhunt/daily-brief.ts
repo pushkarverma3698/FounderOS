@@ -16,7 +16,7 @@ import { intEnv } from "../../core/config.js";
 import { recordLiveness, type QueueAxis } from "../../db/job-queries.js";
 import { inScope, loadBriefQueue, scopeMayBeIncomplete, todaysSpend } from "./brief-queue.js";
 import { isWorkdayUrl } from "./handoff-rows.js";
-import { compareOverlap, overlapScore, type OverlapResult } from "./overlap.js";
+import { compareOverlap, overlapScore, weightOf, type OverlapResult } from "./overlap.js";
 import { loadTrackCvs, UNCLASSIFIED_TRACK } from "./brief-cv.js";
 import { loadWeekProgress } from "./brief-progress.js";
 import { buildTrends } from "./brief-trends.js";
@@ -36,6 +36,8 @@ import {
 } from "./brief.js";
 import type { JobApplication } from "../../db/schema.js";
 import { getProfile, type JobSearchProfile } from "./profile-config.js";
+import { loadSendableRates } from "../../db/apply-scoreboard-queries.js";
+import { EMPTY_RATES, rankRateForUrl, type SendableRates } from "./sendable-rate.js";
 
 const log = childLogger({ module: "jobhunt:daily-brief" });
 
@@ -56,29 +58,10 @@ export { loadTrackCvs, UNCLASSIFIED_TRACK } from "./brief-cv.js";
  * budget left unchecked was invisible to that section no matter how strong
  * its overlap or how genuinely open the role was.
  *
- * Raised from 8 to 25 only once `verifyLiveness` (liveness.ts) stopped
- * checking URLs strictly sequentially — at ~10s worst case per check, 25
- * sequential checks risked ~250s of wall time against the sweep's own
- * timeout. Checked through a bounded pool instead, the wider budget is safe.
- * `verificationTargets` below already spends every PASS before any FLAG, so
- * the extra headroom goes to flags once every pass is covered.
+ * RAISED 8 → 25 → 60 (2026-08-24): `isDoTodayRow` admits only `pass && live`, so the smaller of the pool and this budget is the
+ * real size of APPLY TODAY. A budget bigger than the pool costs nothing; 24h held 37 actionable rows after the board registry grew.
  *
- * RAISED AGAIN, 25 → 60, ON 2026-08-24. `APPLY_QUEUE_MAX_AGE_HOURS` moved to
- * 168 and back to 24 the same day (see its own comment in job-queries.ts); this
- * budget did not move back with it, because the two are coupled in only ONE
- * direction: `isDoTodayRow` admits only `pass && live`, so whichever of the
- * window's pool and this budget is smaller is the real size of APPLY TODAY. A
- * budget bigger than the pool costs nothing — it simply checks everything the
- * window returns. Measured immediately after the board registry grew 923 →
- * 1,297 (#559), 24h alone held 37 actionable rows, comfortably inside 60; the
- * headroom is there for whatever a bigger sweep finds tomorrow.
- *
- * `URL_CHECK_CONCURRENCY` stays at 6. Raising it would shorten the worst case,
- * but its 6 is not arbitrary — liveness.ts argues it from same-host bursts,
- * since one ATS host serves many companies and a burst at one host turns a live
- * posting into `unverifiable`, which defeats the check. At 6, sixty targets is
- * ~15s typically and ~100s only if every host times out, which is itself an
- * outage rather than a slow day.
+ * `URL_CHECK_CONCURRENCY` stays at 6 (liveness.ts: a same-host burst turns a live posting into `unverifiable`).
  */
 export const VERIFY_TOP_N = intEnv("VERIFY_TOP_N", 60);
 
@@ -133,13 +116,22 @@ export function rankRows(
   cvs: ReadonlyMap<string, string>,
   now: Date,
   profile: JobSearchProfile = getProfile(),
+  rates: SendableRates = EMPTY_RATES,
 ): Array<{ row: JobApplication; overlap: OverlapResult }> {
   const scored = applications.map((row) => ({
     row,
     overlap: overlapScore(row.description ?? "", cvs.get(row.track) ?? "", profile.skillsDictionaryName),
     freshness: publishedDaysAgo(row, now) * 2 + (row.url && isWorkdayUrl(row.url) ? 1 : 0), // odd = Workday: after its day
   }));
-  scored.sort((a, b) => a.freshness - b.freshness || compareOverlap(a.overlap, b.overlap));
+  // T-54: inside one fit tier (same skill weight) the platform we can send more often goes first; fit stays primary.
+  const byRate = (a: JobApplication, b: JobApplication): number => rankRateForUrl(rates, b.url) - rankRateForUrl(rates, a.url);
+  scored.sort(
+    (a, b) =>
+      a.freshness - b.freshness ||
+      weightOf(b.overlap.matched) - weightOf(a.overlap.matched) ||
+      byRate(a.row, b.row) ||
+      compareOverlap(a.overlap, b.overlap),
+  );
   log.debug({ ranked: scored.length, now: now.toISOString() }, "Brief rows ranked");
   return scored.map(({ row, overlap }) => ({ row, overlap }));
 }
@@ -240,7 +232,8 @@ export async function buildDailyBrief(opts: BriefOptions = {}): Promise<string> 
   const scope = opts.scope ?? {};
   const { applications, queued, agedOut, maxAgeHours } = await loadBriefQueue(profile);
   const { cvs, unreadable } = loadTrackCvs(profile);
-  const scored = rankRows(applications, cvs, now, profile);
+  const rates = await loadSendableRates(now);
+  const scored = rankRows(applications, cvs, now, profile, rates);
 
   const liveness = new Map<string, Liveness>();
   if (!opts.skipLiveness && scored.length > 0) {
@@ -270,7 +263,7 @@ export async function buildDailyBrief(opts: BriefOptions = {}): Promise<string> 
   // RANKED OVER THE WHOLE QUEUE, then numbered, then filtered. The three steps
   // are in this order so a row's number is a property of the queue rather than
   // of whichever verb happened to print it.
-  const allRows: BriefRow[] = scored.map(({ row, overlap }) => toBriefRow(row, overlap, now, liveness));
+  const allRows: BriefRow[] = scored.map(({ row, overlap }) => toBriefRow(row, overlap, now, liveness, rates));
   const rankEntries = briefRankEntries(allRows);
   const numbered = attachBriefRanks(allRows, rankEntries);
 

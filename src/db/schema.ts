@@ -1854,5 +1854,7 @@ export * from "./journey-runs-schema.js";
 export const macWorkerBeat = agentsSchema.table("mac_worker_beat", {
   worker_id: text("worker_id").primaryKey(),
   last_beat_at: timestamp("last_beat_at", { withTimezone: true }).notNull().defaultNow(),
+  /** The last_beat_at the Mac-offline alert was sent for; null = no open alert (T-60). */
+  offline_alerted_for: timestamp("offline_alerted_for", { withTimezone: true }),
 });
 export * from "./handoff-callback-schema.js";

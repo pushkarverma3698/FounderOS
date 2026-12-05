@@ -66,6 +66,25 @@ describe("shadow pass auto-send hand-off", () => {
     expect(t.send).toHaveBeenCalledTimes(1);
     expect(out.routed[0]?.reason).toContain("auto-sent: confirmed");
   });
+  it("T-57: a failed send moves the row to hand_off with the reason", async () => {
+    const t = setup([mk("a")], clean, { send: vi.fn(async () => ({ kind: "sent" as const, result: "failed" as const, detail: "locator.click: Timeout 10000ms exceeded" })) });
+    const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(out.routed[0]).toMatchObject({ lane: "hand_off" });
+    expect(out.routed[0]?.reason).toContain("auto-send failed:");
+    expect(out.routed[0]?.reason).toContain("Timeout 10000ms");
+    expect(t.record).toHaveBeenLastCalledWith("a", expect.objectContaining({ lane: "hand_off" }), NOW);
+  });
+  it("T-57: a refused send (already applied) and an unconfirmed click stay on auto: never retried, may have sent", async () => {
+    const t = setup([mk("a")], clean, { send: vi.fn(async () => ({ kind: "sent" as const, result: "refused" as const, detail: "Already applied" })) });
+    expect((await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" })).routed[0]?.lane).toBe("auto");
+    const u = setup([mk("b")], clean, { send: vi.fn(async () => ({ kind: "sent" as const, result: "unconfirmed" as const, detail: "no banner" })) });
+    expect((await runShadowApply(u.d, { AUTO_APPLY_SEND: "on" })).routed[0]?.lane).toBe("auto");
+  });
+  it("T-57: the reason an auto row was not attempted is stored on the row", async () => {
+    const t = setup([mk("a")], clean, { runtimeOn: vi.fn(async () => false) });
+    await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(t.record).toHaveBeenLastCalledWith("a", expect.objectContaining({ lane: "auto", reason: expect.stringContaining("not auto-sent: /autoapply is off") }), NOW);
+  });
   it("sends nothing for a needs_you or hand_off row", async () => {
     const ask = { ...clean, requiredUnanswered: [{ selector: "#q", label: "Why us?", kind: "ask" as const, question: "q", required: true, fieldType: "text" as const, why: "w" }] };
     const t = setup([mk("a")], ask);

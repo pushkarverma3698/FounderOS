@@ -18,6 +18,7 @@ import { runPipelineDigest, runFollowupSweep } from "../tools/jobhunt/pipeline-f
 import { realAutoSendHook } from "../gateway/auto-send-hook.js";
 import { realShadowDeps, runShadowApply, shadowApplyEnabled } from "../tools/jobhunt/shadow-apply.js";
 import { runEveningBatch, EVENING_CRON, EVENING_TIME_ZONE } from "./apply-evening-batch.js";
+import { runMacOfflineAlertJob } from "./mac-offline-alert.js";
 import { runJobhuntFindingsCheck } from "../evolution/jobhunt-check.js";
 
 const log = childLogger({ module: "jobs-scheduler" });
@@ -103,6 +104,7 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "apply-evening-batch", expr: EVENING_CRON, run: () => runEveningBatch(), timezone: EVENING_TIME_ZONE },
   { name: "workday-coverage", expr: "35 9 * * *", run: () => runWorkdayCoverageReport(), local: true },
   { name: "dead-board-report", expr: "15 10 * * 1", run: runDeadBoardReportJob, local: true },
+  { name: "mac-offline-alert", expr: "*/30 * * * *", run: runMacOfflineAlertJob },
   { name: "findings", expr: "30 9 * * *", run: runJobhuntFindingsCheck, local: true },
 ];
 

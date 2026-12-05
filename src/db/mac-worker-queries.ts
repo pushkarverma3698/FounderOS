@@ -139,6 +139,16 @@ export async function getLastMacBeat(): Promise<Date | null> {
   return rows[0]?.at ?? null;
 }
 
+/** The beat the open Mac-offline alert was sent for, or null when no alert is open (T-60). */
+export async function getMacAlertedFor(): Promise<Date | null> {
+  const rows = await getDb().select({ at: macWorkerBeat.offline_alerted_for }).from(macWorkerBeat).where(eq(macWorkerBeat.worker_id, WORKER_ID)).limit(1);
+  return rows[0]?.at ?? null;
+}
+
+export async function setMacAlertedFor(at: Date | null): Promise<void> {
+  await getDb().update(macWorkerBeat).set({ offline_alerted_for: at }).where(eq(macWorkerBeat.worker_id, WORKER_ID));
+}
+
 /**
  * Submit was clicked but nothing confirmed it: the row is terminal for the Mac lane. Lease cleared, attempts set to the
  * cap (so `leaseNextRow` never returns it again), and the result recorded for the human to check the inbox.
