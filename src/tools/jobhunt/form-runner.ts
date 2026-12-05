@@ -30,6 +30,7 @@ import {
 import { fieldHoldsValue } from "./form-phone.js";
 import { filesFirst, recheckTypedValues, settleOnceAfterUploads } from "./form-fill-guard.js";
 import { dismissCookieBanner } from "./cookie-banner.js";
+import { diagnoseDisabledSubmit } from "./form-submit-diagnose.js";
 import { awaitSubmitOutcome, holdForEmailCode, SUBMIT_CONFIRM_TIMEOUT_MS } from "./held-submit.js";
 
 const log = childLogger({ module: "jobhunt:form-runner" });
@@ -363,10 +364,10 @@ export async function submitApplicationForm(
     }
 
     const button = await findSubmitControl(page);
-    if (!button) {
-      return { ok: false, reason: "could not locate the submit button on this form", platform: check.platform };
-    }
+    if (!button) return { ok: false, reason: "could not locate the submit button on this form", platform: check.platform };
 
+    const disabledReason = await diagnoseDisabledSubmit(page, button);
+    if (disabledReason) return { ok: false, reason: disabledReason, platform: check.platform };
     if (dryRun) {
       const png = await page.screenshot({ fullPage: true, type: "png" });
       return { ok: true, platform: check.platform, clicked: false, confirmed: false, evidence: "dry run: every check passed, Submit not clicked", afterScreenshotPng: png };

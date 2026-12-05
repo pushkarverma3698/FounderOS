@@ -53,6 +53,8 @@ function isConsentByHeuristic(name: string, id: string, label: string): boolean 
   return /gdpr|consent|privacy|terms|agree|acknowledge|gegevens|toestemming/i.test(`${name} ${id} ${label}`);
 }
 
+const APPLY_REVEAL = /^(apply|apply now|apply directly|i'm interested|solliciteer|solliciteren)$/i;
+
 /** Reveal the application form on platforms that require hydration or an in-page button click. */
 export async function revealPlatformForm(page: Page, platform: FormPlatform): Promise<void> {
   if (platform === "ashby") {
@@ -95,15 +97,17 @@ export async function revealPlatformForm(page: Page, platform: FormPlatform): Pr
   }
 
   const visibleInputs = await page
-    .locator('input[type="email"]:visible, input[type="text"]:visible, input[type="file"]')
+    .locator('input[type="email"]:visible, input[type="text"]:visible')
     .count()
     // allow-failopen: 0 triggers the reveal click below.
     .catch(() => 0);
 
   if (visibleInputs === 0 || platform === "recruitee") {
-    const clicked = await page
-      .getByRole("button", { name: /^(apply|apply now|i'm interested|solliciteer|solliciteren)$/i })
-      .or(page.getByText(/^(Apply|Apply now|I'm interested|Solliciteer)$/i))
+    // A real button wins over same-text headings: Picnic's hidden modal holds an <h3>Apply Now</h3> that sorts after the button.
+    const buttons = page.getByRole("button", { name: APPLY_REVEAL });
+    // allow-failopen: an unreadable count falls back to the text match.
+    const target = (await buttons.count().catch(() => 0)) > 0 ? buttons : page.getByText(APPLY_REVEAL);
+    const clicked = await target
       .last()
       .click({ timeout: 5_000 })
       .then(() => true)
@@ -112,7 +116,7 @@ export async function revealPlatformForm(page: Page, platform: FormPlatform): Pr
 
     if (clicked) {
       await page
-        .locator('input[name="candidate.name"], input[type="email"], input[type="text"]')
+        .locator('input[name="candidate.name"], input[type="email"], input[type="text"], form input[name="first_name"]')
         .first()
         .waitFor({ state: "visible", timeout: 5_000 })
         // allow-failopen: scrapePageFields runs next regardless.
