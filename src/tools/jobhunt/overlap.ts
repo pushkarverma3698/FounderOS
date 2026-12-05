@@ -82,7 +82,7 @@ export interface RankableRow {
  * `extractSkillTerms`, so this only matters for hand-built test fixtures using
  * fake term names, which then behave exactly like the old raw count.
  */
-function weightOf(terms: readonly string[]): number {
+export function weightOf(terms: readonly string[]): number {
   return terms.reduce((sum, term) => {
     const category = categoryOf(term);
     return sum + (category ? SKILL_CATEGORY_WEIGHT[category] : 1);

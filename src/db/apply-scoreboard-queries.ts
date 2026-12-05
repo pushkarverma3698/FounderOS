@@ -9,6 +9,26 @@ import { ATTEMPT_ACTION, RESULT_ACTION } from "./job-auto-send-queries.js";
 import { AGGREGATOR_DROPPED_ACTION, AGGREGATOR_RESOLVED_ACTION, TAILOR_FAILED_ACTION, listWaitingLaneRows } from "./job-apply-lane-queries.js";
 import { actionLog, jobApplications } from "./schema.js";
 import type { ScoreboardInput } from "../tools/jobhunt/apply-scoreboard.js";
+import { childLogger } from "../infra/logger.js";
+import { EMPTY_RATES, SENDABLE_WINDOW_DAYS, computeSendableRates, type SendableRates } from "../tools/jobhunt/sendable-rate.js";
+
+const log = childLogger({ module: "db:sendable-rates" });
+
+/** Measured sendable rate per platform from the last 30 days of apply lanes (T-54). Never throws: no history just means no tie-break. */
+export async function loadSendableRates(now: Date): Promise<SendableRates> {
+  try {
+    const since = new Date(now.getTime() - SENDABLE_WINDOW_DAYS * 86_400_000).toISOString();
+    const rows = await getDb()
+      .select({ url: jobApplications.url, lane: jobApplications.apply_lane })
+      .from(jobApplications)
+      .where(and(inArray(jobApplications.apply_lane, ["auto", "needs_you", "hand_off"]), sql`${jobApplications.apply_lane_at} >= ${since}::timestamptz`));
+    return computeSendableRates(rows);
+  } catch (err) {
+    // allow-failopen: the rate only breaks ties; a failed read must not cost the founder the brief.
+    log.warn({ err: (err as Error).message }, "Sendable rates unavailable");
+    return EMPTY_RATES;
+  }
+}
 
 const SUBMITTED_ACTION = "job_application_submitted";
 
@@ -39,7 +59,9 @@ export async function loadScoreboardInput(profileId: string, start: Date, end: D
       ? []
       : await db.select({ apply_lane: jobApplications.apply_lane }).from(jobApplications).where(and(eq(jobApplications.profile_id, profileId), inArray(jobApplications.id, resolvedIds)));
   const p = (r: { payload: unknown }) => (r.payload ?? {}) as { via?: string; codeVia?: string; result?: string; detail?: string; reason?: string };
+  const sendableRates = await loadSendableRates(now);
   return {
+    sendableRates,
     caught,
     waitingLanes: waiting.map((w) => w.apply_lane),
     aggregatorLanes: aggregatorRows.map((r) => r.apply_lane),
