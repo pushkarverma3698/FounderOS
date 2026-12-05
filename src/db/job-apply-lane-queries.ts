@@ -6,6 +6,7 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, like, lt, ne, not, or, s
 import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
+import { applyQueueFreshnessSql } from "./job-queries.js";
 import { POSTING_WINDOW_MS } from "../tools/jobhunt/apply-lane.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
@@ -25,7 +26,8 @@ export async function listLaneCandidates(profileId: string, now: Date): Promise<
     .where(
       and(
         eq(jobApplications.profile_id, profileId),
-        sql`${anchor} >= ${postedCutoff}`,
+        // Binds the cutoff as an ISO string: postgres.js throws on a raw Date in `sql` (T-66; same as 44c2fd7d).
+        applyQueueFreshnessSql(postedCutoff),
         isNull(jobApplications.apply_lane),
         isNotNull(jobApplications.gate_json),
         not(like(jobApplications.gate_json, '%"status":"flag"%')),
