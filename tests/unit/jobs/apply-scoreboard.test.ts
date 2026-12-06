@@ -111,3 +111,11 @@ describe("dayWindow", () => {
     expect(w.end.toISOString()).toBe("2026-11-16T23:00:00.000Z");
   });
 });
+
+describe("track filter check line (T-63)", () => {
+  it("prints the newest check, and nothing when none was measured", () => {
+    const withCheck = formatScoreboard("", countScoreboard({ ...input, offTrackCheck: { offTrack: 23300, looksOnTrack: 2, examples: ["Staff Mobile Engineer"] } })).join("\n");
+    expect(withCheck).toContain("Track filter check (latest sweep this week): 2 of 23300 dropped titles look on-track.");
+    expect(formatScoreboard("", countScoreboard(input)).join("\n")).not.toContain("Track filter check");
+  });
+});

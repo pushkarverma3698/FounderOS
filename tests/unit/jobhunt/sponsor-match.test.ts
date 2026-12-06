@@ -96,8 +96,10 @@ describe("matchSponsor", () => {
   });
 
   it("returns 'uncertain' for a plausible partial rather than guessing", () => {
-    // "ASML" alone is a real prefix of a registered entity — a human should check
-    const r = matchSponsor("ASML", index);
+    // "ASML" is a prefix of two registered entities — a human should check which
+    // (a lone "<brand> Netherlands B.V." entry is a sponsor since T-62).
+    const two: SponsorIndex = new Map([...index, ["asml holding", "ASML Holding N.V."]]);
+    const r = matchSponsor("ASML", two);
     expect(r.verdict).toBe("uncertain");
     expect(r.candidates).toContain("ASML Netherlands B.V.");
   });

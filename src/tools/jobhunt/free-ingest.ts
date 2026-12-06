@@ -75,6 +75,7 @@ import {
   type FreeCandidate,
 } from "./free-ats-source.js";
 import { appendSkippedDead } from "./board-health.js";
+import { recordOffTrackCheck } from "./off-track-record.js";
 import { resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { getAdapter } from "./adapters/index.js";
 import { screenBatch, type IngestLine } from "./ingest-batch.js";
@@ -227,6 +228,7 @@ export async function runFreeIngest(
   // dependency could fail a screening run that needed no boards at all.
   const sweep = opts.sweep ?? (await sweepBoards(opts.boards ?? getFreeBoards()));
   const filtered = filterCandidates(sweep.candidates, now, opts.maxAgeHours, profile);
+  await recordOffTrackCheck(sweepId, profile, filtered.offTrackTitles);
   const { unseen, known } = await keepUnseen(filtered.kept, profile);
   const hydrated = await hydrateDescriptions(unseen);
   const maxAgeHours = opts.maxAgeHours ?? FREE_LANE_MAX_AGE_HOURS;

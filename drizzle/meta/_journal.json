@@ -358,6 +358,13 @@
       "when": 1791700000000,
       "tag": "0050_handoff_callbacks",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1791800000000,
+      "tag": "0051_mac_offline_alert",
+      "breakpoints": true
     }
   ]
 }

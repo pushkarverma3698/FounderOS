@@ -30,6 +30,7 @@ import {
 import { fieldHoldsValue } from "./form-phone.js";
 import { filesFirst, recheckTypedValues, settleOnceAfterUploads } from "./form-fill-guard.js";
 import { dismissCookieBanner } from "./cookie-banner.js";
+import { describeCrashAfterClick, diagnoseDisabledSubmit } from "./form-submit-diagnose.js";
 import { awaitSubmitOutcome, holdForEmailCode, SUBMIT_CONFIRM_TIMEOUT_MS } from "./held-submit.js";
 
 const log = childLogger({ module: "jobhunt:form-runner" });
@@ -314,6 +315,7 @@ export async function submitApplicationForm(
   const targetUrl = check.targetUrl;
   const browser = await launchHeadlessBrowser();
   let keepOpen = false;
+  let clicked = false;
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 1600 } });
     const dialog: { message: string | null } = { message: null };
@@ -337,36 +339,24 @@ export async function submitApplicationForm(
 
     if (summary.requiredUnanswered.length > 0) {
       const missing = summary.requiredUnanswered.map((u) => u.question).join("; ");
-      return {
-        ok: false,
-        reason: `refusing to click submit while required fields are unanswered: ${missing}`,
-        platform: check.platform,
-      };
+      return { ok: false, reason: `refusing to click submit while required fields are unanswered: ${missing}`, platform: check.platform };
     }
 
     const validity = await checkFormValidity(page);
     if (!validity.valid) {
-      return {
-        ok: false,
-        reason: `form native validation failed on "${validity.invalidField}" — refusing to click submit (ADR-018)`,
-        platform: check.platform,
-      };
+      return { ok: false, reason: `form native validation failed on "${validity.invalidField}" — refusing to click submit (ADR-018)`, platform: check.platform };
     }
 
     const emptyStarred = await emptyStarredFields(page);
     if (emptyStarred.length > 0) {
-      return {
-        ok: false,
-        reason: `refusing to click submit while required fields are empty: ${emptyStarred.join("; ")}`,
-        platform: check.platform,
-      };
+      return { ok: false, reason: `refusing to click submit while required fields are empty: ${emptyStarred.join("; ")}`, platform: check.platform };
     }
 
     const button = await findSubmitControl(page);
-    if (!button) {
-      return { ok: false, reason: "could not locate the submit button on this form", platform: check.platform };
-    }
+    if (!button) return { ok: false, reason: "could not locate the submit button on this form", platform: check.platform };
 
+    const disabledReason = await diagnoseDisabledSubmit(page, button);
+    if (disabledReason) return { ok: false, reason: disabledReason, platform: check.platform };
     if (dryRun) {
       const png = await page.screenshot({ fullPage: true, type: "png" });
       return { ok: true, platform: check.platform, clicked: false, confirmed: false, evidence: "dry run: every check passed, Submit not clicked", afterScreenshotPng: png };
@@ -374,6 +364,7 @@ export async function submitApplicationForm(
     const urlBefore = page.url();
     await dismissCookieBanner(page); // its overlay intercepts the click (Nebius 2026-11-16, #1322)
     await button.click({ timeout: 10_000 });
+    clicked = true; // a real send may have gone out: later errors are unconfirmed, never failed (T-67)
 
     const outcome = await awaitSubmitOutcome(page, urlBefore, dialog, { watchForCode: rowId !== undefined });
     const afterScreenshotPng = await page.screenshot({ fullPage: true, type: "png" });
@@ -391,6 +382,11 @@ export async function submitApplicationForm(
       afterScreenshotPng,
     };
   } catch (err) {
+    if (clicked) {
+      log.warn({ err: (err as Error).message }, "form-runner: error after the Submit click; reporting unconfirmed");
+      const evidence = describeCrashAfterClick((err as Error).message);
+      return { ok: true, platform: check.platform, clicked: true, confirmed: false, evidence, afterScreenshotPng: Buffer.alloc(0) };
+    }
     return { ok: false, reason: (err as Error).message, platform: check.platform };
   } finally {
     if (!keepOpen) await browser.close();
