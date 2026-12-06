@@ -9,6 +9,7 @@
 
 import { esc } from "./telegram-format.js";
 import { sendableScoreboardLines, type SendableRates } from "./sendable-rate.js";
+import { offTrackScoreboardLine, type OffTrackSummary } from "./off-track-sample.js";
 
 export const TARGET_LINE = "target 35–40 sent/day";
 export const ROUTE_WITHIN_MS = 2 * 60 * 60 * 1000;
@@ -42,6 +43,8 @@ export interface ScoreboardInput {
   readonly aggregatorDropped?: number;
   /** Measured sendable rate per platform over the last 30 days (T-54). Absent: not printed. */
   readonly sendableRates?: SendableRates;
+  /** Newest off-track title check of the last 7 days (T-63). Absent: not printed. */
+  readonly offTrackCheck?: OffTrackSummary | null;
 }
 
 export interface Scoreboard {
@@ -64,6 +67,8 @@ export interface Scoreboard {
   readonly tailorFailed: readonly { readonly reason: string; readonly count: number }[];
   /** One plain line per platform with enough history, best first (T-54). */
   readonly sendableLines: readonly string[];
+  /** The track-filter check line, or null when no sweep was measured this week (T-63). */
+  readonly offTrackLine: string | null;
 }
 
 const reasonOf = (result: string, detail: string): string => {
@@ -114,6 +119,7 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
     aggregator: countAggregatorForms(i.aggregatorLanes, i.aggregatorDropped),
     tailorFailed: countTailorFailures(i.tailorFailures),
     sendableLines: i.sendableRates ? sendableScoreboardLines(i.sendableRates) : [],
+    offTrackLine: offTrackScoreboardLine(i.offTrackCheck ?? null),
     waiting: {
       needsYou: i.waitingLanes.filter((l) => l === "needs_you").length,
       handOff: i.waitingLanes.filter((l) => l === "hand_off").length,
@@ -137,6 +143,7 @@ function lines(name: string, s: Scoreboard): string[] {
     ...(s.aggregator.dropped > 0 ? [`Aggregator rows left out (no employer link): ${s.aggregator.dropped}`] : []),
     ...(s.tailorFailed.length > 0 ? [`CV tailoring failed: ${s.tailorFailed.reduce((n, f) => n + f.count, 0)} (${s.tailorFailed.map((f) => `${f.count} × ${esc(f.reason)}`).join("; ")})`] : []),
     ...(s.sendableLines.length > 0 ? [`Sendable by platform (last 30 days): ${s.sendableLines.map(esc).join("; ")}`] : []),
+    ...(s.offTrackLine ? [esc(s.offTrackLine)] : []),
     `Waiting: needs you ${s.waiting.needsYou}, hand-off ${s.waiting.handOff}`,
   ];
   if (s.failed.length === 0) out.push("Failed: 0");
