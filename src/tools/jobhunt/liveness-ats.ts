@@ -61,7 +61,9 @@ async function once(target: AtsApi): Promise<Attempt> {
         return { liveness: "live", detail: `${target.platform} API 200`, retry: false };
       }
       const body = (await res.json()) as { jobs?: Array<{ id?: string }> };
-      if (!Array.isArray(body.jobs)) return { liveness: "unverifiable", detail: "Ashby board had no jobs list", retry: false };
+      // An empty list is as likely a glitch as a board that closed every role: never expire on it (T-68).
+      if (!Array.isArray(body.jobs) || body.jobs.length === 0)
+        return { liveness: "unverifiable", detail: "Ashby board returned no jobs", retry: false };
       const listed = body.jobs.some((j) => (j.id ?? "").toLowerCase() === target.postingId);
       return listed
         ? { liveness: "live", detail: "listed on the Ashby board", retry: false }

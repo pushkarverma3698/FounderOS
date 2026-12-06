@@ -34,6 +34,12 @@ describe("runLivenessSweep", () => {
     await runLivenessSweep();
     expect(refresh).toHaveBeenCalledWith([{ id: "2", source: "free-ats-ingest" }], expect.anything());
   });
+  it("asks the query to exclude Indeed before the LIMIT, so Indeed rows cannot starve the sweep (T-68)", async () => {
+    listDue.mockClear();
+    listDue.mockResolvedValue([{ id: "2", source: "free-ats-ingest" }]);
+    await runLivenessSweep();
+    expect(listDue).toHaveBeenCalledWith(expect.objectContaining({ excludeSources: ["indeed-ingest"] }));
+  });
   it("is registered as a cron", () => {
     expect(JOBS_CRONS.some((c) => c.name === "liveness-sweep")).toBe(true);
   });
