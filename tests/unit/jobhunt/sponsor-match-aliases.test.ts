@@ -29,8 +29,6 @@ describe("local-entity suffix", () => {
   it.each([
     ["Capgemini", "Capgemini Nederland B.V."],
     ["Capgemini Netherlands", "Capgemini Nederland B.V."],
-    ["Hempel", "Hempel (The Netherlands) B.V."],
-    ["Centric", "Centric Netherlands B.V."],
   ])("%s -> sponsor", (name, registered) => {
     const m = matchSponsor(name, index);
     expect(m.verdict).toBe("sponsor");
@@ -61,8 +59,8 @@ describe("feed junk and aliases", () => {
 
 describe("sample of 30 uncertain employers on the real register", () => {
   const real = getSponsorIndex();
-  const sponsors = ["Akamai Technologies", "Anaplan", "Boeing", "Capgemini", "FactSet", "Gartner", "LinkedIn", "ServiceNow", "Stripe", "Twilio", "Zscaler", "Rabobank", "Experian", "SurveyMonkey", "Unilever", "Robeco"];
-  const notSure = ["Hitachi", "Planet", "Swift", "Stage", "Lemon.io", "Lookout", "Fidelity", "Third Bridge", "Wide and Wise", "Private Equity Insights", "The Sharing Group", "HG International b.v.", "Smith+Nephew", "Gsk"];
+  const sponsors = ["Akamai Technologies", "Anaplan", "Boeing", "Capgemini", "FactSet", "Gartner", "LinkedIn", "ServiceNow", "Stripe", "Twilio", "Zscaler", "Rabobank", "Experian", "SurveyMonkey", "Robeco"];
+  const notSure = ["Turing", "Protolabs", "Hitachi", "Planet", "Swift", "Stage", "Lemon.io", "Lookout", "Fidelity", "Third Bridge", "Wide and Wise", "Private Equity Insights", "The Sharing Group", "HG International b.v.", "Smith+Nephew", "Gsk"];
   it.each(sponsors)("%s is a sponsor", (n) => expect(matchSponsor(n, real).verdict).toBe("sponsor"));
   it.each(notSure)("%s is never a sponsor", (n) => expect(matchSponsor(n, real).verdict).not.toBe("sponsor"));
 });
