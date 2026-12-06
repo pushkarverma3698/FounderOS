@@ -51,6 +51,11 @@ describe("checkAtsPosting", () => {
     expect((await checkAtsPosting(url))?.liveness).toBe("unverifiable");
   });
 
+  it("Ashby: an empty board list is unverifiable, never expired (T-68)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(200, { jobs: [] }));
+    expect((await checkAtsPosting(`https://jobs.ashbyhq.com/acme/${UUID}`))?.liveness).toBe("unverifiable");
+  });
+
   it("a network error is unknown after one retry, never expired", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("ECONNRESET"));
     const r = await checkAtsPosting("https://job-boards.greenhouse.io/acme/jobs/123", { retryDelayMs: 0 });
