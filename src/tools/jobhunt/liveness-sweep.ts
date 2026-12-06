@@ -6,15 +6,19 @@
 import { intEnv } from "../../core/config.js";
 import { listLivenessDue } from "../../db/job-liveness-queries.js";
 import { childLogger } from "../../infra/logger.js";
+import { INDEED_SOURCE } from "./indeed-source.js";
 import { LIVENESS_STALE_HOURS, refreshLiveness, type RefreshOutcome } from "./liveness-refresh.js";
 
 const log = childLogger({ module: "jobhunt:liveness-sweep" });
 
-export const LIVENESS_SWEEP_BUDGET = intEnv("LIVENESS_SWEEP_BUDGET", 400);
+export const LIVENESS_SWEEP_BUDGET = intEnv("LIVENESS_SWEEP_BUDGET", 700);
 export const LIVENESS_SWEEP_CRON = "20 */4 * * *";
 
 export async function runLivenessSweep(): Promise<RefreshOutcome> {
-  const due = await listLivenessDue({ staleHours: LIVENESS_STALE_HOURS, limit: LIVENESS_SWEEP_BUDGET });
+  // Indeed liveness is a paid Apify actor run; the sweep never spends money, so those rows keep the brief-time check.
+  const due = (await listLivenessDue({ staleHours: LIVENESS_STALE_HOURS, limit: LIVENESS_SWEEP_BUDGET })).filter(
+    (row) => row.source !== INDEED_SOURCE,
+  );
   if (due.length === 0) return { rows: [], verified: 0, skipped: 0, alreadyFresh: 0 };
   const out = await refreshLiveness(due, { budget: LIVENESS_SWEEP_BUDGET });
   log.info({ due: due.length, verified: out.verified, skipped: out.skipped }, "Liveness sweep complete");

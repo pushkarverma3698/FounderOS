@@ -27,6 +27,13 @@ describe("runLivenessSweep", () => {
     expect((await runLivenessSweep()).verified).toBe(0);
     expect(refresh).not.toHaveBeenCalled();
   });
+  it("never sends Indeed rows (a paid Apify lookup) to the sweep", async () => {
+    listDue.mockResolvedValue([{ id: "1", source: "indeed-ingest" }, { id: "2", source: "free-ats-ingest" }]);
+    refresh.mockClear();
+    refresh.mockResolvedValue({ rows: [], verified: 1, skipped: 0, alreadyFresh: 0 });
+    await runLivenessSweep();
+    expect(refresh).toHaveBeenCalledWith([{ id: "2", source: "free-ats-ingest" }], expect.anything());
+  });
   it("is registered as a cron", () => {
     expect(JOBS_CRONS.some((c) => c.name === "liveness-sweep")).toBe(true);
   });
