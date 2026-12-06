@@ -16,9 +16,10 @@ export const LIVENESS_SWEEP_CRON = "20 */4 * * *";
 
 export async function runLivenessSweep(): Promise<RefreshOutcome> {
   // Indeed liveness is a paid Apify actor run; the sweep never spends money, so those rows keep the brief-time check.
-  const due = (await listLivenessDue({ staleHours: LIVENESS_STALE_HOURS, limit: LIVENESS_SWEEP_BUDGET })).filter(
-    (row) => row.source !== INDEED_SOURCE,
-  );
+  // Excluded in SQL, before the LIMIT: never-checked Indeed rows sort first and would otherwise fill the budget (T-68).
+  const due = (
+    await listLivenessDue({ staleHours: LIVENESS_STALE_HOURS, limit: LIVENESS_SWEEP_BUDGET, excludeSources: [INDEED_SOURCE] })
+  ).filter((row) => row.source !== INDEED_SOURCE);
   if (due.length === 0) return { rows: [], verified: 0, skipped: 0, alreadyFresh: 0 };
   const out = await refreshLiveness(due, { budget: LIVENESS_SWEEP_BUDGET });
   log.info({ due: due.length, verified: out.verified, skipped: out.skipped }, "Liveness sweep complete");
