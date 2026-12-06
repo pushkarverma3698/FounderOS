@@ -26,6 +26,8 @@
  * names unchanged (97% still uncertain, none newly rejected).
  */
 
+import { resolveExplicit, resolveLocale, stripLocale } from "./sponsor-aliases.js";
+
 /** normalised name → the canonical registered name it came from. */
 export type SponsorIndex = ReadonlyMap<string, string>;
 
@@ -165,8 +167,18 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
     };
   }
 
-  const queryTokens = identityTokens(normalised);
   const frequency = tokenFrequency(index);
+  const aliased = resolveExplicit(companyName, index);
+  if (aliased) {
+    return {
+      verdict: "sponsor",
+      registered_name: aliased.registered,
+      candidates: [],
+      evidence: `Register match: "${aliased.registered}" (${aliased.via}; ad name "${companyName}").`,
+    };
+  }
+
+  const queryTokens = identityTokens(stripLocale(normalised));
   const candidates: string[] = [];
 
   for (const [key, registered] of index) {
@@ -186,6 +198,16 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
     if (isTokenSubset(keyTokens, queryTokens) && isIdentifying(keyTokens, frequency)) {
       candidates.push(registered);
     }
+  }
+
+  const local = resolveLocale(companyName, candidates, (key) => isIdentifying(identityTokens(key), frequency));
+  if (local) {
+    return {
+      verdict: "sponsor",
+      registered_name: local.registered,
+      candidates: [],
+      evidence: `Register match: "${local.registered}" (${local.via}; ad name "${companyName}").`,
+    };
   }
 
   if (candidates.length > 0) {

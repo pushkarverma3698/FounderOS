@@ -103,9 +103,9 @@ describe("getSponsorIndex", () => {
 
   test("a genuine abbreviation of a register entry still reaches a human", () => {
     // The cost asymmetry: quieting the queue must not turn real sponsors away.
-    const match = matchSponsor("ASML", getSponsorIndex());
+    const match = matchSponsor("Hitachi", getSponsorIndex());
     expect(match.verdict).toBe("uncertain");
-    expect(match.candidates.join(" ")).toContain("ASML");
+    expect(match.candidates.join(" ")).toContain("Hitachi");
   });
 });
 
