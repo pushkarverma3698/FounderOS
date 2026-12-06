@@ -42,3 +42,8 @@ export async function diagnoseDisabledSubmit(page: Page, button: Locator): Promi
     .catch((): DisabledSubmitFacts => ({ uncheckedBoxes: [], emptyRequired: [] }));
   return describeDisabledSubmit(facts);
 }
+
+/** Evidence line when something threw after the Submit click: the send may have gone out (T-67). */
+export function describeCrashAfterClick(message: string): string {
+  return `Submit was clicked but the page check failed (${message}); check your email for a confirmation before trying again`;
+}
