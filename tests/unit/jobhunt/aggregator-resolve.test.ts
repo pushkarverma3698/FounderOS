@@ -26,6 +26,14 @@ const ROW = { company: "ACME", title: "Senior Engineer", url: "https://himalayas
 describe("T-58 aggregator resolve by employer name", () => {
   it("normalises company names", () => expect(normCompany("Acme B.V.")).toBe(normCompany("ACME")));
 
+  it("T-70: does not take another company's board when only a group/holding word differs", async () => {
+    const mercuryInc = board("Mercury Inc", "mercuryinc");
+    const fetchJobs = async () => ({ ok: true, candidates: [job(mercuryInc, "Backend Engineer", "https://boards.greenhouse.io/mercuryinc/jobs/1")] });
+    expect(normCompany("Mercury Group")).not.toBe(normCompany("Mercury Inc"));
+    expect((await resolveFromBoards("Mercury Group", "Backend Engineer", [mercuryInc], fetchJobs)).url).toBeNull();
+    expect((await resolveFromBoards("Mercury", "Backend Engineer", [mercuryInc], fetchJobs)).url).toBe("https://boards.greenhouse.io/mercuryinc/jobs/1");
+  });
+
   it("matches only a unique exact title", () => {
     const a = job(acme, "Engineer", "u1");
     expect(matchTitle("engineer", [a])?.url).toBe("u1");
