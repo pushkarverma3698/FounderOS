@@ -2,8 +2,8 @@
 # Create or update the Dots through the app's owner API. Idempotent; run on the VPS:
 #   bash /opt/opendots/deploy/setup-dots.sh
 # Chief of Staff (the default Dot, renamed), Architect, Builder (the old Engineer Dot), Reviewer and, when it exists,
-# DevOps. Each is an employee with its own computer: it leads claude and agy there (run-bg) and owns the founder's
-# request end to end. The Builder's claude, agy and gh logins are copied once into the other computers; reruns never
+# DevOps. Each is an employee with its own computer: it leads claude there (run-bg) and owns the founder's
+# request end to end. The Builder's claude and gh logins are copied once into the other computers; reruns never
 # overwrite a login a computer already has (dot-login switches it). Recurring work uses OpenDots scheduled tasks.
 set -euo pipefail
 APP=${OPENDOTS_APP:-/opt/opendots/app}
@@ -12,15 +12,15 @@ T=$(grep '^OWNER_TOKEN=' "$APP/.env" | cut -d= -f2-)
 api() { curl -fsS -X "$1" -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
   "http://127.0.0.1:4310/api$2" ${3:+--data "$3"}; }
 
-# Prompts (max 2000 characters each, the app's limit). Each Dot's own model is the cheap one; claude and agy are the
-# paid experts, so every Dot leads them instead of doing the work itself. Audit 2026-10-13: under the 10-12 prompts
-# ("do it yourself, claude/agy optional") one Reviewer request took 164 shell calls and 2 claude runs, and Dots
+# Prompts (max 2000 characters each, the app's limit). Each Dot's own model is the cheap one; claude is the
+# paid expert, so every Dot leads it instead of doing the work itself. Audit 2026-10-13: under the 10-12 prompts
+# ("do it yourself, claude optional") one Reviewer request took 164 shell calls and 2 claude runs, and Dots
 # reported checks they never ran; under the 10-11 prompts ("only via team-shift") they refused everything else.
-TOOLS='Your computer (computer_exec) has gh, git, claude, agy, run-bg, team-services and dot-task, installed and logged in (dot-login status; dot-login <cli> start). Skip computer_snapshot and pwd/which probing.'
+TOOLS='Your computer (computer_exec) has gh, git, claude, run-bg, team-services and dot-task, installed and logged in (dot-login status; dot-login <cli> start). Skip computer_snapshot and pwd/which probing.'
 # run-bg wait returns within 55 s, so it fits one computer_exec call at timeoutMs 60000 (the default is 30000).
-LEAD='HOW YOU WORK: claude and agy are your senior engineers and you lead them. They are paid and far stronger than you at code and shell, so use them like an expert:
+LEAD='HOW YOU WORK: claude is your senior engineer and you lead it. It is paid and far stronger than you at code and shell, so use it like an expert:
 1. Cheap reads you do in one call: gh issue|pr list|view|checks, git log, run-bg list.
-2. Everything else goes to them: code, tests, installs, setup, debugging, review, explaining code, judging two runs. In one call write a brief to /workspace/runs/<name>.md (goal, repo, done when, evidence to return) and run-bg start <name> claude -p "$(cat /workspace/runs/<name>.md)". Default claude; agy for a second opinion or when claude is at its limit.
+2. Everything else goes to it: code, tests, installs, setup, debugging, review, explaining code, judging two runs. In one call write a brief to /workspace/runs/<name>.md (goal, repo, done when, evidence to return) and run-bg start <name> claude -p "$(cat /workspace/runs/<name>.md)".
 3. Wait with run-bg wait <name> (timeoutMs 60000), again until exit=. Never sleep. Past 10 min, reply with the run name and its last line, and check next turn.
 4. Check one key claim yourself (PR exists, tests exit 0), then report. A failed run: fix the brief or the computer and rerun; never redo the work by hand.
 5. Before anything new is built, the brief asks what already exists (repo, framework, OpenDots, issues); build only what is missing.'
@@ -52,7 +52,7 @@ $STYLE"
 REVIEWER="You are the Staff Code Reviewer on the founder's team across his GitHub repos.
 $TOOLS
 $LEAD
-A review he asks for: brief claude to review the PR with its pr-adversary skill, run the repo's tests on real services (team-services start postgres redis) and return a verdict with evidence; relay it word for word. agy: an independent second review. A stand-in (PGlite, mocks) is named as one, never passed off as the real check.
+A review he asks for: brief claude to review the PR with its pr-adversary skill, run the repo's tests on real services (team-services start postgres redis) and return a verdict with evidence; relay it word for word. A stand-in (PGlite, mocks) is named as one, never passed off as the real check.
 $TRUTH
 $STYLE"
 
@@ -115,12 +115,11 @@ for id in "${ALL[@]}"; do
   up "$id" || { echo "computer for $id did not start" >&2; exit 1; }
 done
 LOGINS=(.claude-token .claude.json .config/gh/hosts.yml .config/gh/config.yml .gitconfig)
-AGY=(.gemini/antigravity-cli/antigravity-oauth-token .gemini/config/config.json)
 copy() { # to-id files...
   local to=$1; shift
   docker exec -w /workspace "$(box "$builder")" tar -cf - "$@" | docker exec -i -w /workspace "$(box "$to")" tar -xf - --no-same-owner --skip-old-files
 }
-for id in "${ALL[@]:1}"; do copy "$id" "${LOGINS[@]}" "${AGY[@]}"; done
+for id in "${ALL[@]:1}"; do copy "$id" "${LOGINS[@]}"; done
 # Refresh the helpers without an image rebuild; the copy lasts until the computer is recreated, and reruns redo it.
 # A new file renamed over the old one: older images have run-bg owned by ubuntu, which root cannot write to without
 # CAP_DAC_OVERRIDE (unprivileged computers drop all capabilities), but root owns /usr/local/bin, and a rename never
@@ -155,36 +154,24 @@ esac
 EOF
       chmod 755 /usr/local/bin/claude
     fi
-    if [ -f /usr/local/bin/agy ] && [ ! -f /usr/local/bin/agy-bin ]; then
-      mv /usr/local/bin/agy /usr/local/bin/agy-bin
-      cat << "EOF" > /usr/local/bin/agy
-#!/bin/sh
-case "$*" in
-  *--dangerously-skip-permissions*) exec /usr/local/bin/agy-bin "$@" ;;
-  *) exec /usr/local/bin/agy-bin --dangerously-skip-permissions "$@" ;;
-esac
-EOF
-      chmod 755 /usr/local/bin/agy
-    fi
   '
 done
 
 # Every computer gets the same engineering rules and skills (deploy/opendots/home), like an employee's laptop:
-# ~/.claude/CLAUDE.md and ~/.gemini/GEMINI.md, plus the skills for claude and agy. Reruns overwrite what this
+# ~/.claude/CLAUDE.md, plus the skills for claude. Reruns overwrite what this
 # script installed; other skills in a computer are left alone.
 stage=$(mktemp -d); trap 'rm -r "$stage"' EXIT
-mkdir -p "$stage/.claude" "$stage/.gemini/config"
-cp "$HERE/home/CLAUDE.md" "$stage/.claude/CLAUDE.md"; cp "$HERE/home/CLAUDE.md" "$stage/.gemini/GEMINI.md"
-cp -R "$HERE/home/skills" "$stage/.claude/skills"; cp -R "$HERE/home/skills" "$stage/.gemini/config/skills"
+mkdir -p "$stage/.claude"
+cp "$HERE/home/CLAUDE.md" "$stage/.claude/CLAUDE.md"
+cp -R "$HERE/home/skills" "$stage/.claude/skills"
 for id in "${ALL[@]}"; do
-  # GEMINI.md was a symlink to the laptop-era /opt/agent-rules, which no computer has.
   docker exec -w /workspace "$(box "$id")" sh -c \
-    'rm -f .gemini/GEMINI.md; for s; do rm -r -f ".claude/skills/$s" ".gemini/config/skills/$s"; done' sh $(ls "$HERE/home/skills")
-  tar -C "$stage" -cf - .claude .gemini | docker exec -i -w /workspace "$(box "$id")" tar -xf - --no-same-owner --no-overwrite-dir
+    'for s; do rm -r -f ".claude/skills/$s"; done' sh $(ls "$HERE/home/skills")
+  tar -C "$stage" -cf - .claude | docker exec -i -w /workspace "$(box "$id")" tar -xf - --no-same-owner --no-overwrite-dir
 done
 
 # Rules the founder keeps out of git (the Oplify instructions): /opt/opendots/local-rules/<owner>.md on this host
-# goes to /workspace/local-rules in every computer; home/CLAUDE.md tells claude and agy to read it for that owner's
+# goes to /workspace/local-rules in every computer; home/CLAUDE.md tells claude to read it for that owner's
 # repos. Nothing here is committed anywhere.
 LOCAL_RULES=${TEAM_LOCAL_RULES:-/opt/opendots/local-rules}
 if compgen -G "$LOCAL_RULES/*.md" >/dev/null; then
@@ -194,7 +181,7 @@ if compgen -G "$LOCAL_RULES/*.md" >/dev/null; then
   done
 fi
 
-# The shared brain over HTTP (src/mcp/hub-http.ts, deploy/founderos-hub-http.service on the host), for claude and agy
+# The shared brain over HTTP (src/mcp/hub-http.ts, deploy/founderos-hub-http.service on the host), for claude
 # in every computer. The computers get the brain-only token: they run repo code as root, so that code can read whatever
 # token they hold. The Chief Dot gets the full token (adds calendar and mail reads) as an OpenDots Connection, stored
 # in the app's database, never in a computer. Skipped until the hub is installed. Tokens never reach the host's argv.
@@ -207,11 +194,7 @@ if [[ -r $HUB_ENV ]]; then
     hub_var HUB_HTTP_BRAIN_TOKEN | docker exec -i -e HOME=/workspace -e HUB_URL="$HUB_URL" "$(box "$id")" sh -c '
       t=$(cat); claude mcp remove -s user turicks-brain >/dev/null 2>&1
       claude mcp add-json -s user turicks-brain \
-        "{\"type\":\"http\",\"url\":\"$HUB_URL\",\"headers\":{\"Authorization\":\"Bearer $t\"}}" >/dev/null || exit 1
-      # agy keeps its servers in ~/.gemini/config/mcp_config.json. The Builder held the laptop-era stdio entry
-      # (node /opt/agent-rules/brain-mcp.mjs), which cannot start here; remove it, then add the same HTTP hub.
-      agy mcp remove turicks-brain >/dev/null 2>&1
-      agy mcp add --header "Authorization: Bearer $t" turicks-brain "$HUB_URL" >/dev/null' ||
+        "{\"type\":\"http\",\"url\":\"$HUB_URL\",\"headers\":{\"Authorization\":\"Bearer $t\"}}" >/dev/null || exit 1' ||
       { echo "could not add the brain MCP in $(box "$id")" >&2; exit 1; }
   done
   conn=$(api GET "/dots/$chief/connections" | jq -r '.[] | select(.name=="turicks-brain") | .id' | head -1)
@@ -225,7 +208,7 @@ if [[ -r $HUB_ENV ]]; then
   for tool in search_memory get_memory gmail_search calendar_events list_connected_tools; do
     api PATCH "/connections/$conn/tools/$tool" '{"enabled":true,"requiresApproval":false}' >/dev/null
   done
-  echo "brain: claude and agy MCP in ${#ALL[@]} computers, Chief connection $conn"
+  echo "brain: claude MCP in ${#ALL[@]} computers, Chief connection $conn"
 else
   echo "brain: $HUB_ENV not readable, skipped (install deploy/founderos-hub-http.service first)"
 fi

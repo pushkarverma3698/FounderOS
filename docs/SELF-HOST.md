@@ -151,7 +151,7 @@ failing step. A rejected token or a model key without credit shows up there too.
 
 ## Known limits
 
-1. The `agy-login` and `fos-job` systemd units keep `/opt/founderos` and `/home/founderos` paths. With a
+1. The `fos-job` systemd units keep `/opt/founderos` and `/home/founderos` paths. With a
    non-default `FOUNDEROS_DIR`, the daemons part will not work until you edit them.
 2. Skipping the founder seed means the profile rows are empty. You fill in your own context by telling
    the bot, or with `scripts/seed-founder-context.ts` as a template.

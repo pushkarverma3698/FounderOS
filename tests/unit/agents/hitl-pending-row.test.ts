@@ -26,8 +26,8 @@ vi.mock("../../../src/db/queries.js", () => ({
 
 const { hitlGate } = await import("../../../src/infra/hitl.js");
 
-const A = { action: "dispatch_antigravity", title: "Dispatch A?", summary: "a", preview: "a", args: { n: 1 } };
-const B = { action: "dispatch_antigravity", title: "Dispatch B?", summary: "b", preview: "b", args: { n: 2 } };
+const A = { action: "dispatch_task", title: "Dispatch A?", summary: "a", preview: "a", args: { n: 1 } };
+const B = { action: "dispatch_task", title: "Dispatch B?", summary: "b", preview: "b", args: { n: 2 } };
 const config = { configurable: { thread_id: "turicks:1" } };
 
 beforeEach(() => {

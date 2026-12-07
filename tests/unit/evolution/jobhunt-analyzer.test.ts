@@ -5,7 +5,7 @@
  *
  * THE FAILURES THESE GUARD AGAINST.
  *  · A FALSE ISSUE. This analyzer feeds an unattended loop that files GitHub
- *    issues and spends a paid Antigravity run per claim. The negatives here
+ *    issues and spends a paid builder run per claim. The negatives here
  *    (weekend lull, rate-limited platform, sweeps that never ran, an employer's
  *    own domain) are the tests that keep it from crying wolf.
  *  · A SILENT SENSOR. Empty input must produce nothing, never a finding computed
