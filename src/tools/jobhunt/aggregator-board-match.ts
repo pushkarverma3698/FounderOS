@@ -12,7 +12,8 @@ import type { FreeBoard } from "./free-boards.js";
 import { extractBoardToken } from "./board-token.js";
 import type { FreeCandidate } from "./free-ats-source.js";
 
-const LEGAL_SUFFIX = /\b(?:inc|llc|ltd|limited|gmbh|bv|b v|nv|n v|ag|sa|plc|corp|corporation|co|company|holding|holdings|group)\b/g;
+// Legal forms of one entity only. "group", "holding", "co" and "company" name different companies ("Mercury Group" is not "Mercury Inc"), so they stay (T-70).
+const LEGAL_SUFFIX = /\b(?:inc|llc|ltd|limited|gmbh|bv|b v|nv|n v|ag|sa|plc|corp|corporation)\b/g;
 const MAX_BOARDS = 3;
 
 export type BoardFetchLike = (board: FreeBoard) => Promise<{ readonly ok: boolean; readonly candidates?: readonly FreeCandidate[] }>;
