@@ -88,6 +88,28 @@ describe("fact-sheet-only answers", () => {
   });
 });
 
+describe("T-76: learn phrases only mean the referral question", () => {
+  it.each(["Where did you learn to code?", "How did you learn to program?", "Where did you learn Python?"])("%s is not a referral question", (label) => {
+    expect(lookupLearnedAnswer(label, undefined, {} as ApplyProfile)).toBeNull();
+    expect(one(field(label), empty).kind).toBe("ask");
+  });
+
+  it.each(["How did you learn about this job?", "Where did you learn about this position?", "How did you learn about us?"])("%s still gets the default", (label) => {
+    expect(out(one(field(label), empty))).toBe("Company website");
+  });
+});
+
+describe("T-76: learn phrases only mean the referral question", () => {
+  it.each(["Where did you learn to code?", "How did you learn to program?", "Where did you learn Python?"])("%s is not a referral question", (label) => {
+    expect(lookupLearnedAnswer(label, undefined, {} as ApplyProfile)).toBeNull();
+    expect(one(field(label), empty).kind).toBe("ask");
+  });
+
+  it.each(["How did you learn about this job?", "Where did you learn about this position?", "How did you learn about us?"])("%s still gets the default", (label) => {
+    expect(out(one(field(label), empty))).toBe("Company website");
+  });
+});
+
 describe("review findings on PR 1465", () => {
   it("the referral default never fires on the bare word source", () => {
     expect(lookupLearnedAnswer("Which source control system do you use?", undefined, {} as ApplyProfile)).toBeNull();
