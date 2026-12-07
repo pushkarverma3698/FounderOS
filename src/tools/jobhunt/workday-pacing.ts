@@ -78,14 +78,16 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
     nextAt = at + gap;
     for (let wait = at - now(); wait > 0; wait = Math.max(at, cooldownUntil) - now()) {
       await sleep(wait);
+      if (trippedAll) throw new WorkdayPausedError(); // a 429 landed while this request waited its turn
       if (Math.max(at, cooldownUntil) > budgetEnd) throw new PacingBudgetError();
     }
   }
 
   function limited(retryAfterMs: number | undefined, tenant: string | undefined): void {
-    // #1387 / T-47: a 429 ends that tenant for this sweep; other tenants keep going, backoff lives across sweeps
-    if (tenant === undefined) trippedAll = true;
-    else trippedSet.add(tenant);
+    // T-47: Workday limits per caller IP across all tenants (prod: 39 of 40 boards 429ed every sweep while
+    // per-tenant pausing let the rest keep hitting a hot limiter). The first 429 ends Workday for the sweep.
+    trippedAll = true;
+    if (tenant !== undefined) trippedSet.add(tenant);
     const t = now();
     if (t < cooldownUntil) return; // already cooling down for this burst
     gap = Math.min(gap * 2, opts.maxGapMs);
@@ -120,10 +122,10 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
   };
 }
 
-/** ~3 request starts per second at rest; backs off to one per 4 s under 429s. */
+/** one request start per 2.5 s at rest (T-47: 300 ms tripped the per-IP limit after ~5 requests); backs off to one per 8 s. */
 export const workdayGate: RequestGate = createRequestGate({
-  baseGapMs: 300,
-  maxGapMs: 4_000,
+  baseGapMs: 2_500,
+  maxGapMs: 8_000,
   maxCooldownMs: 30_000,
   budgetMs: 15 * 60_000, // half the 30-minute sweep slot; later requests fail fast
 });
@@ -138,8 +140,8 @@ export function attemptsFor(ats: FreeAts, base: number): number {
   return ats === "workday" ? base + 2 : base;
 }
 
-/** Boards fetched per sweep, round-robin: 48 sweeps a day cover ~390 boards many times over. */
-export const WORKDAY_BOARDS_PER_SWEEP = 40;
+/** Boards picked per sweep, round-robin. Few and slow: the per-IP limit passed ~5-8 requests, then 429ed (T-47). */
+export const WORKDAY_BOARDS_PER_SWEEP = 10;
 /**
  * T-40: first probe one sweep slot after a 429, doubling to a 2 h cap (was 1 h to 12 h). The old
  * ladder spent most of a day paused: 395 boards at 40 per sweep need ~10 clean sweeps, so every
@@ -178,6 +180,11 @@ export function selectWorkdayBoards<T extends { readonly ats: FreeAts; readonly 
   }
   cursor += scanned;
   return [...rest, ...picked];
+}
+
+/** Boards picked but never asked (a 429 stopped the sweep) go back to the front of the rotation. */
+export function rewindWorkdayCursor(unasked: number): void {
+  cursor = Math.max(0, cursor - unasked);
 }
 
 /** After a sweep: a tenant that 429ed doubles its own backoff; one fetched cleanly clears it. */

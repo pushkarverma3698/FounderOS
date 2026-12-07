@@ -32,7 +32,7 @@ import { describeSkips, getLastRegistrySkips, type FreeAts, type FreeBoard } fro
 import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
 import { fetchedKeys } from "./workday-coverage.js";
-import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, workdayTenant } from "./workday-pacing.js";
+import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, rewindWorkdayCursor, workdayTenant } from "./workday-pacing.js";
 import { buildPlatformHealth, type PlatformHealth } from "./platform-health.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
@@ -334,8 +334,8 @@ export async function sweepBoards(
   const deferredResults = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG);
   const deferred = deferredResults.length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
-  finishWorkdaySweep(workdayGate.trippedTenants(), wdKeys.map(workdayTenant));
-
+  finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-47: per-IP limit, so no tenant backoff
+  rewindWorkdayCursor(deferred); // boards the 429 kept from asking lead the next sweep
   const platformHealth = buildPlatformHealth(boards, plan.skipped, results, deferredResults);
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
