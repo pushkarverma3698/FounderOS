@@ -1,7 +1,7 @@
 /**
  * deploy/opendots/setup-dots.sh against a fake owner API (curl), docker and crontab. No network.
  * 2026-10-13 (founder: "simplify the setup"): the GitHub-label pipeline (team-shift, chief-run, shift-cron,
- * shift-notify) is retired. Every Dot leads claude/agy in its own computer through run-bg; recurring work uses the app's
+ * shift-notify) is retired. Every Dot leads claude in its own computer through run-bg; recurring work uses the app's
  * own scheduled tasks. A rerun removes the pipeline's cron lines and cancels its shift tasks.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -64,14 +64,14 @@ const shiftTask = (role: string, status = "paused"): Task =>
 
 describe("setup-dots.sh", () => {
   // Audit 2026-10-13: Dots did paid tools' work by hand (164 shell calls for one Reviewer request), reported checks
-  // they never ran, and deflected to the Chief. Every prompt leads claude/agy through run-bg and demands evidence.
+  // they never ran, and deflected to the Chief. Every prompt leads claude through run-bg and demands evidence.
   it("gives every Dot a delegate-first, research-first prompt within 2000 characters and no retired command", () => {
     const r = setup([], [["DevOps", "d"]]);
     expect(r.status, r.out).toBe(0);
     for (const id of ["chief", "b", "a", "r", "d"]) {
       const prompt = instructions(r.calls, id);
       expect([...prompt].length, id).toBeLessThanOrEqual(2000);
-      for (const s of ["claude -p", "run-bg start", "run-bg wait", "timeoutMs 60000", "agy", "NOT VERIFIED", "another Dot", "already exists"])
+      for (const s of ["claude -p", "run-bg start", "run-bg wait", "timeoutMs 60000", "NOT VERIFIED", "another Dot", "already exists"])
         expect(prompt, `${id}: ${s}`).toContain(s);
       expect(prompt, id).not.toMatch(/team-shift|chief-run|SHIFT/);
     }
@@ -99,7 +99,7 @@ describe("setup-dots.sh", () => {
     expect(unpacks.map((l) => l.split(" ")[4])).toEqual(["opendots-computer-a", "opendots-computer-r", "opendots-computer-chief", "opendots-computer-d"]);
     for (const p of packs) {
       expect(p).toContain("opendots-computer-b ");
-      expect(p).toContain(".gemini/antigravity-cli/antigravity-oauth-token");
+      expect(p).toContain(".claude-token");
     }
     expect(r.docker.some((l) => l.includes("team-repos"))).toBe(false);
   });
@@ -157,10 +157,7 @@ describe("setup-dots.sh", () => {
     expect(r.calls.some((c) => c.includes('"name":"DevOps"'))).toBe(false);
   });
 
-  // 2026-10-13: claude had the brain over HTTP in every computer, agy had none, and the Builder's agy still held the
-  // laptop-era stdio entry (node /opt/agent-rules/brain-mcp.mjs) that cannot start there. agy's format, checked in a
-  // computer: `agy mcp add --header "K: V" <name> <url>` writes {serverUrl, headers} to ~/.gemini/config/mcp_config.json.
-  describe("brain MCP for agy", () => {
+  describe("brain MCP", () => {
     const BRAIN = "brain-token-not-for-output";
     const FULL = "full-token-not-for-output";
     const hub = () => {
@@ -169,14 +166,10 @@ describe("setup-dots.sh", () => {
       return path;
     };
 
-    it("replaces agy's old brain entry with the HTTP hub in every computer, the way claude gets it", () => {
+    it("adds the HTTP hub as claude's brain MCP in every computer", () => {
       const r = setup([], [["DevOps", "d"]], hub());
       expect(r.status, r.out).toBe(0);
-      const script = r.docker.join("\n");
-      // The dead stdio entry goes first; `agy mcp add` then writes the HTTP server and its bearer header.
-      expect(script).toContain("agy mcp remove turicks-brain");
-      expect(script.indexOf("agy mcp add")).toBeGreaterThan(script.indexOf("agy mcp remove turicks-brain"));
-      expect(script).toContain('--header "Authorization: Bearer $t" turicks-brain "$HUB_URL"');
+      expect(r.docker.join("\n")).toContain("claude mcp add-json -s user turicks-brain");
       // One token delivery per computer (chief, b, a, r, d), over stdin.
       expect(r.hubStdin.trim().split("\n")).toEqual(Array(5).fill(BRAIN));
     });
@@ -189,7 +182,7 @@ describe("setup-dots.sh", () => {
         expect(r.out).not.toContain(t);
       }
       expect(r.hubStdin).not.toContain(FULL);
-      expect(r.out).toContain("brain: claude and agy MCP in 5 computers");
+      expect(r.out).toContain("brain: claude MCP in 5 computers");
     });
 
     it("fails the run, naming the computer, when a brain MCP cannot be added", () => {

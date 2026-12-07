@@ -2,7 +2,7 @@
  * pnpm branch:new <type> <slug>
  * =============================
  * Cuts a work branch from FETCHED origin/main, named to the grammar in
- * docs/antigravity/BRANCHING-STRATEGY.md, in one command:
+ * docs/process/BRANCHING-STRATEGY.md, in one command:
  *
  *   git fetch origin main
  *   git switch -c <prefix>/<type>-<slug> --no-track origin/main      (or <type>/<slug>)
@@ -12,7 +12,7 @@
  * PRs. This never reads local `main`: it fetches first, branches from `origin/main`, and if the
  * fetch fails it stops rather than fall back to whatever `origin/main` last was.
  *
- * The prefix comes from $AGENT_PREFIX (`claude`, `cursor` or `antigravity`); unset gives a human's
+ * The prefix comes from $AGENT_PREFIX (`claude` or `cursor`); unset gives a human's
  * `<type>/<slug>`. The grammar is scripts/verify-branch-name.sh's (a test runs both over the same
  * names): type from the list, slug of 2+ lowercase words, whole name at most 60 characters.
  * On top of that it refuses a harness codename (`sweet-pike-6b0c3c`), which the verifier lets
@@ -33,13 +33,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** Kept identical to TYPES / AGENTS / MAX_LEN in scripts/verify-branch-name.sh; a test compares them. */
 export const BRANCH_TYPES = ["feat", "fix", "hotfix", "chore", "docs", "refactor", "test"] as const;
-export const AGENT_PREFIXES = ["claude", "cursor", "antigravity"] as const;
+export const AGENT_PREFIXES = ["claude", "cursor"] as const;
 export const MAX_BRANCH_LENGTH = 60;
 
 /** A network call that has not answered by now is not going to. */
 const NETWORK_TIMEOUT_MS = 60_000;
 
-const CODENAME_DOC = 'docs/antigravity/BRANCHING-STRATEGY.md, "The banned shape: harness codenames"';
+const CODENAME_DOC = 'docs/process/BRANCHING-STRATEGY.md, "The banned shape: harness codenames"';
 
 const quote = (text: string): string => JSON.stringify(text);
 
@@ -115,7 +115,7 @@ export function validateBranchRequest(request: {
 }
 
 const LEGAL_SHAPES = [
-  "Legal shapes (docs/antigravity/BRANCHING-STRATEGY.md § Naming grammar):",
+  "Legal shapes (docs/process/BRANCHING-STRATEGY.md § Naming grammar):",
   `  <type>/<slug>            with AGENT_PREFIX unset;  type = ${BRANCH_TYPES.join("|")}`,
   `  <agent>/<type>-<slug>    with AGENT_PREFIX set;    agent = ${AGENT_PREFIXES.join("|")}`,
 ];

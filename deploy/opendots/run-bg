@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OpenDots kills a shell command after 70s. Long work (claude -p, agy) runs here instead:
+# OpenDots kills a shell command after 70s. Long work (claude -p) runs here instead:
 #   run-bg start <name> <command...>   start detached in tmux, output to /workspace/runs/<name>.log
 #   run-bg status <name>               running | exit=<code>, plus the last 20 lines
 #   run-bg wait <name>                 block up to 55 s (fits a 60 s shell call), returning as soon as it ends; same output as status

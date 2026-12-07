@@ -1,11 +1,11 @@
 # Engineering rules for the OpenDots computers
 
-This file is installed as `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` (HOME=/workspace) in every Dot's
+This file is installed as `~/.claude/CLAUDE.md` (HOME=/workspace) in every Dot's
 computer by `deploy/opendots/setup-dots.sh`, from `deploy/opendots/home/` in the FounderOS repo. Edit it there;
 a hand edit in a computer is overwritten on the next run. It is the founder's laptop `~/.agents/AGENTS.md` minus
 what only exists on the laptop.
 
-A repo's own instructions (CLAUDE.md / AGENTS.md / GEMINI.md, CI rules) win over this file for that repo. The brief
+A repo's own instructions (CLAUDE.md / AGENTS.md, CI rules) win over this file for that repo. The brief
 the Dot gave you wins over both on what you may do in this run.
 
 ## Where you are

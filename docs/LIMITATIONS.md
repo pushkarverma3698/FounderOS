@@ -96,7 +96,6 @@ row ever written has all three NULL.
 
 No plumbing is needed — `TurnRecord.received_at` is already in kernel state.
 
-- **In flight:** brief `docs/antigravity/AG-008-turn-latency-percentiles.md`.
 
 ## A2. Cost is attributable to a day, not a task — **HIGH**
 
@@ -110,7 +109,6 @@ ledger.
 Daily spend and budget caps work correctly. "What does a job screen cost versus
 a research task" does not.
 
-- **In flight:** brief `docs/antigravity/AG-009-cost-attribution.md`.
 
 ## A3. No retrieval evaluation — **RESOLVED 2026-08-27**
 
@@ -120,8 +118,8 @@ across four lanes (`src/eval/retrieval-golden.ts`, `retrieval-scoring.ts`,
 run: hybrid 97.3% recall@5 / 0.855 MRR, beating vector-only and keyword-only by
 25–33 points on the harder (disjoint) query slice — see
 [docs/EVAL.md §4](EVAL.md) for the full ablation and why reranking is measured
-and off by default rather than untested and on. Brief:
-`docs/antigravity/AG-010-retrieval-eval-harness.md`.
+and off by default rather than untested and on. 
+Brief removed (see git history).
 
 Retrieval *failure* is handled well (keyword fallback with a visible
 "Semantic search unavailable" banner; `src/infra/rag-optimization-sweep.ts`
@@ -155,7 +153,6 @@ never blocks the founder. It has **one caller** — `judgeOutbound` from
 It never sees an answer given to the founder. The mechanism is built and pointed
 somewhere narrow.
 
-- **In flight:** brief `docs/antigravity/AG-011-answer-quality-judge.md`.
 
 ## A6. Inline guardrails exist; async evaluation does not — **MEDIUM**
 

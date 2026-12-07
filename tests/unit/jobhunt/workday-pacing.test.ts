@@ -46,7 +46,7 @@ describe("workday pacing", () => {
 
     expect(rateLimited).toBe(0);
     expect(sweep.failures).toEqual([]);
-    expect(sweep.boardsPolled).toBe(40);
+    expect(sweep.boardsPolled).toBe(10); // WORKDAY_BOARDS_PER_SWEEP
   });
 });
 
@@ -87,7 +87,38 @@ describe("#1387 cross-sweep rotation and backoff", () => {
     expect(fetched.size).toBe(390);
   });
 
-  it("a 429 ends that tenant for the sweep (no retries, no double ask) and the next sweep moves on to other boards (T-47)", async () => {
+  it("per-IP limiter (T-47): a day of 48 sweeps fetches >= 316 distinct boards of 392 and stops at the first 429", async () => {
+    // stub limiter: >= 8 request starts (refused ones count) inside 5 minutes means 429, for every tenant
+    const W = 5 * 60_000;
+    const starts: number[] = [];
+    const fetched = new Set<string>();
+    let worstRefused = 0;
+    let refused = 0;
+    mockFetch.mockImplementation(async (url: string) => {
+      const t = Date.now();
+      while (starts.length && starts[0]! <= t - W) starts.shift();
+      const hot = starts.length >= 8;
+      starts.push(t);
+      if (hot) { refused++; return reply429(); }
+      fetched.add(String(url));
+      return reply200();
+    });
+    resetWorkdayRotation();
+    const boards = Array.from({ length: 392 }, (_, i) => wdBoard(i));
+    for (let s = 0; s < 48; s++) {
+      const t0 = Date.now();
+      refused = 0;
+      const run = sweepBoards(boards);
+      await vi.runAllTimersAsync();
+      await run;
+      worstRefused = Math.max(worstRefused, refused);
+      vi.setSystemTime(t0 + SLOT_MS);
+    }
+    expect(worstRefused).toBeLessThanOrEqual(1);
+    expect(fetched.size).toBeGreaterThanOrEqual(316);
+  });
+
+  it("the first 429 ends Workday for the sweep (no retries, no double ask) and the next sweep moves on to other boards (T-47)", async () => {
     resetWorkdayRotation();
     mockFetch.mockImplementation(async () => reply429());
     const boards = Array.from({ length: 200 }, (_, i) => wdBoard(i));
@@ -96,7 +127,7 @@ describe("#1387 cross-sweep rotation and backoff", () => {
     await vi.runAllTimersAsync();
     const sweep = await first;
     const firstUrls = urls();
-    expect(firstUrls.length).toBe(40); // every board is its own tenant: asked once each, no retries
+    expect(firstUrls.length).toBe(1); // Workday limits per IP: the first 429 ends Workday for the sweep, no retries
     expect(sweep.failures.join()).not.toContain("budget spent");
 
     mockFetch.mockClear();
