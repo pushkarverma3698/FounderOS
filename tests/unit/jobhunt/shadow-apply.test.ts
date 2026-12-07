@@ -158,7 +158,7 @@ describe("aggregator rows (T-17)", () => {
     const setUrl = vi.fn(async () => undefined);
     const { d, prepare, record } = deps({ p1: [mk("r1", ARB)] }, { resolveUrl, setUrl });
     const out = await runShadowApply(d, ON);
-    expect(setUrl).toHaveBeenCalledWith("r1", "https://jobs.lever.co/acme/123");
+    expect(setUrl).toHaveBeenCalledWith("r1", "https://jobs.lever.co/acme/123", "resolved to jobs.lever.co");
     expect(prepare.mock.calls[0]?.[0]).toBe("https://jobs.lever.co/acme/123");
     expect(record).toHaveBeenCalledTimes(1);
     expect(out.resolved).toBe(1);
@@ -189,7 +189,7 @@ describe("aggregator rows (T-17)", () => {
     const recordDropped = vi.fn(async (_id: string, _p: string) => undefined);
     const { d } = deps({ p1: [mk("h1", HIM)] }, { resolveUrl: async (u) => u, recordDropped });
     await runShadowApply(d, ON);
-    expect(recordDropped).toHaveBeenCalledWith("h1", "p1");
+    expect(recordDropped).toHaveBeenCalledWith("h1", "p1", "no employer link");
     const failing = deps({ p1: [mk("h2", HIM)] }, { resolveUrl: async (u) => u, recordDropped: async () => { throw new Error("db"); } });
     const out = await runShadowApply(failing.d, ON);
     expect(out.dropped).toBe(1);
@@ -258,5 +258,26 @@ describe("aggregator rows (T-17)", () => {
     const { d, prepare } = deps({ p1: [mk("r1", ARB), mk("r2", HIM), mk("d1", "https://jobs.lever.co/a/1")] }, { claim, record, resolveUrl: async (u) => u });
     await expect(runShadowApply(d, ON)).resolves.toBeDefined();
     expect(prepare).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("T-58 resolveRow outcome", () => {
+  const HIM2 = "https://himalayas.app/companies/x/jobs/y";
+  it("a name-resolved row is prepared on the employer URL", async () => {
+    const setUrl = vi.fn(async () => undefined);
+    const resolveRow = vi.fn(async () => ({ url: "https://jobs.lever.co/acme/1", outcome: "resolved to jobs.lever.co" }));
+    const { d, prepare } = deps({ p1: [mk("h1", HIM2)] }, { resolveRow, setUrl });
+    const out = await runShadowApply(d, { SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(out.resolved).toBe(1);
+    expect(setUrl).toHaveBeenCalledWith("h1", "https://jobs.lever.co/acme/1", "resolved to jobs.lever.co");
+    expect(prepare).toHaveBeenCalled();
+  });
+  it("a dropped row records the per-row outcome in its reason and audit", async () => {
+    const recordDropped = vi.fn(async () => undefined);
+    const resolveRow = vi.fn(async () => ({ url: null, outcome: "blocked 403; no board match" }));
+    const { d, record } = deps({ p1: [mk("h1", HIM2)] }, { resolveRow, recordDropped });
+    await runShadowApply(d, { SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(String((record.mock.calls[0] as unknown[])[1] && JSON.stringify((record.mock.calls[0] as unknown[])[1]))).toMatch(/blocked 403; no board match/);
+    expect(recordDropped).toHaveBeenCalledWith("h1", "p1", "blocked 403; no board match");
   });
 });

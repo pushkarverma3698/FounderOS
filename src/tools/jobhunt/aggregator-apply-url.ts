@@ -67,9 +67,14 @@ function applyPath(url: string): string {
   return u.toString();
 }
 
-/** The employer's form URL, or `url` unchanged when it is not Arbeitnow or the redirect is missing. */
-export async function resolveEmployerApplyUrl(url: string, fetchImpl: FetchLike = fetch): Promise<string> {
-  if (!isArbeitnowUrl(url) && !isHimalayasUrl(url)) return url;
+export type RedirectOutcome =
+  | { readonly url: string; readonly outcome: "redirect" | "not aggregator" }
+  | { readonly url: string; readonly outcome: "blocked"; readonly status: number }
+  | { readonly url: string; readonly outcome: "no redirect" | "unreachable" };
+
+/** Same attempt as `resolveEmployerApplyUrl`, with why it failed: a 403/429 (the VPS IP is blocked) reads differently from a page with no employer link (T-58). */
+export async function resolveEmployerApplyDetailed(url: string, fetchImpl: FetchLike = fetch): Promise<RedirectOutcome> {
+  if (!isArbeitnowUrl(url) && !isHimalayasUrl(url)) return { url, outcome: "not aggregator" };
   let response: Response;
   try {
     response = await fetchImpl(applyPath(url), {
@@ -79,10 +84,16 @@ export async function resolveEmployerApplyUrl(url: string, fetchImpl: FetchLike 
     });
   } catch {
     // allow-failopen: the stored Arbeitnow URL stays usable as a link; the row reads unsupported.
-    return url;
+    return { url, outcome: "unreachable" };
   }
-  if (response.status < 300 || response.status >= 400) return url;
+  if (response.status === 403 || response.status === 429) return { url, outcome: "blocked", status: response.status };
+  if (response.status < 300 || response.status >= 400) return { url, outcome: "no redirect" };
   const location = response.headers.get("location") ?? "";
-  if (!/^https?:\/\//i.test(location) || isArbeitnowUrl(location) || isHimalayasUrl(location)) return url;
-  return location;
+  if (!/^https?:\/\//i.test(location) || isArbeitnowUrl(location) || isHimalayasUrl(location)) return { url, outcome: "no redirect" };
+  return { url: location, outcome: "redirect" };
+}
+
+/** The employer's form URL, or `url` unchanged when it is not Arbeitnow or the redirect is missing. */
+export async function resolveEmployerApplyUrl(url: string, fetchImpl: FetchLike = fetch): Promise<string> {
+  return (await resolveEmployerApplyDetailed(url, fetchImpl)).url;
 }
