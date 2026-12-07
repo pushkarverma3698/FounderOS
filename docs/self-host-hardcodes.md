@@ -26,7 +26,6 @@ table or a design change).
 | 4 | `deploy/agent-dispatch:115` | `DEFAULT_REPOS` in the dispatch daemon | Daemon polls the founder's repos; `ISSUE_REPOS` adds yours but the defaults stay | Default to empty and require `ISSUE_REPOS`. S |
 | 5 | `src/core/config.ts:142` | `SELF_IMPROVE_ISSUE_REPO` default `pushkarverma3698/FounderOS` | Self-improvement issues are filed in the founder's repo | Env override exists. Make the default empty and fail loud when the feature is on. Not done here: it needs a check of prod's `.env` first. S |
 | 6 | `src/agents/agent-tools/engineering.ts:186,207` | Owner login in tool defaults | Engineering tool defaults to the founder's account | Read the owner from `GITHUB_OWNER` or from the token's user. S |
-| 7 | `src/agents/agent-tools/antigravity.ts:270`, `antigravity-followup.ts:35`, `src/tools/dispatch-antigravity.ts:261` | Owner login in agent dispatch | Agent PR lookups and follow-ups target the founder's namespace | Same source as row 6. S |
 | 8 | `src/agents/agent-tools/project-repo.ts:37` | Owner login when creating a project repo | New repos are created under the founder's login | Same source as row 6. S |
 | 9 | `src/agents/prompts/engineering.ts:21,50` | Owner login inside the engineering prompt | The model is told the founder's repos are yours | Template the prompt from config. M |
 | 10 | `src/tools/browser/app-recipes.ts:111,163` | Oplify and sandbox repo names in QA recipes | Browser QA recipes only know the founder's apps | Move recipes to a per-install file. M |
@@ -74,8 +73,7 @@ table or a design change).
 | 37 | `src/core/data-root.ts:13` | `DEFAULT_DATA_ROOT=/opt/founderos-data` | Env override exists (`FOUNDEROS_DATA_ROOT`); install.sh sets it | None. |
 | 38 | `src/tools/jobhunt/free-boards-discovered.ts:30` | `/opt/founderos-data/free-ats-discovered.csv` as a literal | Ignores `FOUNDEROS_DATA_ROOT` | Build the path from the data root. S |
 | 39 | `src/infra/google-mailboxes.ts:23`, `src/tools/claude-code-git-guard.ts:183`, `src/core/accounts.ts:126`, `src/gateway/login/adapters/google.ts:40` | `HOME` fallback `/home/founderos` | Wrong only when `HOME` is unset; systemd sets it | None. |
-| 40 | `deploy/systemd/agy-login.*`, `fos-job*`, `deploy/lib/evidence-card.sh:17`, `deploy/lib/executor-prompt.sh:25`, `deploy/job-run`, `deploy/vps-daemons/pr-brain:921`, `scripts/apply-prod-env-overrides.sh` | `/opt/founderos`, `/home/founderos`, users `founderos` and `antigravity` | `install.sh` renders `founderos.service` for your paths. The agy-login and fos-job units keep the founder's paths and users | Render the remaining units the way `founderos.service` is rendered. M |
-| 41 | `src/tools/dispatch-antigravity.ts:87` | `/opt/founderos` in the agent brief text | Cosmetic | Template. S |
+| 40 | `fos-job*`, `deploy/lib/evidence-card.sh:17`, `deploy/lib/executor-prompt.sh:25`, `deploy/job-run`, `scripts/apply-prod-env-overrides.sh` | `/opt/founderos`, `/home/founderos`, user `founderos` | `install.sh` renders `founderos.service` for your paths. The fos-job units keep the founder's paths and users | Render the remaining units the way `founderos.service` is rendered. M |
 
 Total: 41 inventory rows (some cover several lines).
 

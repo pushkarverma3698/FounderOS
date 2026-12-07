@@ -1,8 +1,8 @@
 # FounderOS — agent instructions
 
 Generic rules (roles, Lite/Full, evidence, git, brain, writing style) live in `~/.agents/AGENTS.md`. This file is what is true of this repo.
-Canonical copy: `CLAUDE.md` imports it, `GEMINI.md` points here. Repo precedence: founder in chat > CI (`scripts/verify-architecture.ts`) >
-`docs/antigravity/STANDARDS.md` (binding: how code is written; read it before the first edit) > this file > reference. A rule CI does not enforce is a convention.
+Canonical copy: `CLAUDE.md` imports it. Repo precedence: founder in chat > CI (`scripts/verify-architecture.ts`) >
+`docs/process/STANDARDS.md` (binding: how code is written; read it before the first edit) > this file > reference. A rule CI does not enforce is a convention.
 
 Brain project tag: `founderos`.
 
@@ -28,7 +28,7 @@ A bad `TELEGRAM_BOT_TOKEN` makes the process exit about 1s after boot. `pnpm tes
 - Flow: work branch → `beta` → `main`. Cut from fresh `origin/main`, open a draft PR to `beta`, merge `origin/beta` in before pushing. Never commit to `main`.
 - Promotion: `git checkout -B chore/promote-<slug> origin/main && git merge origin/beta`; merge with `gh pr merge --merge`, never `--squash`. Merge to `main` only on green CI (both required checks).
 - Deploy: `deploy.yml` runs after CI passes on `main`. Confirm prod moved with `ssh founderos-vps 'systemctl show founderos -p ActiveEnterTimestamp'`, not `git rev-parse HEAD`.
-- Branch names: `docs/antigravity/BRANCHING-STRATEGY.md` § "Naming grammar" (`<type>/<slug>`); `pnpm verify:branch`. Rename a harness codename before the first push. Ladder: `docs/process/BRANCH-MODEL.md`.
+- Branch names: `docs/process/BRANCHING-STRATEGY.md` § "Naming grammar" (`<type>/<slug>`); `pnpm verify:branch`. Rename a harness codename before the first push. Ladder: `docs/process/BRANCH-MODEL.md`.
 
 ## Rules CI enforces
 1. Tombstones: deleted modules (`src/kernel`, `kernel-boot.ts`, `kernel-run.ts`, office-run, pre-router…) fail if re-created — `verify-architecture.ts`; `tests/unit/jobs/jobs-entry.test.ts` fails if a kernel import returns.
@@ -70,11 +70,10 @@ src/db/ schema + queries, rag-*    src/mcp/ brain hub    src/core/ config    vid
 ## Read on demand
 | Task touches | Read first |
 |---|---|
-| Any code | `docs/antigravity/STANDARDS.md` |
+| Any code | `docs/process/STANDARDS.md` |
 | New tool | `docs/rules/TOOL-STANDARDS.md`, `TOOL-INTEGRATION-PLAYBOOK.md` |
 | Tests | `docs/rules/TESTING-RULES.md`, `TEST-PYRAMID.md` |
 | Reviewing a PR | `docs/rules/CODE-REVIEW-CHECKLIST.md` |
-| Dispatching to Antigravity | `docs/antigravity/README.md` § "Before you dispatch" |
 | Why a rule exists | `docs/rules/CLAUDE-RULES-RATIONALE.md` |
 | Deploy, scripts, infra | `.claude/rules/prod-vps.md` |
 | Models, `src/agents`, eval | `.claude/rules/model-policy.md` |

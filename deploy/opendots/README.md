@@ -2,8 +2,8 @@
 
 CopilotKit OpenDots (pinned `625452e`) runs in Docker under `/opt/opendots/app`, on `127.0.0.1:4310`.
 Five Dots work like employees: Chief of Staff, Architect, Builder, Reviewer, DevOps. Each has its own computer
-(`opendots-computer-turicks:1`: the pinned OpenBot computer plus `claude`, `agy`, `gh`, git, Postgres, Redis,
-Playwright, `run-bg`, `dot-login`, `dot-task`, `team-services`) and leads claude and agy there. Plan and decisions:
+(`opendots-computer-turicks:1`: the pinned OpenBot computer plus `claude`, `gh`, git, Postgres, Redis,
+Playwright, `run-bg`, `dot-login`, `dot-task`, `team-services`) and leads claude there. Plan and decisions:
 `docs/plans/2026-10-10-opendots-migration.md`.
 
 Use what OpenDots already has before adding a script here: Spaces and pages, Specialist Dots, computers,
@@ -18,14 +18,14 @@ on top of those and was removed on 2026-10-13; CI fails if those files come back
 | `computer.Dockerfile` | Each Dot's computer image |
 | `compose.turicks.yml` | Points the supervisor at that image |
 | `setup-dots.sh` | Creates or updates the Dots: prompts, computer permissions, logins (copied from the Builder), helpers, `home/`, local rules, brain MCP. Idempotent |
-| `home/` | Every computer's employee setup: `CLAUDE.md` (the laptop's engineering rules minus laptop-only lines) as `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md`, and the skills `production-ready`, `pr-adversary`, `systematic-debugging`, `no-ai-slop` for claude and agy. Edit here, not in a computer |
+| `home/` | Every computer's employee setup: `CLAUDE.md` (the laptop's engineering rules minus laptop-only lines) as `~/.claude/CLAUDE.md`, and the skills `production-ready`, `pr-adversary`, `systematic-debugging`, `no-ai-slop` for claude. Edit here, not in a computer |
 | `run-bg` | Long commands past the 70 s shell limit: `run-bg start <name> claude -p "..."`, then `run-bg wait <name>` (up to 55 s; call it with `timeoutMs` 60000) until `exit=` |
-| `dot-login` | Driven from chat: `dot-login <claude\|agy\|gh> start [email]` gives a sign-in link, `finish <code\|url>` installs the login, `logout`, `status` |
+| `dot-login` | Driven from chat: `dot-login <claude\|gh> start [email]` gives a sign-in link, `finish <code\|url>` installs the login, `logout`, `status` |
 | `dot-task` | The app's scheduled tasks from a shell: `dot-task create "<prompt>" --interval <sec>`, `list`, `show`, `run`, `pause`, `cancel`. The app runs one task at a time, so a run queued from a Dot's turn starts after that turn; read its answer later with `show` |
 | `team-services` | Real Postgres 16 (pgvector) and Redis inside a computer for tests, below |
 
 ## How a Dot works
-Each Dot's own model (OpenRouter) is cheap; claude and agy (subscriptions) are the experts. A Dot does cheap reads
+Each Dot's own model (OpenRouter) is cheap; claude (a subscription) is the expert. A Dot does cheap reads
 (`gh`, `git log`) itself, writes a brief to `/workspace/runs/<name>.md`, starts `run-bg start <name> claude -p
 "$(cat ...)"`, waits with `run-bg wait`, checks one key claim, and reports with the command it ran or NOT VERIFIED.
 Before anything new is built, the brief asks what already exists. The shared prompt parts are `TOOLS`, `LEAD` and
@@ -35,7 +35,7 @@ Before anything new is built, the brief asks what already exists. The shared pro
   Everyday "Chief of Staff" page; reads calendar and mail through the brain Connection.
 - **Architect:** plans from claude reading the code, filed as GitHub issues.
 - **Builder:** code changes; claude opens a draft PR to the integration branch.
-- **Reviewer:** `pr-adversary` reviews with tests on real services; agy for a second opinion.
+- **Reviewer:** `pr-adversary` reviews with tests on real services.
 - **DevOps:** servers, uptime, recurring routines as scheduled tasks. Updated only if it exists.
 
 No Dot sends the founder to another Dot. Recurring work is an OpenDots scheduled task (Tasks in the app, or
@@ -61,9 +61,8 @@ Applied by `install.sh` after a clean checkout; it fails loudly if upstream code
 ## Shared brain
 `setup-dots.sh` connects the brain once the host runs `deploy/founderos-hub-http.service` (`src/mcp/hub-http.ts`,
 `/etc/founderos/hub-http.env`, `http://172.21.0.1:3100/mcp`, reachable only from the `opendots-computers` network):
-- claude and agy in every computer get the `turicks-brain` MCP with the **brain-only** token: memories, never mail or
-  calendar. agy's entry lives in `~/.gemini/config/mcp_config.json` (`agy mcp list` shows it); a rerun replaces the
-  laptop-era stdio entry the Builder's agy used to carry.
+- claude in every computer gets the `turicks-brain` MCP with the **brain-only** token: memories, never mail or
+  calendar.
 - The Chief Dot gets a `turicks-brain` Connection with the full token (calendar and mail reads), kept in the app's
   SQLite. Reads run on their own; brain writes and `call_connected_tool` stay on Ask first.
 
@@ -76,7 +75,7 @@ Applied by `install.sh` after a clean checkout; it fails loudly if upstream code
    Copy the `CPK_INTELLIGENCE_API_KEY=` and `CPK_TELEMETRY_ID=` lines into `/opt/opendots/app/.env`.
 3. Owner token for the phone login: `ssh founderos-vps 'grep ^OWNER_TOKEN= /opt/opendots/app/.env'`. Move it to the
    phone through a password manager and paste it once. Set Tailscale on the phone to Always-on VPN.
-4. Logins: ask the Builder in chat to run `dot-login claude start` (and `agy`, `gh`), then rerun `setup-dots.sh` to
+4. Logins: ask the Builder in chat to run `dot-login claude start` (and `gh`), then rerun `setup-dots.sh` to
    copy them into the other computers.
 
 ## Operating
@@ -89,7 +88,7 @@ Applied by `install.sh` after a clean checkout; it fails loudly if upstream code
   so it is the source of truth.
 - Rules that stay out of git (the Oplify instructions): keep them on the VPS as `/opt/opendots/local-rules/<owner>.md`
   (`scp ~/Oplify.in/CLAUDE.md founderos-vps:/opt/opendots/local-rules/OplifyMessage.md`) and rerun `setup-dots.sh`.
-  claude and agy read `/workspace/local-rules/<owner>.md` before working in that owner's repos.
+  claude reads `/workspace/local-rules/<owner>.md` before working in that owner's repos.
 - Memory: each computer may use 2 GiB; the VPS has 7.6 GiB with Oplify on it.
 
 **Security (accepted by the founder, 2026-10-13):** computers run repo code as root in a privileged container. That

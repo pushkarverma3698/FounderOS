@@ -76,7 +76,7 @@ export const TOMBSTONES: string[] = [
   "src/infra/providers/google-composio.ts",
   "src/infra/providers/linkedin-composio.ts",
   // The OpenDots GitHub-label pipeline (founder 2026-10-13, "simplify the setup"): a hand-built scheduler, queue and
-  // dispatcher over features OpenDots already has (scheduled tasks, each Dot's computer). Dots lead claude/agy
+  // dispatcher over features OpenDots already has (scheduled tasks, each Dot's computer). Dots lead claude
   // directly through run-bg; recurring work is an OpenDots scheduled task.
   "deploy/opendots/team-shift",
   "deploy/opendots/chief-run",
