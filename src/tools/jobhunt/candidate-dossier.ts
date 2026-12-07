@@ -253,11 +253,18 @@ const SEMANTIC_RULES: ReadonlyArray<{
   },
   {
     name: "referralSource",
-    phrases: ["how did you hear", "where did you hear", "how did you find", "source", "hoe heb je ons gevonden"],
+    phrases: ["how did you hear", "where did you hear", "how did you find", "how did you learn", "where did you learn", "source", "hoe heb je ons gevonden"],
     excludes: ["open source"],
     resolve: (p, d) => p.answers?.referral_source ?? d?.facts["how did you hear about us"] ?? d?.facts["referral source"],
   },
 ];
+
+/** Default answers to "how did you hear about us": LinkedIn where the list has it, else the company website. */
+const REFERRAL_DEFAULTS: readonly string[] = ["LinkedIn", "Company website", "Company careers page", "Careers page", "Corporate website"];
+const isReferralQuestion = (normKey: string): boolean => {
+  const rule = SEMANTIC_RULES.find((r) => r.name === "referralSource")!;
+  return rule.phrases.some((p) => hasPhrase(normKey, p)) && !rule.excludes?.some((p) => hasPhrase(normKey, p)) && !/\bsource code\b/.test(normKey);
+};
 
 /** The last `question_bank` entry for this normalised question: `recordLearnedAnswer` appends the newest. */
 function latestBankEntry(profile: ApplyProfile, normKey: string): { readonly key: string; readonly value: string } | null {
@@ -324,6 +331,12 @@ export function lookupLearnedAnswer(
         }
       }
     }
+  }
+
+  if (!rawAnswer && isReferralQuestion(normKey)) {
+    // Signed-off default (T-55): a stored referral source always wins; this only fills the gap.
+    const chosen = options && options.length > 0 ? REFERRAL_DEFAULTS.map((d) => matchChoiceOption(d, options)).find((o) => o !== null && o !== undefined) : REFERRAL_DEFAULTS[1];
+    return chosen ? { kind: options && options.length > 0 ? "choose" : "value", value: chosen, source: "dossier/profile rule (referralSourceDefault)" } : null;
   }
 
   if (!rawAnswer) return null;
