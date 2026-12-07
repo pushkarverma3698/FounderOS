@@ -112,7 +112,7 @@ it one missing stylesheet reads as two problems.
 
 - **Filing findings as issues.** A `ui-defect` finding kind in `src/evolution/` would ride the
   existing `dispatch-findings.ts` rails (one issue per run, fingerprint dedup, `agent:ready`) to
-  Antigravity with no new dispatch code. Deferred: a `FindingKind` nothing produces is dead code the
+  a builder with no new dispatch code. Deferred: a `FindingKind` nothing produces is dead code the
   dead-code analyzer would rightly flag.
 - **Blocking `deploy_static_site`.** Making the deploy refuse a page `ui_check` calls broken gates
   the thing the client actually opens, rather than the scaffold it descends from. Deferred because

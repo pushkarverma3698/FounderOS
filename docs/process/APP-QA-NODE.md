@@ -9,7 +9,7 @@ scaffolds) and [ISSUE-DRIVEN-CONTRACT.md](ISSUE-DRIVEN-CONTRACT.md) (how a defec
 The loop had seven working arrows and one missing one:
 
 ```
-/task → issue → Antigravity implements → draft PR → pr-brain gates → re-dispatch → verdict → merge
+/task → issue → builder implements → draft PR → pr-brain gates → re-dispatch → verdict → merge
                                                           ▲
                                           nothing here ever STARTED the product
 ```

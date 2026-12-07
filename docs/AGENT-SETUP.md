@@ -16,33 +16,31 @@ on the laptop, which runs 36 PASS/FAIL checks and spends nothing.
 4. **One loop.** A builder opens a draft PR to `beta`. Claude on the VPS reviews it. Cleared FounderOS
    work is merged into `beta`, then promoted to `main`, which deploys.
 5. **Claude runs only on demand.** Nothing on the VPS starts a Claude session unless a PR is waiting
-   for review, and nothing starts Antigravity unless an issue is labelled `agent:ready`.
+   for review.
 
 ## The pieces
 
 | Piece | Where | What starts it | Spends tokens when |
 |---|---|---|---|
-| Claude Code, Codex, Cursor, Gemini CLI, Antigravity | laptop | you | you use them |
+| Claude Code, Codex, Cursor | laptop | you | you use them |
 | FounderOS bot (Telegram, the kernel) | VPS, `founderos.service` | always on | a message or a scheduled job runs a model turn (daily cap: `/budget`) |
 | `pr-brain`: Claude reviews PRs | VPS cron, every 20 min | a PR whose head changed since its last review | once per new PR head, Sonnet, $5 cap |
-| `agent-dispatch`: Antigravity builds | VPS cron, every 15 min | a GitHub issue labelled `agent:ready` | once per claimed issue (max 1 per repo per tick) |
 | The hub | VPS, started by each tool over SSH | a tool opening its MCP connection | never on its own |
 | Brain docs sync | GitHub Actions, 03:17 UTC daily | schedule or `gh workflow run brain-sync.yml` | never (local Ollama embeddings) |
 | Watchdog | VPS cron, every 2 min | schedule | never (a health curl) |
 
-An idle day costs zero Claude sessions. `pr-brain` and `agent-dispatch` still wake up, but an idle tick
+An idle day costs zero Claude sessions. `pr-brain` still wakes up, but an idle tick
 makes GitHub API calls only.
 
 ## Rules
 
 - **Source:** `~/.agents/AGENTS.md`, plus the `production-ready` and `pr-adversary` skills in
   `~/.claude/skills/`.
-- **Laptop:** `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` and `~/.gemini/antigravity/GEMINI.md` are
-  symlinks to it. `~/.claude/CLAUDE.md` imports it.
+- **Laptop:** `~/.codex/AGENTS.md` is a
+  symlink to it. `~/.claude/CLAUDE.md` imports it.
 - **VPS:** after editing any rule or skill, run `~/Projects/scripts/ai-tools/sync-agent-rules`. It copies
   them to `/opt/agent-rules` on the VPS. There:
   - Claude (the `founderos` user) reads `CLAUDE.vps.md`, which is the rulebook plus VPS notes.
-  - Antigravity (the `antigravity` user) reads `AGENTS.md`.
   - `sync-agent-rules --check` only compares.
 - **Repo rules win** for their repo: CLAUDE.md, AGENTS.md, CI.
 - **Oplify:**
@@ -61,7 +59,7 @@ makes GitHub API calls only.
   - **Laptop tools:** `~/Projects/scripts/ai-tools/founderos-brain-mcp.sh` SSHes to the VPS and starts
     `hub.ts`. Every tool's MCP config points at this one launcher.
   - **Claude on the VPS:** starts `hub.ts` directly.
-  - **Antigravity on the VPS:** runs `/opt/agent-rules/brain-mcp.mjs`, a brain-only bundle. It connects as
+  - **A brain-only agent on the VPS:** runs `/opt/agent-rules/brain-mcp.mjs`, a brain-only bundle. It connects as
     the Postgres role `brain_agent`, which can reach only `brain.brain_memories`. It cannot read FounderOS
     code, its `.env`, or any other table. `sync-agent-rules` rebuilds the bundle, so run it after a deploy
     that changes brain code.
@@ -92,7 +90,6 @@ account signs in again.
    - `/task` in Telegram, which leads to an approval card;
    - a GitHub issue labelled `agent:ready`.
 2. **A builder writes it on a branch and opens a draft PR** to `beta`:
-   - Antigravity through `agent-dispatch`;
    - Claude through Telegram `claude_code`;
    - or you, with any laptop tool.
 3. **`pr-brain` reviews it** with the `pr-adversary` skill in `/opt/review/<repo>`. It never touches
@@ -131,7 +128,6 @@ account signs in again.
 | Want to | Do |
 |---|---|
 | Stop PR reviews | `touch ~/.claude/pr-brain.off` on the VPS (delete to resume) |
-| Stop Antigravity dispatch | `touch ~/.claude/agent-dispatch.off` on the VPS |
 | Stop every bot turn | `/halt` in Telegram (`/resume` to undo) |
 | Check the whole setup | `verify-agent-setup` on the laptop |
 | Push rule or skill edits to the VPS | `sync-agent-rules` on the laptop |

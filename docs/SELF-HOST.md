@@ -63,7 +63,7 @@ Optional
 | `FOUNDEROS_DATA_DIR` | State that survives deploys. Default `<FOUNDEROS_DIR>-data` |
 | `FOUNDEROS_REPO_URL` | Repo to clone. Default: the origin of the checkout you run the script from |
 | `DEPLOY_BRANCH` | Branch to deploy. Default `main` |
-| Google (`GWS_*`, `GOOGLE_*`) and Antigravity (`AGENT_DISPATCH_*`, `PR_BRAIN_*`) | See `.env.example`. Not needed to start |
+| Google (`GWS_*`, `GOOGLE_*`) and the dispatch daemons (`AGENT_DISPATCH_*`, `PR_BRAIN_*`) | See `.env.example`. Not needed to start |
 
 ## Install
 
@@ -143,10 +143,9 @@ failing step. A rejected token or a model key without credit shows up there too.
 | Feature | Needs | Without it |
 |---------|-------|------------|
 | Chat, memory, planning, tools that read GitHub | The four required values | Works |
-| `/task`, agent-written PRs, PR review | The dispatch daemons from `deploy/sync-daemons.sh`, cron lines for them (not installed by any script; copy them from `deploy/vps-daemons/README.md`), an `antigravity` or Claude CLI login, and your repos in `ISSUE_REPOS` | Bot answers, but nothing picks up tasks |
+| `/task`, agent-written PRs, PR review | The dispatch daemons from `deploy/sync-daemons.sh`, cron lines for them (not installed by any script; copy them from `deploy/vps-daemons/README.md`), a Claude CLI login, and your repos in `ISSUE_REPOS` | Bot answers, but nothing picks up tasks |
 | `/task` on your own repos | A code change: the repo list in `src/tools/dispatch-repos.ts` is the original author's (see the inventory, rows 1-4) | The bot refuses repos not on that list |
 | Gmail, Calendar, Drive | `/login` (Google) and the `GWS_*` OAuth files | Those tools report that no account is connected |
-| Antigravity login | `/login agy` (see `/login`) and the `antigravity` user | The agy engine is unavailable |
 | Job-hunt lane | Profile data under `FOUNDEROS_DATA_ROOT` | Off |
 | LinkedIn, Instagram, Facebook posting | Their tokens in `.env` | Off |
 

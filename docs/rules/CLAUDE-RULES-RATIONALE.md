@@ -137,10 +137,7 @@ unenforced, and is expected to decay.
   reverted the tree at 20:36 and was still writing at 20:39.)*
   **Enforced by:** `~/Projects/scripts/ai-tools/agy-guard` (exit 1 while a conversation is live).
 
-- **#32 — The brief is the defect surface.** Six of ten defects were mine, in the brief, not
-  Antigravity's, in the code. Pre-dispatch brief review is worth more than any additional
-  instruction to the executor. Checklist: `docs/antigravity/README.md` § "Before you dispatch".
-  **Enforced by:** nothing yet. Candidate for a fitness rule once the failure modes are stable.
+- **#32 — RETIRED 2026-12-08.** Antigravity dispatch was removed; no briefs are written.
 
 - **#33 — Never dismiss or reject claims from other AIs out of hand; deep-research and accept valid feedback.**
   Claims, critique, or findings from other AIs (subagents, peer models, automated reviewers, or external AI agents) must never be rejected or dismissed out of hand. Perform thorough, deep research and empirical verification against codebase evidence before reaching any conclusion. If the claim or feedback proves valid upon investigation, accept and integrate it fully without defensive bias.
@@ -153,7 +150,7 @@ unenforced, and is expected to decay.
   **Enforced by:** nothing yet beyond the one deploy-staleness case. No general "assert freshness against source, not proxy" check exists in CI.
 
 - **#36 — Real-path verification is a required field, not a best practice.** `scripts/telegram-probe.ts` (built 2026-09-16) makes one-shot real-path verification cheap and it already caught a live bug on first use — but nothing requires anyone to run it. Issue #687, dispatched the same day the tool shipped, specified `pnpm test && pnpm typecheck` as its only acceptance criteria — the exact gap this rule exists to close, in the same session that built the fix for it. *(Recurring-behavior audit: Theme 8, 9 independent instances — the best-evidenced pattern in the corpus.)* Every PR body and every Antigravity dispatch brief must name one real-path assertion (the actual seam: Telegram → kernel → tool → reply → DB row, or the equivalent for non-Telegram work) or say **NOT VERIFIED — reason**, explicitly, in the same place the rest of the evidence goes.
-  **Enforced by:** nothing yet. `pr-brain`'s gate already reads PR bodies; extending it to require this field, and extending the Antigravity brief template (`docs/antigravity/README.md` § "Before you dispatch") to include a verification-command field, is specified in `docs/plans/2026-09-16-mechanism-realpath-verification.md`, not yet built.
+  **Enforced by:** nothing yet. `pr-brain`'s gate already reads PR bodies; extending it to require this field, is specified in `docs/plans/2026-09-16-mechanism-realpath-verification.md`, not yet built.
 
 ## Git: why Claude may merge to `main` (founder directive, 2026-08-01)
 The earlier "founder merges only" rule and its CI ladder (`.github/workflows/branch-policy.yml`, deleted) were removed. Finished

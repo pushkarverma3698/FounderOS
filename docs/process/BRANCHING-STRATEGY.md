@@ -1,7 +1,7 @@
 # Branching strategy — BINDING
 
 **One branch per unit of work. Always. No exceptions for "it's small" or "I'll clean it up
-after."** This applies to the automated dispatcher, to Antigravity's laptop-side briefs, and to
+after."** This applies to the automated dispatcher, to builder briefs, and to
 Claude's own work in this repo — the same discipline, everywhere, not one rule for agents and
 another for humans.
 
@@ -20,14 +20,12 @@ another for humans.
 | `test/<slug>` | Claude or founder, tests only | fresh `origin/main` | until merged |
 | `claude/<type>-<slug>` | a Claude Code session (harness cuts the branch) | fresh `origin/main` | until the PR merges — **then deleted** |
 | `cursor/<type>-<slug>` | a Cursor session | fresh `origin/main` | until the PR merges — **then deleted** |
-| `antigravity/<type>-<slug>` | an Antigravity laptop conversation | fresh `origin/main` | until the PR merges — **then deleted** |
-| Human-authored Antigravity briefs (`AG-NNN`) | the dispatching session picks an `antigravity/<type>-<slug>` name — see `README.md` | fresh `origin/main` | until merged |
 
 `main` and `beta` are never committed to directly by anyone or anything. That rule already existed
 in `CLAUDE.md`'s Git section — this doc is the "how," not a replacement for it.
 
-The three agent prefixes are **task-specific and short-lived**: a `claude/*`, `cursor/*` or
-`antigravity/*` branch is fine while its PR is open and must not outlive it. There are no permanent
+The two agent prefixes are **task-specific and short-lived**: a `claude/*` or
+`cursor/*` branch is fine while its PR is open and must not outlive it. There are no permanent
 agent branches.
 
 ## Naming grammar — BINDING
@@ -40,7 +38,7 @@ task/issue-<N>-<slug>         the VPS dispatcher only
 
 - `<type>` ∈ `feat` · `fix` · `hotfix` · `chore` · `docs` · `refactor` · `test` — the same verbs as
   the commit convention, so a branch name and its commits agree.
-- `<agent>` ∈ `claude` · `cursor` · `antigravity`.
+- `<agent>` ∈ `claude` · `cursor`.
 - `<slug>` is lowercase kebab-case, **2–5 words that name the subject of the work**, `[a-z0-9-]`
   only. A trailing harness-generated hash (`-ac9712`) is allowed and ignored.
 - Whole name ≤ 60 characters. No dates, no author names, no `-v2` / `-new` / `-final`, no `WIP`.
@@ -119,13 +117,13 @@ check is a stop, not a speed bump — including on a sync PR.
    abandoned (delete it) or blocked (say why, on the PR). `scripts/prune-merged-branches.sh`
    already exists for the mechanical half of this — run it periodically.
 5. **Delete on merge.** `gh pr merge --delete-branch`, not a manual follow-up someone forgets.
-6. **Before creating a branch or switching one, check whether Antigravity is live on this
-   checkout** (`~/Projects/claude-agent-setup/agy-guard`). A branch switch is non-destructive to
+6. **Before creating a branch or switching one, check whether another agent is live on this
+   checkout** (`git worktree list`, recent file changes). A branch switch is non-destructive to
    uncommitted work (git carries it forward), but never `git add -A`, `git stash`, or anything
-   broad while `agy-guard` reports BUSY — stage only the files your own task touched, by name.
+   broad while another agent is live — stage only the files your own task touched, by name.
 7. **The dispatcher already does 1–5 mechanically** for issue-driven work (`git checkout -B
    task/issue-<N>-<slug> origin/main`, fresh every claim, per
-   `docs/antigravity/ISSUE-DRIVEN-CONTRACT.md`). This doc extends the same discipline to
+   `docs/process/ISSUE-DRIVEN-CONTRACT.md`). This doc extends the same discipline to
    everything that isn't dispatcher-driven, so the whole repo works one way, not two.
 
 ## What this doc does not change
