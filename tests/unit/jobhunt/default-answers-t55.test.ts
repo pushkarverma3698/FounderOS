@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import type { ApplyProfile } from "../../../src/tools/jobhunt/apply-profile.js";
 import { answerSourceOf, isTrustedAnswer } from "../../../src/tools/jobhunt/answer-source.js";
+import { lookupLearnedAnswer } from "../../../src/tools/jobhunt/candidate-dossier.js";
+import { factCategoryOf } from "../../../src/tools/jobhunt/fact-sheet.js";
 import { buildFormFillPlan, type ScrapedField } from "../../../src/tools/jobhunt/form-brain.js";
 
 const profile = (answers: ApplyProfile["answers"] = {}): ApplyProfile => ({
@@ -83,5 +85,25 @@ describe("fact-sheet-only answers", () => {
 
   it("unknown labels are still refused", () => {
     expect(one(field("What is your favourite colour?"), sheet).kind).toBe("ask");
+  });
+});
+
+describe("review findings on PR 1465", () => {
+  it("the referral default never fires on the bare word source", () => {
+    expect(lookupLearnedAnswer("Which source control system do you use?", undefined, {} as ApplyProfile)).toBeNull();
+    expect(one(field("Which source control system do you use?"), empty).kind).toBe("ask");
+  });
+
+  it("Dutch postal code is a postal code, not a Dutch level", () => {
+    expect(factCategoryOf("Dutch postal code")?.key).toBe("postal_code");
+  });
+
+  it.each(["Do you have a Dutch bank account?", "Dutch BSN number", "Are you based in the Dutch market?"])("%s is not a Dutch level question", (label) => {
+    expect(factCategoryOf(label)?.key).not.toBe("dutch_level");
+    expect(one(field(label), sheet).kind).toBe("ask");
+  });
+
+  it.each(["Do you speak Dutch?", "Dutch language level", "Spreek je vloeiend Nederlands?", "Dutch proficiency"])("%s is a Dutch level question", (label) => {
+    expect(factCategoryOf(label)?.key).toBe("dutch_level");
   });
 });
