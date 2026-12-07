@@ -80,6 +80,18 @@ export const ADAPTER_SILENT_BASELINE_DAYS = 7;
 export const ADAPTER_SILENT_MIN_BASELINE_ROWS = 49;
 
 /**
+ * Postings the platform itself should have produced in the window, from its own
+ * baseline split into weekday and weekend hours (UTC), before silence counts.
+ * Measured on prod 2026-12-07: the free lane yields 14-27 new rows on Saturdays and
+ * Sundays against 40-83 on weekdays, and greenhouse had 0 rows on Sat 2026-11-28
+ * and 1 on Sat 2026-12-05 in healthy weeks (T-69). A flat 7-day average (10 a day)
+ * called a weekend zero "silent" although about 4 were expected, an empty
+ * 24h that happens 2% of the time (e^-4). 5 expected keeps a false finding under
+ * 0.7% (e^-5); a platform below it is not judged until a weekday window.
+ */
+export const ADAPTER_SILENT_MIN_EXPECTED_IN_WINDOW = 5;
+
+/**
  * The rest of the lane must have produced at least this share of its usual daily
  * volume in the same 24h. It is the weekend, holiday and dead-sweep guard: when
  * everything is quiet no platform is singled out. NOT measured; without it a
@@ -216,6 +228,31 @@ function spans(now: Date): { readonly inWindow: (d: Date) => boolean; readonly i
 
 // ── adapter-silent ──────────────────────────────────────────────────────────────
 
+const isWeekendUtc = (ms: number): boolean => {
+  const day = new Date(ms).getUTCDay();
+  return day === 0 || day === 6;
+};
+
+/**
+ * Rows `baseline` implies for the window, weighting weekday and weekend hours (UTC)
+ * separately: the lane posts far less on Saturday and Sunday.
+ */
+export function expectedInWindow(baseline: readonly NewPostingRow[], now: Date): number {
+  const nowMs = now.getTime();
+  const windowStart = nowMs - ADAPTER_SILENT_WINDOW_HOURS * MS_PER_HOUR;
+  const baselineStart = windowStart - ADAPTER_SILENT_BASELINE_DAYS * MS_PER_DAY;
+  const hours = { weekend: 0, weekday: 0 };
+  for (let t = baselineStart; t < windowStart; t += MS_PER_HOUR) hours[isWeekendUtc(t) ? "weekend" : "weekday"] += 1;
+  const rows = { weekend: 0, weekday: 0 };
+  for (const p of baseline) rows[isWeekendUtc(p.createdAt.getTime()) ? "weekend" : "weekday"] += 1;
+  let expected = 0;
+  for (let t = windowStart; t < nowMs; t += MS_PER_HOUR) {
+    const k = isWeekendUtc(t) ? "weekend" : "weekday";
+    expected += hours[k] === 0 ? 0 : rows[k] / hours[k];
+  }
+  return expected;
+}
+
 export function findAdapterSilent(snapshot: JobhuntSnapshot, now: Date): Finding[] {
   const { inWindow: windowSpan, inBaseline: baselineSpan } = spans(now);
   const inWindow = (p: NewPostingRow): boolean => windowSpan(p.createdAt);
@@ -230,6 +267,9 @@ export function findAdapterSilent(snapshot: JobhuntSnapshot, now: Date): Finding
     const own = snapshot.newPostings.filter((p) => p.platform === platform);
     const baseline = own.filter(inBaseline);
     if (baseline.length < ADAPTER_SILENT_MIN_BASELINE_ROWS || own.some(inWindow)) continue;
+
+    // A weekend window expects few rows from this platform: zero then is ordinary, not a broken adapter.
+    if (expectedInWindow(baseline, now) < ADAPTER_SILENT_MIN_EXPECTED_IN_WINDOW) continue;
 
     const others = snapshot.newPostings.filter((p) => p.platform !== platform);
     const laneWindow = others.filter(inWindow).length;

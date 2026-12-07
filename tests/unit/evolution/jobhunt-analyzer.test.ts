@@ -20,6 +20,7 @@ import { join } from "node:path";
 import {
   ADAPTER_SILENT_MAX_FAILING_SWEEP_SHARE,
   ADAPTER_SILENT_MIN_BASELINE_ROWS,
+  ADAPTER_SILENT_MIN_EXPECTED_IN_WINDOW,
   ADAPTER_SILENT_MIN_LANE_SHARE,
   ADAPTER_SILENT_MIN_SWEEP_RUNS,
   ADAPTER_SOURCE_PATHS,
@@ -30,6 +31,7 @@ import {
   SWEEP_INTERVAL_MINUTES,
   analyzeJobhunt,
   failedPlatformsOf,
+  expectedInWindow,
   findAdapterSilent,
   findApplyLinkUnrecognised,
   findCandidateNotActing,
@@ -109,6 +111,21 @@ describe("adapter-silent", () => {
 
   it("TRUE NEGATIVE: a healthy lane produces nothing", () => {
     expect(findAdapterSilent(healthy(), NOW)).toEqual([]);
+  });
+
+  it("TRUE NEGATIVE (T-69): a weekend window with 0 rows from a platform that posts mostly on weekdays is not silence", () => {
+    // Sunday 2026-12-06 04:00 UTC, the real incident's run. Baseline: 10 a weekday, 3 a weekend day (56 rows).
+    const sunday = new Date("2026-12-06T04:00:00.000Z");
+    const rowsOn = (platform: string, day: string, n: number): NewPostingRow[] =>
+      postings(platform, n, { fromHoursAgo: 0, toHoursAgo: 0 }, { from: new Date(`${day}T12:00:00.000Z`) });
+    const weekdays = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+    const own = [...weekdays.flatMap((d) => rowsOn("ashby", d, 10)), ...rowsOn("ashby", "2026-11-29", 3)];
+    expect(own.length).toBeGreaterThanOrEqual(ADAPTER_SILENT_MIN_BASELINE_ROWS);
+    // The rest of the lane: 22 in the window (above half its 42 a day average), as measured.
+    const others = [...weekdays.flatMap((d) => rowsOn("lever", d, 50)), ...rowsOn("lever", "2026-12-05", 22)];
+    const snapshot: JobhuntSnapshot = { ...healthy(), ingestRuns: sweepRuns(96, null, sunday), newPostings: [...own, ...others] };
+    expect(expectedInWindow(own, sunday)).toBeLessThan(ADAPTER_SILENT_MIN_EXPECTED_IN_WINDOW);
+    expect(findAdapterSilent(snapshot, sunday)).toEqual([]);
   });
 
   it("TRUE NEGATIVE: a platform with too little history is not judged (a natural gap is likely)", () => {

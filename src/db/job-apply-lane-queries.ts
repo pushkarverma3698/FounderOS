@@ -72,10 +72,10 @@ export async function recordLane(id: string, lane: string, reason: string, now: 
 export const AGGREGATOR_RESOLVED_ACTION = "job_aggregator_resolved";
 
 /** Replace an aggregator URL with the employer's own apply URL (T-17). */
-export async function recordRowUrl(id: string, url: string): Promise<void> {
+export async function recordRowUrl(id: string, url: string, outcome?: string): Promise<void> {
   await getDb().update(jobApplications).set({ url }).where(eq(jobApplications.id, id));
   // One audit row per resolved row: the nightly scoreboard counts these (T-35). The stored URL no longer shows where the row came from.
-  await writeAuditEntry({ action: AGGREGATOR_RESOLVED_ACTION, idempotency_key: `aggregator-resolved:${id}`, payload: { rowId: id }, tenant_id: TENANT });
+  await writeAuditEntry({ action: AGGREGATOR_RESOLVED_ACTION, idempotency_key: `aggregator-resolved:${id}`, payload: { rowId: id, ...(outcome ? { outcome } : {}) }, tenant_id: TENANT });
 }
 
 /** Audit actions for shadow-pass outcomes the evening digest no longer prints (T-42). One SELECT on agents.action_log reads them per day. */
@@ -88,8 +88,8 @@ export async function recordTailorFailure(id: string, profileId: string, reason:
 }
 
 /** One audit row per aggregator row left out because no employer link was found. */
-export async function recordAggregatorDropped(id: string, profileId: string): Promise<void> {
-  await writeAuditEntry({ action: AGGREGATOR_DROPPED_ACTION, idempotency_key: `aggregator-dropped:${id}`, payload: { rowId: id, profileId }, tenant_id: TENANT });
+export async function recordAggregatorDropped(id: string, profileId: string, outcome?: string): Promise<void> {
+  await writeAuditEntry({ action: AGGREGATOR_DROPPED_ACTION, idempotency_key: `aggregator-dropped:${id}`, payload: { rowId: id, profileId, ...(outcome ? { outcome } : {}) }, tenant_id: TENANT });
 }
 
 /** Store the ATS fit + tailoring result. Written once per row; its presence is the "already tried" marker. */

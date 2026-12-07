@@ -27,6 +27,7 @@ import { atsGate, type AtsRecord } from "./ats-record.js";
 import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget } from "./ats-tailor.js";
 import { isMacEligibleReason } from "./mac-worker-rules.js";
 import { classifyFormUrl } from "./form-platform.js";
+import { resolveAggregatorRow } from "./aggregator-resolve.js";
 import { hasNoEmployerLink, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { prepareApplicationForm } from "./form-runner.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
@@ -64,10 +65,12 @@ export interface ShadowDeps {
   readonly prepare: typeof prepareApplicationForm;
   /** Aggregator URL (Arbeitnow, Himalayas) to the employer's own form, or the input unchanged (aggregator-apply-url.ts). Absent: not tried. */
   readonly resolveUrl?: (url: string) => Promise<string>;
+  /** The whole chain for one aggregator row (apply redirect, then employer name on the free boards) with the per-row outcome (T-58). Absent: `resolveUrl` only. */
+  readonly resolveRow?: (row: ShadowRow) => Promise<{ readonly url: string | null; readonly outcome: string }>;
   /** Store a resolved employer URL on the row, so every later step prepares and sends to the same form. */
-  readonly setUrl?: (id: string, url: string) => Promise<void>;
+  readonly setUrl?: (id: string, url: string, outcome?: string) => Promise<void>;
   /** Audit row for an aggregator row left out for lack of an employer link (T-42). Absent: not recorded. */
-  readonly recordDropped?: (id: string, profileId: string) => Promise<void>;
+  readonly recordDropped?: (id: string, profileId: string, outcome?: string) => Promise<void>;
   /** Tailor the CV and run the ATS check for one row (ats-tailor.ts). Absent: no tailoring. Never throws. */
   readonly tailorRow?: (row: ShadowRow, profile: JobSearchProfile, budget: TailorBudget) => Promise<AtsRecord | null>;
   readonly send: (html: string) => Promise<void>;
@@ -105,6 +108,7 @@ export function realShadowDeps(): ShadowDeps {
     record: (id, v, now) => recordLane(id, v.lane, v.reason, now),
     prepare: prepareApplicationForm,
     resolveUrl: (url) => resolveEmployerApplyUrl(url),
+    resolveRow: (row) => resolveAggregatorRow(row),
     setUrl: recordRowUrl,
     recordDropped: recordAggregatorDropped,
     tailorRow: async (row, profile, budget) => {
@@ -222,14 +226,23 @@ const eveningDigestOn = (env: NodeJS.ProcessEnv): boolean => (env["APPLY_EVENING
 /** Default OFF, and only effective with SHADOW_RESOLVE_AGGREGATORS on: a resolved aggregator row may duplicate a direct row, and the send guards are keyed by row id, not employer URL. */
 export const resolvedAutoSendOn = (env: NodeJS.ProcessEnv): boolean => (env["AUTO_APPLY_SEND_RESOLVED"] ?? "").trim().toLowerCase() === "on";
 
-/** The row with its employer URL when the aggregator gives one; null when it is still an aggregator page. Never guesses a URL. */
-async function employerRow(deps: ShadowDeps, row: ShadowRow): Promise<ShadowRow | null> {
+/** The row with its employer URL when the aggregator gives one; null (with why) when it is still an aggregator page. Never guesses a URL. */
+async function employerRow(deps: ShadowDeps, row: ShadowRow): Promise<{ readonly row: ShadowRow | null; readonly outcome: string }> {
   const url = row.url ?? "";
-  // Jobicy has no employer link anywhere, so it is not fetched; the others get one attempt.
-  const next = deps.resolveUrl && !isJobicyUrl(url) ? await deps.resolveUrl(url) : url;
-  if (next === url || isAggregatorUrl(next)) return null;
-  await deps.setUrl?.(row.id, next);
-  return { ...row, url: next };
+  let next: string | null;
+  let outcome = "no employer link";
+  if (deps.resolveRow) {
+    const r = await deps.resolveRow(row);
+    next = r.url;
+    outcome = r.outcome;
+  } else {
+    // Jobicy has no employer link anywhere, so it is not fetched; the others get one attempt.
+    next = deps.resolveUrl && !isJobicyUrl(url) ? await deps.resolveUrl(url) : url;
+    if (next !== url) outcome = `resolved to ${new URL(next).host}`;
+  }
+  if (!next || next === url || isAggregatorUrl(next)) return { row: null, outcome };
+  await deps.setUrl?.(row.id, next, outcome);
+  return { row: { ...row, url: next }, outcome };
 }
 
 /** One shadow pass over every profile. Never submits, never throws for one bad row. */
@@ -267,15 +280,15 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
         // Claim first: a second overlapping pass must not resolve, store a URL or record over this one.
         if (!(await deps.claim(candidate.id, deps.now()))) continue;
         claimed.add(candidate.id);
-        const fixed = await employerRow(deps, candidate);
+        const { row: fixed, outcome } = await employerRow(deps, candidate);
         if (fixed) {
           resolved += 1;
           fromAggregator.add(fixed.id);
           rows.push(fixed);
         } else {
           dropped += 1;
-          await deps.record(candidate.id, { lane: "hand_off", reason: NO_LINK_REASON }, deps.now());
-          await deps.recordDropped?.(candidate.id, profile.id).catch((err: Error) => {
+          await deps.record(candidate.id, { lane: "hand_off", reason: `${NO_LINK_REASON} [${outcome}]` }, deps.now());
+          await deps.recordDropped?.(candidate.id, profile.id, outcome).catch((err: Error) => {
             // allow-failopen: a lost drop count must not undo the recorded lane.
             log.warn({ rowId: candidate.id, err: err.message }, "Aggregator drop could not be recorded");
           });
