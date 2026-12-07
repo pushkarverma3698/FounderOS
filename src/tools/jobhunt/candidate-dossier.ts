@@ -174,7 +174,7 @@ const NON_EUR_CURRENCY = /\b(inr|lpa|ctc|lakhs?|lacs?|crores?|rupees?|rs\.?|usd|
 
 /** "how/where did you learn about this job": bare "learn" also matches "where did you learn to code", so the ask must name the job or company. */
 const LEARN_ABOUT: readonly string[] = ["how did you learn", "where did you learn"].flatMap((lead) =>
-  ["us", "this", "the", "our"].flatMap((det) => ["", " job", " role", " position", " company", " opening", " opportunity", " vacancy"].map((noun) => `${lead} about ${det}${noun}`)),
+  [`${lead} about us`, ...["this", "the", "our"].flatMap((det) => ["job", "role", "position", "company", "opening", "opportunity", "vacancy"].map((noun) => `${lead} about ${det} ${noun}`))],
 );
 
 const SEMANTIC_RULES: ReadonlyArray<{
