@@ -172,6 +172,11 @@ export const NOTICE_PHRASES: readonly string[] = [
 /** A currency other than EUR named in a salary question or answer. */
 const NON_EUR_CURRENCY = /\b(inr|lpa|ctc|lakhs?|lacs?|crores?|rupees?|rs\.?|usd|gbp|chf|sgd|aud|cad|aed|pln|sek|nok|dkk)\b|[₹$£]/i;
 
+/** "how/where did you learn about this job": bare "learn" also matches "where did you learn to code", so the ask must name the job or company. */
+const LEARN_ABOUT: readonly string[] = ["how did you learn", "where did you learn"].flatMap((lead) =>
+  [`${lead} about us`, ...["this", "the", "our"].flatMap((det) => ["job", "role", "position", "company", "opening", "opportunity", "vacancy"].map((noun) => `${lead} about ${det} ${noun}`))],
+);
+
 const SEMANTIC_RULES: ReadonlyArray<{
   readonly name: string;
   readonly phrases: readonly string[];
@@ -253,7 +258,7 @@ const SEMANTIC_RULES: ReadonlyArray<{
   },
   {
     name: "referralSource",
-    phrases: ["how did you hear", "where did you hear", "how did you find", "how did you learn", "where did you learn", "source", "hoe heb je ons gevonden"],
+    phrases: ["how did you hear", "where did you hear", "how did you find", ...LEARN_ABOUT, "source", "hoe heb je ons gevonden"],
     excludes: ["open source"],
     resolve: (p, d) => p.answers?.referral_source ?? d?.facts["how did you hear about us"] ?? d?.facts["referral source"],
   },
@@ -261,7 +266,7 @@ const SEMANTIC_RULES: ReadonlyArray<{
 
 /** Default answers to "how did you hear about us": LinkedIn where the list has it, else the company website. */
 const REFERRAL_DEFAULTS: readonly string[] = ["LinkedIn", "Company website", "Company careers page", "Careers page", "Corporate website"];
-const REFERRAL_ASKS = ["how did you hear", "where did you hear", "how did you find", "how did you learn", "where did you learn", "hoe heb je ons gevonden"];
+const REFERRAL_ASKS = ["how did you hear", "where did you hear", "how did you find", ...LEARN_ABOUT, "hoe heb je ons gevonden"];
 const isReferralQuestion = (normKey: string): boolean => REFERRAL_ASKS.some((p) => hasPhrase(normKey, p));
 
 /** The last `question_bank` entry for this normalised question: `recordLearnedAnswer` appends the newest. */
