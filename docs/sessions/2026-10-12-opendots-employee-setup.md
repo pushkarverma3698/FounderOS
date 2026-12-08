@@ -1,5 +1,7 @@
 # 2026-10-12: OpenDots computers set up like an employee's laptop
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## Outcome
 Every OpenDots computer (Chief, Architect, Builder, Reviewer) now has the founder's engineering rules, four skills
 and the shared brain, installed from the repo by `deploy/opendots/setup-dots.sh`. The Chief Dot answers calendar,
