@@ -86,8 +86,9 @@ describe("canAutoSend", () => {
 });
 
 describe("env switches", () => {
-  it("send switch is on only for exactly on", () => {
-    expect(autoSendEnvOn({})).toBe(false);
+  it("send switch: unset or on is on, anything else (off, junk) is the kill switch", () => {
+    expect(autoSendEnvOn({})).toBe(true); // T-72: unset means on
+    expect(autoSendEnvOn({ AUTO_APPLY_SEND: "" })).toBe(true);
     expect(autoSendEnvOn({ AUTO_APPLY_SEND: "off" })).toBe(false);
     expect(autoSendEnvOn({ AUTO_APPLY_SEND: "true" })).toBe(false);
     expect(autoSendEnvOn({ AUTO_APPLY_SEND: " ON " })).toBe(true);

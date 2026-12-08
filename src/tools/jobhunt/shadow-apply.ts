@@ -19,7 +19,7 @@ import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
 import { routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
-import { autoSendEnvOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
+import { autoSendEnvOn, envDefaultOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
 import type { FormPlanSummary } from "./form-filled.js";
 import { applyProfilePathFor, readApplyProfile, type ApplyProfile } from "./apply-profile.js";
 import { readCandidateDossier, type CandidateDossier } from "./candidate-dossier.js";
@@ -43,7 +43,7 @@ const log = childLogger({ module: "shadow-apply" });
 const DEFAULT_PER_RUN = 5;
 
 export function shadowApplyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (env["AUTO_APPLY_SHADOW"] ?? "").trim().toLowerCase() === "on";
+  return envDefaultOn(env["AUTO_APPLY_SHADOW"]); // T-72: unset means on; "off" stops the pass
 }
 
 export function shadowPerRunCap(env: NodeJS.ProcessEnv = process.env): number {
