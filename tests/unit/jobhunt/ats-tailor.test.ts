@@ -31,6 +31,16 @@ describe("tailorForRow", () => {
     expect(JSON.parse(recordAts.mock.calls[0]![1]).tailored).toBe(true);
   });
 
+  it("reports a tailored CV to recordOutcome with the PDF, and a failure with its reason (T-53)", async () => {
+    const recordOutcome = vi.fn(async (_r: unknown) => undefined);
+    const ok = mkDeps({ recordOutcome });
+    await tailorForRow(ok.deps, row(), profile, "/art", { left: 5 });
+    expect(recordOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ id: "abcdef12-0000", profileId: "p1", status: "tailored", pdf: expect.any(Buffer) }));
+    const bad = mkDeps({ recordOutcome, tailor: vi.fn(async () => ({ ...GOOD, success: false, error: "chain exhausted" })) });
+    await tailorForRow(bad.deps, row({ id: "zzzz0000" }), profile, "/art", { left: 5 });
+    expect(recordOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ id: "zzzz0000", status: "failed", reason: "chain exhausted" }));
+  });
+
   it("records the chosen track and the score after tailoring", async () => {
     const { deps } = mkDeps();
     const out = await tailorForRow(deps, row(), profile, "/art", { left: 5 });
