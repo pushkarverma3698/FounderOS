@@ -100,9 +100,7 @@ Oliver Agency,greenhouse,oliverseapac,IN
 Archipelago,greenhouse,onarchipelago,IN
 oportun,greenhouse,oportun,IN
 Pay2,greenhouse,pay2dc,IN
-PhonePe,greenhouse,phonepe,IN
 Populla,greenhouse,poppulo,IN
-Postman,greenhouse,postman,IN|NL
 Prophecy,greenhouse,prophecysimpledatalabs,IN
 PUBG EMEA,greenhouse,pubgemea,NL
 Putnam,greenhouse,putnamassociatesllc,IN
@@ -194,7 +192,6 @@ sitetracker,lever,sitetracker,IN
 smarsh,lever,smarsh,IN
 sofar sounds,lever,sofarsounds,NL
 Sonar Source,lever,sonarsource,IN
-Sumo Digital,lever,sumo-digital,IN
 TALA,lever,tala,IN
 Toku,lever,toku,IN
 Vendavo,lever,vendavo,IN
@@ -209,20 +206,17 @@ Awin ,greenhouse,awin,NL
 Axicom,greenhouse,axicom,NL
 BearingPoint Ireland,greenhouse,bearingpoint,NL
 Bloomreach,greenhouse,bloomreach,NL
-BlueConic,greenhouse,blueconic,NL
 bol.com NL,greenhouse,bolcom,NL
 Brain Corp,greenhouse,braincorporation,NL
 Catawiki,greenhouse,catawiki,NL
 Celonis,greenhouse,celonis,NL
 Clear Tech,greenhouse,cleartech,NL
-ClickHouse,greenhouse,clickhouse,NL
 Crayon,greenhouse,crayon,NL
 CRC Evans,greenhouse,crcevans,NL
 Creative Fabrica,greenhouse,creativefabrica,NL
 Crisp,greenhouse,crisp,NL
 Dataiku,greenhouse,dataiku,NL
 Da Vinci,greenhouse,davinciderivatives,NL
-Doctolib,greenhouse,doctolib,NL
 Dollar Shave Club,greenhouse,dollarshaveclub,NL
 DroneShield,greenhouse,droneshield,NL
 Elsevier,greenhouse,elsevier,NL
@@ -317,7 +311,6 @@ KRAFTON,greenhouse,krafton,NL
 Lighthouse,greenhouse,lighthouse,NL
 LivePerson,greenhouse,liveperson,NL
 Optiver,greenhouse,optiver,NL
-Paradigm,greenhouse,paradigm,NL
 Parallel,greenhouse,parallellearning,NL
 Redwood Software,greenhouse,redwoodsoftware,NL
 Ogilvy Social.Lab,greenhouse,sociallab,NL
@@ -351,7 +344,6 @@ Hunter Douglas,greenhouse,hunterdouglas,NL
 Indeed,greenhouse,indeed,NL
 its,greenhouse,its,NL
 jcdecaux,greenhouse,jcdecaux,NL
-linkedin,greenhouse,linkedin,NL
 lookout,greenhouse,lookout,NL
 mcafee,greenhouse,mcafee,NL
 mcft,greenhouse,mcft,NL
@@ -475,7 +467,6 @@ Check Technologies,ashby,check-technologies,NL
 ClearBank,ashby,clearbank,NL
 Collective,ashby,collective,NL
 Crisp,ashby,crisp,NL
-Crisp,ashby,crispgrowth,NL
 Deeploy,ashby,deeploy,NL
 Doctolib,ashby,doctolib,NL
 FeedbackFruits,ashby,feedbackfruits,NL
@@ -860,13 +851,11 @@ Swap,workable,swap,NL
 Arktura BV,personio,arktura-bv-1,NL
 Aryza,personio,aryza,NL
 Caely,personio,caely,NL
-Datamaran,personio,datamaran,NL
 Eleo Technologies,personio,eleo-technologies,NL
 Endeavour,personio,endeavour,NL
 Fairphone,personio,fairphone,NL
 Get E,personio,get-e,NL
 Helin Data,personio,helin-data,NL
-I3D Net,personio,i3d-net,NL
 Meetingselect,personio,meetingselect,NL
 Moonwatt,personio,moonwatt,NL
 Nebul BV,personio,nebul-bv,NL
@@ -885,39 +874,21 @@ Threatfabric,personio,threatfabric,NL
 Titan Energy,personio,titan-energy-holding-bv,NL
 Tsc Life,personio,tsc-life,NL
 Vstep,personio,vstep,NL
-alewijnse,personio,alewijnse,NL
-altura,personio,altura,NL
-artefact,personio,artefact,NL
-atlas,personio,atlas,NL
-audibene,personio,audibene,NL
 aurora,personio,aurora,NL
-axicom,personio,axicom,NL
-bitvavo,personio,bitvavo,NL
 bolt,personio,bolt,NL
-cic,personio,cic,NL
-cmc,personio,cmc,NL
 deep,personio,deep,NL
 deus,personio,deus,NL
 einar-partners,personio,einar-partners,NL
-eneve,personio,eneve,NL
 euronics,personio,euronics,NL
 fairbanks,personio,fairbanks,NL
 framer,personio,framer,NL
-gresb,personio,gresb,NL
-gtt,personio,gtt,NL
-happeo,personio,happeo,NL
-helloprint,personio,helloprint,NL
 irs,personio,irs,NL
-lighthouse,personio,lighthouse,NL
 macaw,personio,macaw,NL
 max,personio,max,NL
 mayflower,personio,mayflower,NL
 nikon,personio,nikon,NL
-nordic,personio,nordic,NL
-qps,personio,qps,NL
 sag,personio,sag,NL
 sensia,personio,sensia,NL
-topdesk,personio,topdesk,NL
 towa,personio,towa,NL
 tta,personio,tta,NL
 unique,personio,unique,NL
@@ -1155,7 +1126,6 @@ Rubrik,teamtailor,rubrik,NL
 Securitas,teamtailor,securitas,NL
 Signicat,teamtailor,signicat,NL
 Wrangu,teamtailor,wrangu,NL
-Baker Tilly,teamtailor,bakertilly,NL
 HR company,teamtailor,hrcompany,NL
 PSV,teamtailor,psv,NL
 Accel Club,bamboohr,accelclub,NL
@@ -1190,7 +1160,6 @@ Synthesia,bamboohr,synthesia,NL
 Tala,bamboohr,tala,NL
 Tract,bamboohr,tract,NL
 Voodoo,bamboohr,voodoo,NL
-accenture,bamboohr,accenture,NL
 ace,bamboohr,ace,NL
 airbus,bamboohr,airbus,NL
 ajc,bamboohr,ajc,NL
@@ -1208,7 +1177,6 @@ bitfury,bamboohr,bitfury,NL
 blackrock,bamboohr,blackrock,NL
 blueconic,bamboohr,blueconic,NL
 bluprintx,bamboohr,bluprintx,NL
-bunq,bamboohr,bunq,NL
 caf,bamboohr,caf,NL
 cass,bamboohr,cass,NL
 ccic,bamboohr,ccic,NL
@@ -1237,7 +1205,6 @@ goliath,bamboohr,goliath,NL
 gospooky,bamboohr,gospooky,NL
 grafton,bamboohr,grafton,NL
 hamilton,bamboohr,hamilton,NL
-here,bamboohr,here,NL
 hotelchamp,bamboohr,hotelchamp,NL
 ibc,bamboohr,ibc,NL
 inbody,bamboohr,inbody,NL
@@ -1270,7 +1237,6 @@ revantage,bamboohr,revantage,NL
 rlg,bamboohr,rlg,NL
 roomraccoon,bamboohr,roomraccoon,NL
 rpm,bamboohr,rpm,NL
-sap,bamboohr,sap,NL
 scribd,bamboohr,scribd,NL
 scs,bamboohr,scs,NL
 select,bamboohr,select,NL
@@ -1354,7 +1320,6 @@ Contentful,greenhouse,contentful,DE
 DLR Group,greenhouse,dlrgroup,DE
 eyeo,greenhouse,eyeo,DE
 Grover,greenhouse,grover,DE
-Kit,greenhouse,kit,DE
 Phoenix Contact,greenhouse,phoenixcontact,DE
 smava GmbH,greenhouse,smavagmbh,DE
 Solaris,greenhouse,solarisbank,DE
@@ -1401,15 +1366,11 @@ Agile Robots,workable,agile-robots,DE
 Westwing,personio,westwing,DE
 auxmoney-gmbh,personio,auxmoney-gmbh,DE
 clark,personio,clark,DE
-eyeo,personio,eyeo,DE
-kit,personio,kit,DE
 lakestar,personio,lakestar,DE
 momox,personio,momox,DE
-moss,personio,moss,DE
 simpleclub,personio,simpleclub,DE
 smava,personio,smava,DE
 sofatutor,personio,sofatutor,DE
-speexx,personio,speexx,DE
 Burkert,workday,burkert/wd502/burkert-career,DE
 Goldbeck,workday,goldbeck/wd103/goldbeck-jobs,DE
 Clark,workday,clark/wd503/clarkexternal,DE
@@ -1462,7 +1423,6 @@ Burson,greenhouse,bursonglobalcareers,UK
 Canopy,greenhouse,canopytax,UK
 Cision,greenhouse,cision,UK
 Citian,greenhouse,citian,UK
-Clarity AI,greenhouse,clarityai,UK
 Codal,greenhouse,codalinc,UK
 Veterinary Emergency Services,greenhouse,veterinaryemergencyservices,UK
 ‎ConnectWise,greenhouse,connectwise,UK
@@ -1499,7 +1459,6 @@ Goodnotes,greenhouse,goodnotes,UK
 Gram Games,greenhouse,gramgamescareers,UK
 Graphcore,greenhouse,graphcore,UK
 Gymshark,greenhouse,gymshark,UK
-HALA,greenhouse,hala,UK
 Harper Group,greenhouse,harpergroup,UK
 IDEO,greenhouse,ideo,UK
 Insurtech Insights,greenhouse,insurtechinsights,UK
@@ -1639,7 +1598,6 @@ strike,greenhouse,strike,UK
 sts,greenhouse,sts,UK
 tdg,greenhouse,tdg,UK
 tes,greenhouse,tes,UK
-trident,greenhouse,trident,UK
 truelayer,greenhouse,truelayer,UK
 trustpilot,greenhouse,trustpilot,UK
 tsg,greenhouse,tsg,UK
@@ -1648,7 +1606,6 @@ veramed,greenhouse,veramed,UK
 vmax,greenhouse,vmax,UK
 westcoast,greenhouse,westcoast,UK
 wing,greenhouse,wing,UK
-wri,greenhouse,wri,UK
 zola,greenhouse,zola,UK
 AutogenAI,greenhouse,autogenai,UK
 CTS,greenhouse,charterts,UK
@@ -1738,7 +1695,6 @@ Veo,lever,veo,UK
 WGSN,lever,wgsn,UK
 Willow,lever,willowinc,UK
 Zen Educate,lever,zeneducate,UK
-Autonomous,lever,autonomous,UK
 Healx,lever,healx,UK
 Horizon Industries Ltd.,lever,hil,UK
 Mediagenix,lever,mediagenix,UK
@@ -1832,7 +1788,6 @@ Multiverse,ashby,multiverse,UK
 MyEdSpace,ashby,myedspacecareers,UK
 Natter,ashby,natter,UK
 Neara,ashby,neara,UK
-Nectar,ashby,nectar-social,UK
 NerdWallet,ashby,nerdwallet,UK
 NewOrbit Space,ashby,neworbit,UK
 Nexxen,ashby,nexxen,UK
@@ -1867,7 +1822,6 @@ Sprout.ai,ashby,sprout-ai,UK
 Statista,ashby,statista,UK
 Sylvera,ashby,sylvera,UK
 Tamr,ashby,tamr,UK
-Tempo,ashby,tempo,UK
 Tempo,ashby,tempo-xyz,UK
 Thought Machine,ashby,thought-machine,UK
 Titan,ashby,titan,UK
@@ -1974,7 +1928,6 @@ Vira Health,ashby,virahealth,UK
 BeyondMath,ashby,beyondmath,UK
 what3words,ashby,what3words,UK
 Flock,ashby,flock safety,UK
-Xyme,ashby,xyme,UK
 XYZ Reality,ashby,xyz-reality,UK
 Zed,ashby,zed,UK
 AI Digital,recruitee,aidigital,UK
@@ -1991,16 +1944,13 @@ HG International b.v.,recruitee,hginternational,UK
 Hybrid News Limited,recruitee,hybrid,UK
 Miebach Consulting GmbH,recruitee,miebachconsulting,UK
 Momentum Data,recruitee,momentumdata,UK
-Natilik,recruitee,natilik,UK
 Summit Media 2.0 Ltd,recruitee,summit,UK
 TECOSIM GmbH,recruitee,tecosim,UK
 TFP Fertility,recruitee,tfpfertilitygroup,UK
 The Config Team,recruitee,theconfigteamcareers,UK
 Visionaries Club,recruitee,visionariesclub,UK
 Acturis,recruitee,acturis,UK
-Akur8,recruitee,akur8,UK
 Balchem,recruitee,balchem,UK
-bibliu,recruitee,bibliu,UK
 dss+,recruitee,consultdss,UK
 Famly,recruitee,famly,UK
 Fastems,recruitee,fastems,UK
@@ -2604,7 +2554,6 @@ Partrac,personio,partrac,UK
 Sava Technologies,personio,sava-technologies,UK
 Sds,personio,sds,UK
 Seo London,personio,seo-london,UK
-Speedinvest,personio,speedinvest,UK
 St Andrews Hospice,personio,st-andrews-hospice,UK
 The Information Lab,personio,the-information-lab,UK
 Transitionzero,personio,transitionzero,UK
@@ -2613,10 +2562,7 @@ Xpate,personio,xpate,UK
 ads,personio,ads,UK
 atc,personio,atc,UK
 atheneum,personio,atheneum,UK
-bamboo,personio,bamboo,UK
 basis,personio,basis,UK
-bunch,personio,bunch,UK
-callsign,personio,callsign,UK
 cas,personio,cas,UK
 clockwise,personio,clockwise,UK
 complexio,personio,complexio,UK
@@ -2624,7 +2570,6 @@ connect,personio,connect,UK
 dina,personio,dina,UK
 dot,personio,dot,UK
 drk,personio,drk,UK
-empower,personio,empower,UK
 hba,personio,hba,UK
 hlb,personio,hlb,UK
 kgs,personio,kgs,UK
@@ -2633,17 +2578,12 @@ lush,personio,lush,UK
 mcf,personio,mcf,UK
 motion,personio,motion,UK
 mtr,personio,mtr,UK
-perlego,personio,perlego,UK
 peta,personio,peta,UK
-res,personio,res,UK
 sig,personio,sig,UK
 sigma,personio,sigma,UK
-spendesk,personio,spendesk,UK
 ssp,personio,ssp,UK
-tracebit,personio,tracebit,UK
 transreport,personio,transreport,UK
 troi,personio,troi,UK
-ttp,personio,ttp,UK
 twk,personio,twk,UK
 ubg,personio,ubg,UK
 umotif,personio,umotif,UK
@@ -2941,13 +2881,11 @@ Seen Connects,teamtailor,seenconnects-1743434611,UK
 Acord,bamboohr,acord,UK
 Algbra,bamboohr,algbra,UK
 Algolia,bamboohr,algolia,UK
-Allica Bank,bamboohr,allicabank,UK
 Analogfolk,bamboohr,analogfolk,UK
 Anyvan,bamboohr,anyvan,UK
 Appviewx,bamboohr,appviewx,UK
 Audinate,bamboohr,audinate,UK
 Beam,bamboohr,beam,UK
-Behavox,bamboohr,behavox,UK
 Blue,bamboohr,blue,UK
 Choice,bamboohr,choice,UK
 Clarity AI,bamboohr,clarityai,UK
@@ -3115,7 +3053,6 @@ mednet,bamboohr,mednet,UK
 mentholatum,bamboohr,mentholatum,UK
 metacompliance,bamboohr,metacompliance,UK
 microshare,bamboohr,microshare,UK
-mikmak,bamboohr,mikmak,UK
 monark,bamboohr,monark,UK
 movember,bamboohr,movember,UK
 mpa,bamboohr,mpa,UK
@@ -3147,7 +3084,6 @@ pop,bamboohr,pop,UK
 pottermore,bamboohr,pottermore,UK
 pra,bamboohr,pra,UK
 replanet,bamboohr,replanet,UK
-researchgate,bamboohr,researchgate,UK
 resilient,bamboohr,resilient,UK
 rewire,bamboohr,rewire,UK
 rhapsody,bamboohr,rhapsody,UK
@@ -3185,7 +3121,6 @@ thg,bamboohr,thg,UK
 thirdway,bamboohr,thirdway,UK
 thor,bamboohr,thor,UK
 tipalti,bamboohr,tipalti,UK
-titan,bamboohr,titan,UK
 tofu,bamboohr,tofu,UK
 tombola,bamboohr,tombola,UK
 travelfusion,bamboohr,travelfusion,UK
