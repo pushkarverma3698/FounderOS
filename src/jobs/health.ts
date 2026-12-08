@@ -11,6 +11,7 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { getPgPool } from "../db/client.js";
 import { defaultApplyRouteDeps, handleApplyRequest, isApplyPath, type ApplyRouteDeps } from "../gateway/apply-routes.js";
+import { defaultHitlDeps, handleHitlRequest, isHitlPath, type HitlDeps } from "../gateway/hitl-http-routes.js";
 import { defaultCallbackDeps, handleHandoffCallback, isCallbackPath, type CallbackDeps } from "../gateway/handoff-callback-routes.js";
 import { logger } from "../infra/logger.js";
 
@@ -41,10 +42,15 @@ export function startJobsHealthServer(
   port = Number(process.env["HEALTH_PORT"] ?? 3001),
   applyDeps: Partial<ApplyRouteDeps> = {},
   callbackDeps: CallbackDeps = defaultCallbackDeps,
+  hitlDeps: HitlDeps = defaultHitlDeps,
 ): Server {
   const server = createServer((req, res) => {
     if (isCallbackPath(req.url)) {
       void handleHandoffCallback(req, res, callbackDeps).catch((err) => failRequest(res, err));
+      return;
+    }
+    if (isHitlPath(req.url)) {
+      void handleHitlRequest(req, res, hitlDeps).catch((err) => failRequest(res, err));
       return;
     }
     if (isApplyPath(req.url)) {
