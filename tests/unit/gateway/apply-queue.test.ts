@@ -161,8 +161,12 @@ describe("apply queue Mini App", () => {
   });
 
   it("groups the founder's rows into the four lists, drops the sent row, and never shows the wife's", async () => {
+    // The Mac is offline here (no heartbeat), so its row waits in the site list (T-38); online it keeps its own list.
     const q = await queue();
-    expect(q.counts).toEqual({ ready: 2, answer: 1, mac: 1, site: 1 });
+    expect(q.counts).toEqual({ ready: 2, answer: 1, mac: 0, site: 2 });
+    beat = new Date(NOW - 5 * 60 * 1000);
+    expect((await queue()).counts).toEqual({ ready: 2, answer: 1, mac: 1, site: 1 });
+    beat = null;
     expect(q.items.map((i) => i.company).sort()).toEqual(["AskCo", "MacCo", "NoSnapCo", "ReadyCo", "SiteCo"]);
     expect(q.items.some((i) => i.company === "ING" || i.company === "SentCo")).toBe(false);
     const wife = await queue(initData(222));
@@ -176,6 +180,7 @@ describe("apply queue Mini App", () => {
     };
     mac(9, "MacAskCo", [{ label: "Notice period?", required: true, fieldType: "text" }]);
     mac(10, "MacOptCo", [{ label: "Anything else?", required: false, fieldType: "text" }]);
+    beat = new Date(NOW - 5 * 60 * 1000); // Mac online: Mac rows keep their own list
     try {
       const q = await queue();
       const byName = Object.fromEntries(q.items.map((i) => [i.company, i]));
@@ -244,12 +249,13 @@ describe("apply queue Mini App", () => {
   it("labels a Mac row with the click when the worker is on and Mac offline when its heartbeat is stale", async () => {
     expect(macNoteFor(true)).toBe("Click the check on your Mac.");
     expect(macNoteFor(false)).toMatch(/^Mac offline/);
-    const mac = async () => (await queue()).items.find((i) => i.company === "MacCo")!.macNote;
-    expect(await mac()).toMatch(/^Mac offline/);
+    const macCo = async () => (await queue()).items.find((i) => i.company === "MacCo")!;
+    expect(await macCo()).toMatchObject({ group: "site" });
+    expect((await macCo()).macNote).toBeUndefined();
     beat = new Date(NOW - 5 * 60 * 1000);
-    expect(await mac()).toBe("Click the check on your Mac.");
+    expect(await macCo()).toMatchObject({ group: "mac", macNote: "Click the check on your Mac." });
     beat = new Date(NOW - 31 * 60 * 1000);
-    expect(await mac()).toMatch(/^Mac offline/);
+    expect(await macCo()).toMatchObject({ group: "site" });
   });
 
   it("carries the one-answer row's question with its draft and the answer page's field name", async () => {
