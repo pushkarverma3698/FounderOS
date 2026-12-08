@@ -16,7 +16,7 @@ import type { FreeCandidate } from "./free-ats-source.js";
 const LEGAL_SUFFIX = /\b(?:inc|llc|ltd|limited|gmbh|bv|b v|nv|n v|ag|sa|plc|corp|corporation)\b/g;
 const MAX_BOARDS = 3;
 
-export type BoardFetchLike = (board: FreeBoard) => Promise<{ readonly ok: boolean; readonly candidates?: readonly FreeCandidate[] }>;
+export type BoardFetchLike = (board: FreeBoard) => Promise<{ readonly ok: boolean; readonly candidates?: readonly FreeCandidate[]; readonly employer?: string }>;
 
 const squash = (s: string): string =>
   s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();

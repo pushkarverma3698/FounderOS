@@ -29,6 +29,10 @@ export const workableAdapter: AtsAdapter = {
     return "json";
   },
 
+  employerName(payload: unknown): string | null {
+    return asText(asRecord(payload)?.["name"]) || null; // widget root name
+  },
+
   listJobs(payload: unknown, board: FreeBoard): NormalizedJob[] {
     const root = asRecord(payload);
     const jobs = Array.isArray(root?.["jobs"]) ? (root["jobs"] as unknown[]) : [];

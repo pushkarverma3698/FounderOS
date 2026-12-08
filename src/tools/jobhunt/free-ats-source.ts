@@ -37,7 +37,7 @@ import { buildPlatformHealth, type PlatformHealth } from "./platform-health.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
 import { getAdapter } from "./adapters/index.js";
-import { decodeJobBody, type NormalizedJob as FreeCandidate } from "./adapters/types.js";
+import { decodeJobBody, employerOf, type NormalizedJob as FreeCandidate } from "./adapters/types.js";
 
 // Re-exported so this module's public surface — and every test and caller that
 // already imports from it — keeps resolving after the 2026-08-21 split.
@@ -178,7 +178,7 @@ const realSleep: FetchBoardDeps = {
 const boardCache: EtagCache = createEtagCache();
 
 export type BoardFetch =
-  | { readonly ok: true; readonly board: FreeBoard; readonly candidates: readonly FreeCandidate[] }
+  | { readonly ok: true; readonly board: FreeBoard; readonly candidates: readonly FreeCandidate[]; readonly employer?: string }
   | {
       readonly ok: false;
       readonly board: FreeBoard;
@@ -264,7 +264,7 @@ export async function fetchBoard(
   }
 
   try {
-    return { ok: true, board, candidates: payloads.flatMap((p) => adapter.listJobs(p, board)) };
+    return { ok: true, board, candidates: payloads.flatMap((p) => adapter.listJobs(p, board)), ...employerOf(adapter, payloads[0]) };
   } catch (err) {
     return { ok: false, board, error: (err as Error).message };
   }
