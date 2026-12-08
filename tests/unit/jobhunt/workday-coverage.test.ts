@@ -48,17 +48,17 @@ describe("workday coverage metric", () => {
     const sweep = await p;
     expect(sweep.workday?.total).toBe(100);
     expect(sweep.workday?.fetched).toBe(0); // every request got 429; the paused rest were never asked
-    expect(mockFetch).toHaveBeenCalledTimes(1); // T-47: the limit is per IP, so the first 429 ends the sweep
+    expect(mockFetch).toHaveBeenCalledTimes(3); // T-80: 3 consecutive 429s end the sweep, not the first
   });
 
-  it("T-47: a 429 on one tenant stops the rest of the sweep (per-IP limit), and unasked boards lead the next sweep", async () => {
+  it("T-80: a 429 on the first board cools the gate and the later boards are still fetched", async () => {
     mockFetch.mockImplementation(async (url: string) => (String(url).includes("//t1.") ? reply429() : reply200()));
     const boards = Array.from({ length: 6 }, (_, i) => wd(i + 1));
     const p = sweepBoards(boards);
     await vi.runAllTimersAsync();
     const sweep = await p;
-    expect(sweep.workday?.fetched).toBe(0);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(sweep.workday?.fetched).toBe(5); // t1 429ed; t2..t6 fetched after the cooldown
+    expect(mockFetch).toHaveBeenCalledTimes(6);
   });
 
   it("T-47: the sweep after a 429 on the leading board starts on a different board", () => {
