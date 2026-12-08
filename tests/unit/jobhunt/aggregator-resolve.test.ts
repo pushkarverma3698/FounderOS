@@ -84,7 +84,7 @@ describe("T-58 aggregator resolve by employer name", () => {
 
   describe("name guess (employer not in the registry)", () => {
     const VEL = { company: "Velsera", title: "VP, Software Engineering- Clinical", url: "https://himalayas.app/companies/velsera/jobs/vp-software-engineering-clinical" };
-    const wk = (b: FreeBoard, title: string) => ({ ok: true as const, candidates: [job(b, title, "https://apply.workable.com/velsera/j/ABC/")] });
+    const wk = (b: FreeBoard, title: string, employer: string | undefined = "Velsera") => ({ ok: true as const, ...(employer ? { employer } : {}), candidates: [job(b, title, "https://apply.workable.com/velsera/j/ABC/")] });
 
     it("resolves through a guessed workable board and registers it", async () => {
       const register = vi.fn(async () => undefined);
@@ -104,10 +104,33 @@ describe("T-58 aggregator resolve by employer name", () => {
       expect(register).not.toHaveBeenCalled();
     });
 
+    it("a guessed board that belongs to another employer is no match and is not registered", async () => {
+      const register = vi.fn(async () => undefined);
+      const r = await resolveAggregatorRow(VEL, deps({ register, fetchBoard: async (b) => (b.ats === "workable" && b.token === "velsera" ? wk(b, "VP, Software Engineering- Clinical", "Velsera Pharma Staffing") : { ok: true, candidates: [] }) }));
+      expect(r.url).toBeNull();
+      expect(register).not.toHaveBeenCalled();
+    });
+
+    it("a guessed board that reports no employer name is skipped", async () => {
+      const r = await resolveAggregatorRow(VEL, deps({ fetchBoard: async (b) => (b.ats === "workable" ? wk(b, "VP, Software Engineering- Clinical", "") : { ok: true, candidates: [] }) }));
+      expect(r.url).toBeNull();
+    });
+
+    it("the employer name compares through normCompany (legal suffix, case)", async () => {
+      const r = await resolveAggregatorRow(VEL, deps({ fetchBoard: async (b) => (b.ats === "workable" && b.token === "velsera" ? wk(b, "VP, Software Engineering- Clinical", "VELSERA, Inc.") : { ok: true, candidates: [] }) }));
+      expect(r.url).toBe("https://apply.workable.com/velsera/j/ABC/");
+    });
+
+    it("tries the hyphenated slug guess within the cap", async () => {
+      const seen: string[] = [];
+      await resolveAggregatorRow({ company: "Acme Labs", title: "X", url: "https://himalayas.app/companies/other-slug/jobs/x" }, deps({ fetchBoard: async (b) => { seen.push(b.token); return { ok: false }; } }));
+      expect(new Set(seen)).toEqual(new Set(["other-slug", "acmelabs", "acme-labs"]));
+    });
+
     it("caps guessed fetches per row", async () => {
       const fetchBoard = vi.fn(async () => ({ ok: false as const }));
       await resolveAggregatorRow({ company: "Some Long-Name Co", title: "X", url: "https://himalayas.app/companies/other-slug/jobs/x" }, deps({ fetchBoard }));
-      expect(fetchBoard.mock.calls.length).toBeLessThanOrEqual(12);
+      expect(fetchBoard.mock.calls.length).toBeLessThanOrEqual(18);
       expect(fetchBoard.mock.calls.length).toBeGreaterThan(0);
     });
   });
