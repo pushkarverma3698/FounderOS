@@ -18,13 +18,23 @@ afterEach(() => {
 });
 
 describe("runtime switch", () => {
-  it("is on when the file is missing (T-72 standing approval)", async () => {
-    expect(await readRuntimeSwitch("default")).toBe(true);
+  it("a missing file is on for the founder's own profile only (T-72 standing approval)", async () => {
+    expect(await readRuntimeSwitch("pushkar-nl-tech")).toBe(true);
+    expect(await readRuntimeSwitch("wife-nl-finance")).toBe(false);
+    expect(await readRuntimeSwitch("default")).toBe(false);
+  });
+  it("another person's lane sends only after an explicit on", async () => {
+    await writeRuntimeSwitch("wife-nl-finance", true);
+    expect(await readRuntimeSwitch("wife-nl-finance")).toBe(true);
+  });
+  it("the founder's explicit off beats the default", async () => {
+    await writeRuntimeSwitch("pushkar-nl-tech", false);
+    expect(await readRuntimeSwitch("pushkar-nl-tech")).toBe(false);
   });
   it("round-trips on and off per profile", async () => {
     await writeRuntimeSwitch("p1", true);
     expect(await readRuntimeSwitch("p1")).toBe(true);
-    expect(await readRuntimeSwitch("p2")).toBe(true);
+    expect(await readRuntimeSwitch("p2")).toBe(false);
     await writeRuntimeSwitch("p1", false);
     expect(await readRuntimeSwitch("p1")).toBe(false);
   });

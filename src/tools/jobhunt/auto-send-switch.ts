@@ -2,8 +2,10 @@
  * Auto-send: the per-profile runtime switch (`/autoapply on|off|status`)
  * =====================================================================
  * A tiny JSON file beside the apply profiles (`auto-send-<profile>.json` under the data root, which survives a
- * deploy). No settings table exists. On when the file is missing (T-72 standing approval); off when it is unreadable or says anything but
- * `on: true`: a switch that cannot be read is a switch that is off, and `/autoapply off` writes the explicit off. The env switch (`AUTO_APPLY_SEND`) is separate; both
+ * deploy). No settings table exists. A missing file is ON only for the founder's own profile (T-72 standing approval, his
+ * own lane only); every other profile (Tashi's) stays off until someone runs `/autoapply on` for it. Off when the file is
+ * unreadable or says anything but `on: true`: a switch that cannot be read is a switch that is off, and `/autoapply off`
+ * writes the explicit off. The env switch (`AUTO_APPLY_SEND`) is separate; both
  * must be on to send.
  */
 
@@ -12,6 +14,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { applyProfilePathFor } from "./apply-profile.js";
 import { atomicWrite } from "./atomic-write.js";
+import { DEFAULT_PROFILE_ID } from "./profile-config.js";
 
 const fileSchema = z.object({ on: z.boolean(), changedAt: z.string() });
 
@@ -33,8 +36,14 @@ export async function readSwitchState(profileId: string): Promise<SwitchState> {
 }
 
 export async function readRuntimeSwitch(profileId: string): Promise<boolean> {
-  // T-72: a profile nobody ever switched is on (standing approval); an explicit `/autoapply off` or an unreadable file is off.
-  return (await readSwitchState(profileId)) !== "off";
+  const state = await readSwitchState(profileId);
+  // T-72: the founder's standing approval covers his own lane only, so a never-switched profile is on only for him.
+  return state === "on" || (state === "never_set" && defaultsOn(profileId));
+}
+
+/** T-72: which profiles send with no switch file. Only the founder's own; another person's lane needs an explicit `/autoapply on`. */
+export function defaultsOn(profileId: string): boolean {
+  return profileId === DEFAULT_PROFILE_ID;
 }
 
 export async function writeRuntimeSwitch(profileId: string, on: boolean, now: Date = new Date()): Promise<void> {

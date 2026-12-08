@@ -44,13 +44,13 @@ describe("/autoapply buttons", () => {
     expect(on).not.toContain("Both must be on");
     expect(renderAutoApplyStatus({ ...base, envOn: true, runtimeOn: false })).toContain("Both must be on");
   });
-  it("lists every profile's switch, a profile with no file as ON (default, never switched)", () => {
+  it("lists every profile's switch, a never-set profile as ON only for the founder (T-72)", () => {
     const html = renderSwitchOverview(
-      [{ profileId: "pushkar-nl-tech", state: "on" }, { profileId: "wife-nl-finance", state: "never_set" }, { profileId: "p3", state: "off" }],
+      [{ profileId: "pushkar-nl-tech", state: "never_set" }, { profileId: "wife-nl-finance", state: "never_set" }, { profileId: "p3", state: "off" }],
       true,
     );
-    expect(html).toContain("pushkar-nl-tech: ON");
-    expect(html).toContain("wife-nl-finance: ON (default, never switched)");
+    expect(html).toContain("pushkar-nl-tech: ON (default, never switched)");
+    expect(html).toContain("wife-nl-finance: off (never set)");
     expect(html).toContain("p3: off");
     expect(html).toContain("Server switch on");
   });

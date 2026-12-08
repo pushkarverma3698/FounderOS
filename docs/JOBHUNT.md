@@ -248,7 +248,7 @@ The founder's standing approval switches the ADR-018 auto-send lane on by defaul
 |---|---|---|
 | `AUTO_APPLY_SHADOW` (the prepare pass) | on when unset | `AUTO_APPLY_SHADOW=off` |
 | `AUTO_APPLY_SEND` (server switch) | on when unset | `AUTO_APPLY_SEND=off` stops every send |
-| `/autoapply` per profile (file `auto-send-<profile>.json` beside the apply profile) | on when the file is missing | `/autoapply off` writes an explicit off that survives deploys; an unreadable file reads as off |
+| `/autoapply` per profile (file `auto-send-<profile>.json` beside the apply profile) | on when the file is missing for the founder's own profile (`pushkar-nl-tech`) only; every other profile (Tashi's) stays off until `/autoapply on` | `/autoapply off` writes an explicit off that survives deploys; an unreadable file reads as off |
 | `AUTO_APPLY_DAILY_CAP` | 10 per profile per UTC day | set a lower number |
 
 `canAutoSend` still refuses on a bot check, an unanswered question, an answer not from the profile or approved answers, the cap and the 30-day company cooldown. `runSubmit` is unchanged: DB row first, idempotency key, audit row only on confirmed success.

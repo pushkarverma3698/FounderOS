@@ -8,7 +8,7 @@
 import { InlineKeyboard, type Context } from "grammy";
 import { loadAutoSendHistory, recentAutoSends, type AutoSendLogEntry } from "../db/job-auto-send-queries.js";
 import { autoSendEnvOn, dailyCapFrom } from "../tools/jobhunt/auto-send-rules.js";
-import { readRuntimeSwitch, readSwitchState, writeRuntimeSwitch, type SwitchState } from "../tools/jobhunt/auto-send-switch.js";
+import { defaultsOn, readRuntimeSwitch, readSwitchState, writeRuntimeSwitch, type SwitchState } from "../tools/jobhunt/auto-send-switch.js";
 import { listProfiles } from "../tools/jobhunt/profile-config.js";
 import { JOB_CALLBACK_PREFIX } from "../tools/jobhunt/job-ref.js";
 import { isProfileArgMiss, profileMissMessage, resolveProfileArg } from "./jobhunt-profile-arg.js";
@@ -46,11 +46,13 @@ export function renderAutoApplyStatus(s: AutoApplyStatus): string {
   return lines.join("\n");
 }
 
-const STATE_LABEL: Record<SwitchState, string> = { on: "ON", off: "off", never_set: "ON (default, never switched)" };
+const STATE_LABEL: Record<SwitchState, string> = { on: "ON", off: "off", never_set: "off (never set)" };
+const labelFor = (profileId: string, state: SwitchState): string =>
+  state === "never_set" && defaultsOn(profileId) ? "ON (default, never switched)" : STATE_LABEL[state];
 
 /** One line per profile, so a profile with no switch file (never set) is visible instead of absent. */
 export function renderSwitchOverview(entries: readonly { readonly profileId: string; readonly state: SwitchState }[], envOn: boolean): string {
-  const lines = ["<b>Auto-apply switches, every profile</b>", ...entries.map((e) => `• ${safeHtml(e.profileId)}: ${STATE_LABEL[e.state]}`)];
+  const lines = ["<b>Auto-apply switches, every profile</b>", ...entries.map((e) => `• ${safeHtml(e.profileId)}: ${labelFor(e.profileId, e.state)}`)];
   lines.push(`Server switch ${envOn ? "on" : "off"}. Sending needs both on.`);
   return lines.join("\n");
 }
