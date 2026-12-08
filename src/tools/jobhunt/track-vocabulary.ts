@@ -208,8 +208,6 @@ export const GENERIC_ENGINEERING_TERMS: readonly string[] = [
   "swe",
   "staff engineer",
   "principal engineer",
-  "forward deployed engineer",
-  "forward deployed architect",
   "tech lead",
   "technical lead",
   "softwareontwikkelaar",
