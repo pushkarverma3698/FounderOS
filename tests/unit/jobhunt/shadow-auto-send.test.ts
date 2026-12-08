@@ -48,9 +48,24 @@ function setup(rows: ShadowRow[], summary: FormPlanSummary, over: Partial<NonNul
 }
 
 describe("shadow pass auto-send hand-off", () => {
-  it("sends nothing when the env switch is off, and does not even read the runtime switch", async () => {
+  it("T-72: with AUTO_APPLY_SEND unset it sends (default on)", async () => {
     const t = setup([mk("a")], clean);
     await runShadowApply(t.d, {});
+    expect(t.send).toHaveBeenCalledTimes(1);
+  });
+  it("T-72: the default daily cap is 10", async () => {
+    let sent = 0;
+    const rows = Array.from({ length: 12 }, (_, i) => mk(`r${i}`, `Co${i}`));
+    const t = setup(rows, clean, {
+      history: vi.fn(async () => ({ sentToday: sent, recent: [] })),
+      send: vi.fn(async () => { sent += 1; return { kind: "sent" as const, detail: "confirmed" }; }),
+    });
+    await runShadowApply(t.d, { AUTO_APPLY_PREPARE_PER_RUN: "20" });
+    expect(sent).toBe(10);
+  });
+  it("sends nothing when the env switch is off, and does not even read the runtime switch", async () => {
+    const t = setup([mk("a")], clean);
+    await runShadowApply(t.d, { AUTO_APPLY_SEND: "off" });
     expect(t.send).not.toHaveBeenCalled();
     expect(t.runtimeOn).not.toHaveBeenCalled();
   });

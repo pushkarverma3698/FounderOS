@@ -2,8 +2,8 @@
  * Auto-send: the per-profile runtime switch (`/autoapply on|off|status`)
  * =====================================================================
  * A tiny JSON file beside the apply profiles (`auto-send-<profile>.json` under the data root, which survives a
- * deploy). No settings table exists. Off when the file is missing, unreadable or says anything but `on: true`:
- * a switch that cannot be read is a switch that is off. The env switch (`AUTO_APPLY_SEND`) is separate; both
+ * deploy). No settings table exists. On when the file is missing (T-72 standing approval); off when it is unreadable or says anything but
+ * `on: true`: a switch that cannot be read is a switch that is off, and `/autoapply off` writes the explicit off. The env switch (`AUTO_APPLY_SEND`) is separate; both
  * must be on to send.
  */
 
@@ -33,7 +33,8 @@ export async function readSwitchState(profileId: string): Promise<SwitchState> {
 }
 
 export async function readRuntimeSwitch(profileId: string): Promise<boolean> {
-  return (await readSwitchState(profileId)) === "on";
+  // T-72: a profile nobody ever switched is on (standing approval); an explicit `/autoapply off` or an unreadable file is off.
+  return (await readSwitchState(profileId)) !== "off";
 }
 
 export async function writeRuntimeSwitch(profileId: string, on: boolean, now: Date = new Date()): Promise<void> {

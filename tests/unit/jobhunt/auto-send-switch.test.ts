@@ -18,13 +18,17 @@ afterEach(() => {
 });
 
 describe("runtime switch", () => {
-  it("is off when the file is missing", async () => {
-    expect(await readRuntimeSwitch("default")).toBe(false);
+  it("is on when the file is missing (T-72 standing approval)", async () => {
+    expect(await readRuntimeSwitch("default")).toBe(true);
   });
   it("round-trips on and off per profile", async () => {
     await writeRuntimeSwitch("p1", true);
     expect(await readRuntimeSwitch("p1")).toBe(true);
-    expect(await readRuntimeSwitch("p2")).toBe(false);
+    expect(await readRuntimeSwitch("p2")).toBe(true);
+    await writeRuntimeSwitch("p1", false);
+    expect(await readRuntimeSwitch("p1")).toBe(false);
+  });
+  it("an explicit off stays off", async () => {
     await writeRuntimeSwitch("p1", false);
     expect(await readRuntimeSwitch("p1")).toBe(false);
   });

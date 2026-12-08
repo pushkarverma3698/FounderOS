@@ -46,7 +46,7 @@ export function renderAutoApplyStatus(s: AutoApplyStatus): string {
   return lines.join("\n");
 }
 
-const STATE_LABEL: Record<SwitchState, string> = { on: "ON", off: "off", never_set: "off (never set)" };
+const STATE_LABEL: Record<SwitchState, string> = { on: "ON", off: "off", never_set: "ON (default, never switched)" };
 
 /** One line per profile, so a profile with no switch file (never set) is visible instead of absent. */
 export function renderSwitchOverview(entries: readonly { readonly profileId: string; readonly state: SwitchState }[], envOn: boolean): string {
