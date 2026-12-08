@@ -39,22 +39,39 @@ describe("dead board weekly report", () => {
   const registry = [acme, acmeGh, gone, live];
 
   it("revives a dead board that answers 200", async () => {
-    const { root, run } = await setup(registry, ["ashby:acme"]);
-    const report = await run({ "ashby:acme": true });
-    expect(report.revived).toEqual([acme]);
+    const { root, run } = await setup(registry, ["lever:gone"]);
+    const report = await run({ "lever:gone": true });
+    expect(report.revived).toEqual([gone]);
     expect(report.stillDead).toEqual([]);
-    expect((await loadBoardHealth(root))["ashby:acme"]).toBeUndefined();
+    expect((await loadBoardHealth(root))["lever:gone"]).toBeUndefined();
   });
 
-  it("keeps a dead board dead on 404 and lists it with a same-company replacement", async () => {
+  it("drops a dead board whose replacement is already in the list: not probed, not listed (T-78)", async () => {
     const { root, send, run } = await setup(registry, ["ashby:acme", "lever:gone"]);
-    const report = await run({ "ashby:acme": 404, "lever:gone": 404 });
-    expect(report.revived).toEqual([]);
-    expect(report.stillDead.map((d) => [d.board.token, d.replacement])).toEqual([["acme", "greenhouse/acme"], ["gone", undefined]]);
-    expect((await loadBoardHealth(root))["ashby:acme"]?.streak).toBeGreaterThanOrEqual(DEAD_BOARD_STREAK);
+    const fetched: string[] = [];
+    const report = await runDeadBoardReport({
+      registry: () => registry,
+      health: { root, now: () => NOW },
+      send,
+      staggerMs: 0,
+      fetch: async (board) => (fetched.push(`${board.ats}:${board.token}`), { ok: false, board, error: "HTTP 404", status: 404 }),
+    });
+    expect(fetched).toEqual(["lever:gone"]);
+    expect(report.superseded.map((d) => [d.board.token, d.replacement])).toEqual([["acme", "greenhouse/acme"]]);
+    expect(report.stillDead.map((d) => d.board.token)).toEqual(["gone"]);
+    expect(send).toHaveBeenCalledTimes(1);
     const text = (send.mock.calls[0] as unknown as [string])[0];
-    expect(text).toContain("ashby/acme (HTTP 404) -&gt; greenhouse/acme");
-    expect(text).toContain("No replacement found:");
+    expect(text).not.toContain("greenhouse/acme");
+    expect(text).not.toContain("Replace in");
+    expect(text).toContain("1 still dead with no replacement");
+    expect(text).toContain("1 dead board already has a live replacement");
+  });
+
+  it("keeps a replacement-less dead board dead on 404 and counts it", async () => {
+    const { root, run } = await setup(registry, ["lever:gone"]);
+    const report = await run({});
+    expect(report.stillDead.map((d) => [d.board.token, d.replacement])).toEqual([["gone", undefined]]);
+    expect((await loadBoardHealth(root))["lever:gone"]?.streak).toBeGreaterThanOrEqual(DEAD_BOARD_STREAK);
   });
 
   it("does not suggest a replacement that is itself dead, and sends nothing when no board is dead", async () => {
@@ -64,15 +81,21 @@ describe("dead board weekly report", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("sends 150 dead boards as several Telegram-sized, HTML-safe parts", async () => {
+  it("a board whose replacement revives in the same probe is counted as replaced, not 'no replacement' (T-78)", async () => {
+    const { send, run } = await setup(registry, ["ashby:acme", "greenhouse:acme"]);
+    await run({ "greenhouse:acme": true });
+    const text = (send.mock.calls[0] as unknown as [string])[0];
+    expect(text).toContain("0 still dead with no replacement");
+    expect(text).toContain("1 dead board already has a live replacement");
+  });
+
+  it("sends 150 replacement-less dead boards as ONE message with a count, not a list", async () => {
     const many = Array.from({ length: 150 }, (_, i) => b(`Bloom & Wild ${i} <Group>`, "lever", `bloom-and-wild-${i}`));
     const { send, run } = await setup([...many, live], many.map((x) => `lever:${x.token}`));
     await run({});
-    const parts = send.mock.calls.map((c) => (c as unknown as [string])[0]);
-    expect(parts.length).toBeGreaterThan(1);
-    for (const p of parts) expect(p.length).toBeLessThanOrEqual(4096);
-    const all = parts.join("\n");
-    expect(all).toContain("Bloom &amp; Wild 149 &lt;Group&gt;");
-    expect(all).not.toMatch(/ & |<Group>/);
+    expect(send).toHaveBeenCalledTimes(1);
+    const text = (send.mock.calls[0] as unknown as [string])[0];
+    expect(text.length).toBeLessThanOrEqual(4096);
+    expect(text).toContain("150 still dead with no replacement");
   });
 });

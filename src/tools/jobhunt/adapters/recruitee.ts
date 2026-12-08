@@ -29,6 +29,11 @@ export const recruiteeAdapter: AtsAdapter = {
     return "json";
   },
 
+  employerName(payload: unknown): string | null {
+    const first = asRecord((Array.isArray(asRecord(payload)?.["offers"]) ? (asRecord(payload)?.["offers"] as unknown[]) : [])[0]);
+    return asText(first?.["company_name"]) || null;
+  },
+
   listJobs(payload: unknown, board: FreeBoard): NormalizedJob[] {
     const root = asRecord(payload);
     const offers = Array.isArray(root?.["offers"]) ? (root["offers"] as unknown[]) : [];
