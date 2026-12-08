@@ -5,13 +5,14 @@
  * week: asks every dead board once more (the free board probe, nothing new on the network), revives
  * the ones that answer (board-health.ts drops a board's entry on a good answer), and lists the rest
  * with the reason it is dead and, when the registry has one, a replacement: the same company on
- * another ATS whose board is not dead.
+ * another ATS whose board is not dead. T-78: a dead board whose replacement is already in the list is not
+ * probed or listed; the report is one message with counts only.
  */
 import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
 import { DEAD_BOARD_STREAK, boardKey, loadBoardHealth, recordBoardOutcomes, type BoardHealth, type BoardHealthDeps, type BoardOutcome } from "./board-health.js";
 import type { BoardFetch } from "./free-ats-source.js";
 import type { FreeBoard } from "./free-boards.js";
-import { esc, splitForTelegram } from "./telegram-format.js";
+import { esc } from "./telegram-format.js";
 
 export interface DeadBoardLine {
   readonly board: FreeBoard;
@@ -24,6 +25,9 @@ export interface DeadBoardLine {
 export interface DeadBoardReport {
   readonly probed: number;
   readonly revived: readonly FreeBoard[];
+  /** Dead boards with a live replacement already in the list (T-78): not probed, not listed. */
+  readonly superseded: readonly DeadBoardLine[];
+  /** Dead boards with no replacement in the list, still dead after the re-probe. */
   readonly stillDead: readonly DeadBoardLine[];
 }
 
@@ -53,7 +57,14 @@ export interface DeadBoardDeps {
 export async function runDeadBoardReport(deps: DeadBoardDeps): Promise<DeadBoardReport> {
   const registry = deps.registry();
   const before = await loadBoardHealth(deps.health.root);
-  const dead = registry.filter((b) => isDead(before, b));
+  const allDead = registry.filter((b) => isDead(before, b));
+  // A dead board whose same-company replacement is already in the list needs no probe and no report line (T-78).
+  const superseded = allDead.flatMap((board): DeadBoardLine[] => {
+    const replacement = suggestReplacement(board, registry, before);
+    return replacement ? [{ board, reason: before[boardKey(board)]?.reason ?? "HTTP 404", since: before[boardKey(board)]?.first_failed_at ?? "", replacement }] : [];
+  });
+  const supersededKeys = new Set(superseded.map((d) => boardKey(d.board)));
+  const dead = allDead.filter((b) => !supersededKeys.has(boardKey(b)));
   const results = await mapWithConcurrencyLimit(dead, 4, deps.fetch, deps.staggerMs ?? 250);
   const outcomes: BoardOutcome[] = results.map((r) =>
     r.ok ? { board: r.board, ok: true } : { board: r.board, ok: false, ...(r.status === undefined ? {} : { status: r.status }), ...(r.kind ? { kind: r.kind } : {}) },
@@ -68,25 +79,19 @@ export async function runDeadBoardReport(deps: DeadBoardDeps): Promise<DeadBoard
       const replacement = suggestReplacement(board, registry, after);
       return { board, reason: entry?.reason ?? "HTTP 404", since: entry?.first_failed_at ?? "", ...(replacement ? { replacement } : {}) };
     });
-  const report = { probed: dead.length, revived, stillDead };
-  // One report, split on line boundaries: 140 lines pass Telegram's 4,096-char cap in one message.
-  if (dead.length > 0) for (const part of splitForTelegram(formatDeadBoardReport(report))) await deps.send(part);
+  const report = { probed: dead.length, revived, superseded, stillDead };
+  // One message: counts only, never a per-board list (149 lines of nothing to do was the T-78 complaint).
+  if (allDead.length > 0) await deps.send(formatDeadBoardReport(report));
   return report;
 }
 
-/** The report (HTML-escaped; split by the caller): counts, revived list, then each remaining board with its reason and replacement. */
+/** The report (one short message): counts, revived boards, and how many dead boards have no replacement. */
 export function formatDeadBoardReport(r: DeadBoardReport): string {
-  const lines = [`Dead boards, weekly re-probe: ${r.probed} asked, ${r.revived.length} revived, ${r.stillDead.length} still dead.`];
+  const lines = [`Dead boards, weekly re-probe: ${r.probed} asked, ${r.revived.length} revived, ${r.stillDead.length} still dead with no replacement.`];
   if (r.revived.length > 0) lines.push(esc(`Revived: ${r.revived.map((b) => `${b.ats}/${b.token}`).join(", ")}`));
-  const withFix = r.stillDead.filter((d) => d.replacement);
-  if (withFix.length > 0) {
-    lines.push("Replace in docs/strategy/data/free-ats-boards.csv:");
-    for (const d of withFix) lines.push(esc(`- ${d.board.name}: ${d.board.ats}/${d.board.token} (${d.reason}) -> ${d.replacement}`));
-  }
-  const noFix = r.stillDead.filter((d) => !d.replacement);
-  if (noFix.length > 0) {
-    lines.push("No replacement found:");
-    for (const d of noFix) lines.push(esc(`- ${d.board.name}: ${d.board.ats}/${d.board.token} (${d.reason})`));
+  if (r.superseded.length > 0) {
+    const n = r.superseded.length;
+    lines.push(`${n} dead board${n === 1 ? " already has a live replacement" : "s already have a live replacement"} in free-ats-boards.csv; drop the dead row${n === 1 ? "" : "s"}.`);
   }
   return lines.join("\n");
 }
