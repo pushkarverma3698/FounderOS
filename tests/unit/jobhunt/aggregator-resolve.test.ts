@@ -22,6 +22,7 @@ const deps = (over: Partial<ResolveDeps> = {}): ResolveDeps => ({
   ...over,
 });
 const ROW = { company: "ACME", title: "Senior Engineer", url: "https://himalayas.app/companies/acme/jobs/x" };
+const NOBODY = { company: "Nobody", title: "Senior Engineer", url: "https://himalayas.app/companies/nobody/jobs/x" };
 
 describe("T-58 aggregator resolve by employer name", () => {
   it("normalises company names", () => expect(normCompany("Acme B.V.")).toBe(normCompany("ACME")));
@@ -48,12 +49,12 @@ describe("T-58 aggregator resolve by employer name", () => {
   });
 
   it("reports blocked 403 + no board match when the employer is unknown", async () => {
-    const r = await resolveAggregatorRow({ ...ROW, company: "Nobody" }, deps());
+    const r = await resolveAggregatorRow(NOBODY, deps());
     expect(r).toEqual({ url: null, outcome: "blocked 403; no board match" });
   });
 
   it("reports no employer link when the page answers without a redirect", async () => {
-    const r = await resolveAggregatorRow({ ...ROW, company: "Nobody" }, deps({ redirect: async (url) => ({ url, outcome: "no redirect" }) }));
+    const r = await resolveAggregatorRow(NOBODY, deps({ redirect: async (url) => ({ url, outcome: "no redirect" }) }));
     expect(r.outcome).toBe("no employer link; no board match");
   });
 
