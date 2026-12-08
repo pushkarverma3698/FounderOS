@@ -1,7 +1,7 @@
 /**
  * FounderOS hub — one MCP server for every coding tool.
  * =====================================================
- * Claude Code, Codex, Cursor, Antigravity and Gemini all start the same process
+ * Claude Code, Codex and Cursor all start the same process
  * on the VPS (over SSH, through ~/Projects/scripts/ai-tools/founderos-brain-mcp.sh),
  * so they share one brain, one set of Google accounts signed in once on the VPS,
  * and one list of connected MCP servers. Adding a server on the VPS reaches all
@@ -9,7 +9,7 @@
  *
  *   scope "all"   brain + Gmail/Calendar reads + connected servers (the founder's tools)
  *   scope "brain" brain only — for an agent that must not read the founder's mail,
- *                 e.g. the VPS `antigravity` user, which runs it with its own
+ *                 e.g. a least-privilege agent user, which runs it with its own
  *                 least-privilege database role
  *
  * Everything that sends or changes something on the founder's behalf stays in

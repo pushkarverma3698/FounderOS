@@ -11,7 +11,7 @@ const cases: RecallCase[] = [promote, pipeline];
 
 describe("evaluateRecall", () => {
   it("hits when any top-k source contains the expected substring", () => {
-    expect(evaluateRecall(promote, ["docs/ROADMAP.md", "docs/antigravity/BRANCHING-STRATEGY.md"]).hit).toBe(true);
+    expect(evaluateRecall(promote, ["docs/ROADMAP.md", "docs/process/BRANCHING-STRATEGY.md"]).hit).toBe(true);
   });
   it("misses when the expected substring is absent", () => {
     expect(evaluateRecall(promote, ["docs/ROADMAP.md"]).hit).toBe(false);
@@ -34,7 +34,7 @@ describe("evaluateRecall", () => {
 describe("runRecall", () => {
   it("passes when every case hits", async () => {
     const search = async (c: RecallCase) => ({
-      sources: c === promote ? ["docs/antigravity/BRANCHING-STRATEGY.md"] : ["docs/plans/2026-10-10-opendots-migration.md"],
+      sources: c === promote ? ["docs/process/BRANCHING-STRATEGY.md"] : ["docs/plans/2026-10-10-opendots-migration.md"],
     });
     const out = await runRecall(cases, search, 3);
     expect(out.hits).toBe(2);

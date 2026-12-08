@@ -7,8 +7,8 @@
 ```text
 1. Founder instruction in chat                  ← always wins
 2. CI fitness rules (verify-architecture.ts)    ← the only BINDING layer
-3. docs/antigravity/STANDARDS.md                ← how code is written
-4. CLAUDE.md / AGENTS.md / GEMINI.md            ← role-specific operating instructions
+3. docs/process/STANDARDS.md                ← how code is written
+4. CLAUDE.md / AGENTS.md            ← role-specific operating instructions
 5. Everything else                              ← reference
 ```
 
