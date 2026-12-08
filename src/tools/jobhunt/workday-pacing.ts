@@ -44,6 +44,10 @@ export interface RequestGateOptions {
   readonly baseGapMs: number;
   readonly maxGapMs: number;
   readonly maxCooldownMs: number;
+  /** Cooldown a 429 without Retry-After opens (T-80: 30 s). Default: 4 gaps. */
+  readonly defaultCooldownMs?: number;
+  /** Consecutive 429s (no success between) that end Workday for the sweep (T-80: 3). Default 3. */
+  readonly maxConsecutive429?: number;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
 }
@@ -69,7 +73,9 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
   let cooldownUntil = 0;
   let budgetEnd = Infinity; // unbounded until the first reset()
   const trippedSet = new Set<string>();
-  let trippedAll = false; // a 429 with no tenant named still ends the sweep
+  let trippedAll = false; // set after maxConsecutive429 429s in a row: Workday is done for the sweep
+  let consecutive429 = 0;
+  const maxConsecutive = opts.maxConsecutive429 ?? 3;
 
   async function acquire(tenant: string | undefined): Promise<void> {
     if (trippedAll || (tenant !== undefined && trippedSet.has(tenant))) throw new WorkdayPausedError();
@@ -84,14 +90,15 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
   }
 
   function limited(retryAfterMs: number | undefined, tenant: string | undefined): void {
-    // T-47: Workday limits per caller IP across all tenants (prod: 39 of 40 boards 429ed every sweep while
-    // per-tenant pausing let the rest keep hitting a hot limiter). The first 429 ends Workday for the sweep.
-    trippedAll = true;
+    // T-80: ending on the first 429 (T-47) turned partial coverage into none (0 boards for 12.5 h). A 429
+    // cools the whole gate (per-IP limit) and the sweep goes on; only N 429s in a row end it.
+    consecutive429++;
+    if (consecutive429 >= maxConsecutive) trippedAll = true;
     if (tenant !== undefined) trippedSet.add(tenant);
     const t = now();
     if (t < cooldownUntil) return; // already cooling down for this burst
     gap = Math.min(gap * 2, opts.maxGapMs);
-    const cooldown = Math.min(retryAfterMs ?? gap * 4, opts.maxCooldownMs);
+    const cooldown = Math.min(retryAfterMs ?? opts.defaultCooldownMs ?? gap * 4, opts.maxCooldownMs);
     cooldownUntil = t + cooldown;
     nextAt = Math.max(nextAt, cooldownUntil);
   }
@@ -102,6 +109,7 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
       try {
         const result = await fn();
         gap = Math.max(opts.baseGapMs, Math.floor(gap * 0.95));
+        consecutive429 = 0;
         return result;
       } catch (err) {
         if (err instanceof HttpStatusError && err.status === 429) limited(err.retryAfterMs, tenant);
@@ -114,6 +122,7 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
       cooldownUntil = 0;
       trippedSet.clear();
       trippedAll = false;
+      consecutive429 = 0;
       budgetEnd = opts.budgetMs === undefined ? Infinity : now() + opts.budgetMs;
     },
     tripped: () => trippedAll || trippedSet.size > 0,
@@ -127,6 +136,8 @@ export const workdayGate: RequestGate = createRequestGate({
   baseGapMs: 2_500,
   maxGapMs: 8_000,
   maxCooldownMs: 30_000,
+  defaultCooldownMs: 30_000,
+  maxConsecutive429: 3,
   budgetMs: 15 * 60_000, // half the 30-minute sweep slot; later requests fail fast
 });
 

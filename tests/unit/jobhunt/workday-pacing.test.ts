@@ -87,7 +87,7 @@ describe("#1387 cross-sweep rotation and backoff", () => {
     expect(fetched.size).toBe(390);
   });
 
-  it("per-IP limiter (T-47): a day of 48 sweeps fetches >= 316 distinct boards of 392 and stops at the first 429", async () => {
+  it("per-IP limiter (T-47): a day of 48 sweeps fetches >= 316 distinct boards of 392 and never asks more than 3 times after the limiter turns hot", async () => {
     // stub limiter: >= 8 request starts (refused ones count) inside 5 minutes means 429, for every tenant
     const W = 5 * 60_000;
     const starts: number[] = [];
@@ -114,11 +114,11 @@ describe("#1387 cross-sweep rotation and backoff", () => {
       worstRefused = Math.max(worstRefused, refused);
       vi.setSystemTime(t0 + SLOT_MS);
     }
-    expect(worstRefused).toBeLessThanOrEqual(1);
+    expect(worstRefused).toBeLessThanOrEqual(3); // T-80: 3 consecutive 429s end the sweep
     expect(fetched.size).toBeGreaterThanOrEqual(316);
   });
 
-  it("the first 429 ends Workday for the sweep (no retries, no double ask) and the next sweep moves on to other boards (T-47)", async () => {
+  it("3 consecutive 429s end Workday for the sweep (no retries, no double ask) and the next sweep moves on to other boards (T-80)", async () => {
     resetWorkdayRotation();
     mockFetch.mockImplementation(async () => reply429());
     const boards = Array.from({ length: 200 }, (_, i) => wdBoard(i));
@@ -127,7 +127,7 @@ describe("#1387 cross-sweep rotation and backoff", () => {
     await vi.runAllTimersAsync();
     const sweep = await first;
     const firstUrls = urls();
-    expect(firstUrls.length).toBe(1); // Workday limits per IP: the first 429 ends Workday for the sweep, no retries
+    expect(firstUrls.length).toBe(3); // T-80: 3 consecutive 429s end Workday for the sweep, no retries
     expect(sweep.failures.join()).not.toContain("budget spent");
 
     mockFetch.mockClear();
@@ -155,11 +155,28 @@ describe("createRequestGate", () => {
     expect(starts[2]! - starts[1]!).toBeGreaterThanOrEqual(100);
   });
 
-  it("a 429 trips the gate: later requests fail fast, and reset() reopens it at the base gap", async () => {
+  it("a 429 cools the gate and a later success clears it (T-80); the sweep goes on", async () => {
+    const t = { v: 0 };
+    const g = createRequestGate({ baseGapMs: 100, maxGapMs: 1000, maxCooldownMs: 60_000, defaultCooldownMs: 30_000, now: () => t.v, sleep: async (ms) => { t.v += ms; } });
+    await g.run(async () => { throw new HttpStatusError(429); }).catch(() => "429");
+    expect(g.tripped()).toBe(false);
+    const start = t.v;
+    await expect(g.run(async () => t.v)).resolves.toBeGreaterThanOrEqual(30_000); // no Retry-After: 30 s cooldown
+    expect(start).toBe(0);
+    await g.run(async () => { throw new HttpStatusError(429, 5000); }).catch(() => "429");
+    await g.run(async () => 1); // success resets the streak
+    await g.run(async () => { throw new HttpStatusError(429); }).catch(() => "429");
+    await g.run(async () => { throw new HttpStatusError(429); }).catch(() => "429");
+    expect(g.tripped()).toBe(false);
+  });
+
+  it("3 consecutive 429s trip the gate: later requests fail fast, and reset() reopens it at the base gap", async () => {
     const g = gate();
-    const p = g.run(async () => { throw new HttpStatusError(429, 3000); }).catch(() => "429");
-    await vi.runAllTimersAsync();
-    await p;
+    for (let i = 0; i < 3; i++) {
+      const p = g.run(async () => { throw new HttpStatusError(429, 3000); }).catch(() => "429");
+      await vi.runAllTimersAsync();
+      await p;
+    }
     expect(g.tripped()).toBe(true);
     const fn = vi.fn(async () => 1);
     await expect(g.run(fn)).rejects.toThrow(/paused/);
