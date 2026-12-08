@@ -8,6 +8,7 @@
 import { childLogger } from "../../infra/logger.js";
 import { boardOfUrl, resolveFromBoards, type BoardFetchLike } from "./aggregator-board-match.js";
 import { isJobicyUrl, resolveEmployerApplyDetailed } from "./aggregator-apply-url.js";
+import { resolveByNameGuess } from "./aggregator-name-guess.js";
 import { fetchBoard } from "./free-ats-source.js";
 import { getFreeBoards, registerDiscoveredBoard, type FreeBoard } from "./free-boards.js";
 
@@ -39,7 +40,10 @@ const hostOf = (url: string): string => {
 
 async function registerBoard(deps: ResolveDeps, url: string, company: string): Promise<void> {
   const board = boardOfUrl(url, company);
-  if (!board) return;
+  if (board) await registerFound(deps, board);
+}
+
+async function registerFound(deps: ResolveDeps, board: FreeBoard): Promise<void> {
   try {
     if (deps.boards().some((b) => b.ats === board.ats && b.token === board.token)) return;
     await deps.register(board);
@@ -62,5 +66,10 @@ export async function resolveAggregatorRow(
   const page = first.outcome === "blocked" ? `blocked ${first.status}` : "no employer link";
   const match = await resolveFromBoards(row.company, row.title, deps.boards(), deps.fetchBoard);
   if (match.url !== null) return { url: match.url, outcome: `resolved to ${hostOf(match.url)} (by employer name; page ${page})` };
+  const guess = await resolveByNameGuess(row.company, row.title, row.url, deps.fetchBoard);
+  if (guess.url !== null) {
+    await registerFound(deps, guess.board);
+    return { url: guess.url, outcome: `resolved to ${hostOf(guess.url)} (by name guess; page ${page})` };
+  }
   return { url: null, outcome: `${page}; no board match${match.boards ? ` (${match.boards} board(s) read)` : ""}` };
 }

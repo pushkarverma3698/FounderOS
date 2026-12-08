@@ -17,7 +17,7 @@ const acme = board("Acme B.V.", "acme");
 const deps = (over: Partial<ResolveDeps> = {}): ResolveDeps => ({
   redirect: async (url) => ({ url, outcome: "blocked", status: 403 }),
   boards: () => [acme],
-  fetchBoard: async () => ({ ok: true, candidates: [job(acme, "Senior Engineer (m/f/d)", "https://boards.greenhouse.io/acme/jobs/1")] }),
+  fetchBoard: async (b) => b.token !== "acme" ? { ok: true, candidates: [] } : ({ ok: true, candidates: [job(acme, "Senior Engineer (m/f/d)", "https://boards.greenhouse.io/acme/jobs/1")] }),
   register: vi.fn(async () => undefined),
   ...over,
 });
@@ -79,5 +79,35 @@ describe("T-58 aggregator resolve by employer name", () => {
   it("redirect resolver names a 403", async () => {
     const f = async () => new Response("", { status: 403 });
     expect(await resolveEmployerApplyDetailed("https://himalayas.app/j/1", f)).toMatchObject({ outcome: "blocked", status: 403 });
+  });
+
+  describe("name guess (employer not in the registry)", () => {
+    const VEL = { company: "Velsera", title: "VP, Software Engineering- Clinical", url: "https://himalayas.app/companies/velsera/jobs/vp-software-engineering-clinical" };
+    const wk = (b: FreeBoard, title: string) => ({ ok: true as const, candidates: [job(b, title, "https://apply.workable.com/velsera/j/ABC/")] });
+
+    it("resolves through a guessed workable board and registers it", async () => {
+      const register = vi.fn(async () => undefined);
+      const r = await resolveAggregatorRow(VEL, deps({
+        register,
+        fetchBoard: async (b) => (b.ats === "workable" && b.token === "velsera" ? wk(b, "VP, Software Engineering- Clinical") : { ok: true, candidates: [] }),
+      }));
+      expect(r.url).toBe("https://apply.workable.com/velsera/j/ABC/");
+      expect(r.outcome).toMatch(/by name guess/);
+      expect(register).toHaveBeenCalledWith(expect.objectContaining({ ats: "workable", token: "velsera" }));
+    });
+
+    it("a guessed board with 0 postings or another title does not resolve", async () => {
+      const register = vi.fn(async () => undefined);
+      const r = await resolveAggregatorRow(VEL, deps({ register, fetchBoard: async (b) => (b.ats === "workable" ? wk(b, "Accountant") : { ok: true, candidates: [] }) }));
+      expect(r.url).toBeNull();
+      expect(register).not.toHaveBeenCalled();
+    });
+
+    it("caps guessed fetches per row", async () => {
+      const fetchBoard = vi.fn(async () => ({ ok: false as const }));
+      await resolveAggregatorRow({ company: "Some Long-Name Co", title: "X", url: "https://himalayas.app/companies/other-slug/jobs/x" }, deps({ fetchBoard }));
+      expect(fetchBoard.mock.calls.length).toBeLessThanOrEqual(12);
+      expect(fetchBoard.mock.calls.length).toBeGreaterThan(0);
+    });
   });
 });
