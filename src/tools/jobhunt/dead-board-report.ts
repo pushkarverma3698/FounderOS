@@ -27,7 +27,7 @@ export interface DeadBoardReport {
   readonly revived: readonly FreeBoard[];
   /** Dead boards with a live replacement already in the list (T-78): not probed, not listed. */
   readonly superseded: readonly DeadBoardLine[];
-  /** Dead boards with no replacement in the list, still dead after the re-probe. */
+  /** Dead boards still dead after the re-probe; `replacement` is set when one revived in this probe. */
   readonly stillDead: readonly DeadBoardLine[];
 }
 
