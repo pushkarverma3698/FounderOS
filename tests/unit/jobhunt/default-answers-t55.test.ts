@@ -117,4 +117,12 @@ describe("review findings on PR 1465", () => {
   it.each(["Do you speak Dutch?", "Dutch language level", "Spreek je vloeiend Nederlands?", "Dutch proficiency"])("%s is a Dutch level question", (label) => {
     expect(factCategoryOf(label)?.key).toBe("dutch_level");
   });
+
+  it.each(["Dutch language proficiency", "Dutch language skills"])("T-77: %s is a Dutch level question, not the languages list", (label) => {
+    expect(factCategoryOf(label)?.key).toBe("dutch_level");
+  });
+
+  it.each(["Which languages do you speak?", "Language skills", "Languages spoken"])("T-77: %s is still the languages list", (label) => {
+    expect(factCategoryOf(label)?.key).toBe("languages");
+  });
 });
