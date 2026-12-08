@@ -81,6 +81,14 @@ describe("dead board weekly report", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("a board whose replacement revives in the same probe is counted as replaced, not 'no replacement' (T-78)", async () => {
+    const { send, run } = await setup(registry, ["ashby:acme", "greenhouse:acme"]);
+    await run({ "greenhouse:acme": true });
+    const text = (send.mock.calls[0] as unknown as [string])[0];
+    expect(text).toContain("0 still dead with no replacement");
+    expect(text).toContain("1 dead board already has a live replacement");
+  });
+
   it("sends 150 replacement-less dead boards as ONE message with a count, not a list", async () => {
     const many = Array.from({ length: 150 }, (_, i) => b(`Bloom & Wild ${i} <Group>`, "lever", `bloom-and-wild-${i}`));
     const { send, run } = await setup([...many, live], many.map((x) => `lever:${x.token}`));
