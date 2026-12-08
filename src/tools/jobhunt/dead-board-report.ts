@@ -27,7 +27,7 @@ export interface DeadBoardReport {
   readonly revived: readonly FreeBoard[];
   /** Dead boards with a live replacement already in the list (T-78): not probed, not listed. */
   readonly superseded: readonly DeadBoardLine[];
-  /** Dead boards with no replacement in the list, still dead after the re-probe. */
+  /** Dead boards still dead after the re-probe; `replacement` is set when one revived in this probe. */
   readonly stillDead: readonly DeadBoardLine[];
 }
 
@@ -87,10 +87,12 @@ export async function runDeadBoardReport(deps: DeadBoardDeps): Promise<DeadBoard
 
 /** The report (one short message): counts, revived boards, and how many dead boards have no replacement. */
 export function formatDeadBoardReport(r: DeadBoardReport): string {
-  const lines = [`Dead boards, weekly re-probe: ${r.probed} asked, ${r.revived.length} revived, ${r.stillDead.length} still dead with no replacement.`];
+  // A still-dead board whose replacement revived in this same probe has a replacement now: count it as replaced.
+  const noReplacement = r.stillDead.filter((d) => !d.replacement).length;
+  const lines = [`Dead boards, weekly re-probe: ${r.probed} asked, ${r.revived.length} revived, ${noReplacement} still dead with no replacement.`];
   if (r.revived.length > 0) lines.push(esc(`Revived: ${r.revived.map((b) => `${b.ats}/${b.token}`).join(", ")}`));
-  if (r.superseded.length > 0) {
-    const n = r.superseded.length;
+  const n = r.superseded.length + r.stillDead.length - noReplacement;
+  if (n > 0) {
     lines.push(`${n} dead board${n === 1 ? " already has a live replacement" : "s already have a live replacement"} in free-ats-boards.csv; drop the dead row${n === 1 ? "" : "s"}.`);
   }
   return lines.join("\n");
