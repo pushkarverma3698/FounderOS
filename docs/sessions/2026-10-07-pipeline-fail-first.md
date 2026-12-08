@@ -1,5 +1,7 @@
 # 2026-10-07 — coding pipeline v2: spec must fail first
 
+**Status:** Superseded by the 2026-10-10 jobs-only cut (tag `archive/founderos-v3`): the coding pipeline is gone.
+
 ## What we did
 - #968 (fix/pipeline-spec-must-fail-first → beta) merged at a8851110 after all 8 CI checks passed on head c565e799. It closes three gaps from the first v2 run:
   1. Pass P runs the locked test on unchanged code. If the test already passes, the issue goes to `needs-brief` and no spec card is sent (`src/tools/fail-first.ts`, `deploy/lib/pass-p.sh` `pass_p_fail_first`).

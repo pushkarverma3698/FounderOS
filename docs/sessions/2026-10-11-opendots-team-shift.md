@@ -1,5 +1,7 @@
 # 2026-10-11 — OpenDots: the Dots dispatch, claude works (team-shift)
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 Branch `claude/chore-opendots-migration`, PR #1120 (commits 39377b26, de8c5465). Deployed to `/opt/opendots`.
 
 ## Why

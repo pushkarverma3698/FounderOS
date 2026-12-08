@@ -1,5 +1,7 @@
 # 2026-10-07: why PR #974 never got a merge card
 
+**Status:** Superseded by the 2026-10-10 jobs-only cut (tag `archive/founderos-v3`): the coding pipeline is gone.
+
 Founder's ask: audit the coding pipeline, its context and three days of Telegram chat, find why a
 simple fix never lands, and fix it at the root. The audit is
 [docs/audits/2026-10-07-coding-pipeline-audit.md](../audits/2026-10-07-coding-pipeline-audit.md).

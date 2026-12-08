@@ -9,6 +9,7 @@
 
 import { searchBrain } from "../db/rag-search.js";
 import { hitHeader, renderWithAbstain } from "../db/brain-hit-view.js";
+import { supersedeMemory } from "../db/brain-prune.js";
 import { brainIngest } from "../db/brain-ingest.js";
 import { writeToolIngestOptions } from "./brain-write-args.js";
 import { db } from "../db/client.js";
@@ -59,6 +60,7 @@ export const BRAIN_TOOLS = [
         project: { type: "string", description: "The project this applies to (e.g. \"founderos\", \"oplify\"). Always pass it — untagged memories are invisible to project-scoped search." },
         session_id: { type: "string", description: "Optional: the agent session this came from." },
         repo: { type: "string", description: "Optional: the repo it concerns." },
+        supersedes: { type: "string", description: "Optional: id of an earlier memory this replaces; that row is marked SUPERSEDED and drops out of search." },
       },
       required: ["content"]
     }
@@ -73,6 +75,7 @@ export const BRAIN_TOOLS = [
         project: { type: "string", description: "The project this applies to." },
         session_id: { type: "string", description: "Optional: the agent session this came from." },
         repo: { type: "string", description: "Optional: the repo it concerns." },
+        supersedes: { type: "string", description: "Optional: id of an earlier memory this replaces; that row is marked SUPERSEDED and drops out of search." },
       },
       required: ["decision"]
     }
@@ -156,9 +159,15 @@ export async function callBrainTool(name: string, args: Record<string, unknown>)
         const opts = writeToolIngestOptions(name, args);
         if (!opts) return formatError(`Unknown tool: ${name}`);
         const res = await brainIngest(opts);
+        let superseded = "";
+        if (opts.supersedes) {
+          superseded = (await supersedeMemory(opts.supersedes, res.id))
+            ? `\nMarked ${opts.supersedes} SUPERSEDED.`
+            : `\nsupersedes ${opts.supersedes}: no ACTIVE agent-written row with that id; nothing marked.`;
+        }
         const label = name === "remember" ? "Memory saved" : name === "save_decision" ? "Decision saved" : "Bug logged";
         return formatResult(`${label} (ID: ${res.id})${opts.project ? ` [project: ${opts.project}]` : " [no project tag]"}` +
-          (opts.project ? "" : "\nSaved without a project tag: project-scoped searches will not find it. Pass project (founderos, oplify, …)."));
+          (opts.project ? "" : "\nSaved without a project tag: project-scoped searches will not find it. Pass project (founderos, oplify, …).") + superseded);
       }
 
       default:
