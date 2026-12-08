@@ -3,16 +3,18 @@
  *
  * Himalayas rows name employers that are not in the free-board registry. When no registry board
  * matches, build candidate boards from the company name (and the aggregator URL's /companies/<slug>/
- * segment) on the ATSes fetchBoard reads, fetch a bounded number and accept only the existing unique
- * exact normalised title match. Workable and SmartRecruiters answer 200 with 0 postings for any slug,
+ * segment) on the ATSes fetchBoard reads, fetch a bounded number and accept only a unique exact normalised title match on a board whose own
+ * employer name normalises to the row's company (T-79). Workable and SmartRecruiters answer 200 with 0 postings for any slug,
  * so an empty or non-matching board is never a hit.
  */
 
 import { matchTitle, normCompany, type BoardFetchLike } from "./aggregator-board-match.js";
 import type { FreeAts, FreeBoard } from "./free-boards.js";
 
-export const MAX_GUESSED_FETCHES = 12;
-const GUESS_ATS: readonly FreeAts[] = ["workable", "smartrecruiters", "greenhouse", "lever", "ashby", "recruitee"];
+export const MAX_GUESSED_FETCHES = 18;
+// Only ATSes whose own response names the employer: a 200 with a title match is not proof the board is theirs (T-79).
+// Lever and Ashby carry no employer name, so a guessed slug on them is never accepted and never fetched.
+const GUESS_ATS: readonly FreeAts[] = ["workable", "smartrecruiters", "greenhouse", "recruitee"];
 
 /** Slug guesses, most likely first: the aggregator's own company segment, then the name squashed with and without hyphens. */
 export function slugGuesses(company: string, aggregatorUrl: string | null): string[] {
@@ -44,7 +46,8 @@ export async function resolveByNameGuess(
       fetched++;
       try {
         const res = await fetchBoardImpl(board);
-        const hit = res.ok ? matchTitle(title, res.candidates ?? []) : null;
+        const own = res.ok && res.employer !== undefined && normCompany(res.employer) === normCompany(company);
+        const hit = own ? matchTitle(title, res.candidates ?? []) : null;
         if (hit) return { url: hit.url, board };
       } catch {
         // allow-failopen: an unreadable guessed board is no match; the row is recorded, not sent.
