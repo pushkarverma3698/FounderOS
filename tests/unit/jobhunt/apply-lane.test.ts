@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isShadowCandidate, routeLane, selectShadowBatch, type LaneCandidateRow } from "../../../src/tools/jobhunt/apply-lane.js";
 import type { FormPlanSummary, UnansweredQuestion } from "../../../src/tools/jobhunt/form-filled.js";
-import { formatShadowSummary, type ShadowRoutedRow } from "../../../src/tools/jobhunt/shadow-apply-report.js";
+import { AUTO_SEND_FAILED_MARK, AUTO_SENT_PREFIX, formatShadowSummary, type ShadowRoutedRow } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 
 const NOW = new Date("2026-11-15T12:00:00Z");
 const hoursAgo = (h: number): Date => new Date(NOW.getTime() - h * 3_600_000);
@@ -93,6 +93,12 @@ describe("formatShadowSummary", () => {
   it("sends nothing for nothing", () => expect(formatShadowSummary([])).toBeNull());
   it("all-zero (no needs-you, no hand-off) returns null", () => expect(formatShadowSummary([r("auto")])).toBeNull());
   it("auto only returns null", () => expect(formatShadowSummary([r("auto"), r("auto")])).toBeNull());
+  it("an auto-send in his name, or one that broke, is still reported", () => {
+    const sent: ShadowRoutedRow = { ...r("auto"), reason: `${AUTO_SENT_PREFIX} submitted` };
+    const broke: ShadowRoutedRow = { ...r("auto"), reason: `${AUTO_SEND_FAILED_MARK} timeout` };
+    expect(formatShadowSummary([sent])?.[0]).toMatch(/^<b>1 role auto-sent or failed<\/b>/);
+    expect(formatShadowSummary([r("auto"), broke])?.[0]).toMatch(/^<b>1 role auto-sent or failed<\/b>/);
+  });
   it("leads with the action, no zero fields", () => {
     const [msg] = formatShadowSummary([r("hand_off"), r("hand_off")]) ?? [];
     expect(msg?.startsWith("<b>2 roles to hand off</b>")).toBe(true);

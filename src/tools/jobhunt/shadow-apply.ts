@@ -327,7 +327,7 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
   }
   const aggregatorLine = resolved + dropped > 0 ? [`Aggregator rows: ${resolved} resolved to an employer form, ${dropped} left out (no employer link).`] : [];
   // With the evening batch on, its digest lists what waits for him, so a sweep message would only repeat it (T-32).
-  const summary = eveningDigestOn(env) ? formatShadowSummary(urgentShadowRows(routed), false) : formatShadowSummary(routed);
+  const summary = eveningDigestOn(env) ? formatShadowSummary(urgentShadowRows(routed)) : formatShadowSummary(routed);
   // All-zero (nothing to hand off or answer) is logged only, never sent (T-82).
   const messages = summary === null ? [] : eveningDigestOn(env) ? summary : [...summary, ...aggregatorLine];
   if (summary === null) log.info({ routed: routed.length }, "Shadow apply: nothing needs the founder, no Telegram summary");
