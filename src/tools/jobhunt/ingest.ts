@@ -124,7 +124,8 @@ export async function runPooledIngest(opts: {
   // she cannot take — and, worse, would never ask for the ones she can. The
   // dollar ceiling that actually binds is still spend-gate.ts, before the first
   // call.
-  const tracks = profile.trackPriority;
+  // A track with no paid title phrases (fde) classifies but is not swept: no billed run.
+  const tracks = profile.trackPriority.filter((t) => (profile.tracks[t]?.titles.length ?? 1) > 0);
   const pools = poolsForProfile(profile);
   const queries = Math.max(1, pools.length * tracks.length);
   const perQuery = Math.max(MIN_ATS_LIMIT, Math.floor(opts.limit / queries));

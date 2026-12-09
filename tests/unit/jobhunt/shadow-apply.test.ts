@@ -47,8 +47,8 @@ function deps(rows: Record<string, ShadowRow[]>, over: Partial<ShadowDeps> = {})
 }
 
 describe("env switches", () => {
-  it("is off unless exactly on", () => {
-    expect(shadowApplyEnabled({})).toBe(false);
+  it("is on when unset or on, off for anything else", () => {
+    expect(shadowApplyEnabled({})).toBe(true);
     expect(shadowApplyEnabled({ AUTO_APPLY_SHADOW: "off" })).toBe(false);
     expect(shadowApplyEnabled({ AUTO_APPLY_SHADOW: "ON" })).toBe(true);
   });

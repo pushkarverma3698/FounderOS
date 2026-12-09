@@ -57,10 +57,10 @@ export function writeToolIngestOptions(
   switch (name) {
     case "remember": {
       const tags = args["tags"] ? String(args["tags"]).split(",").map((s) => s.trim()).filter(Boolean) : [];
-      return { memoryType: "note", content: String(args["content"]), project, metadata: { tags }, provenance: buildProvenance(args, "founder", env, now), source: IDE_SOURCE };
+      return { memoryType: "note", content: String(args["content"]), project, metadata: { tags }, provenance: buildProvenance(args, "founder", env, now), source: IDE_SOURCE, supersedes: optionalString(args["supersedes"]) };
     }
     case "save_decision":
-      return { memoryType: "decision", content: String(args["decision"]), project, importance: DECISION_IMPORTANCE, provenance: buildProvenance(args, "all", env, now), source: IDE_SOURCE };
+      return { memoryType: "decision", content: String(args["decision"]), project, importance: DECISION_IMPORTANCE, provenance: buildProvenance(args, "all", env, now), source: IDE_SOURCE, supersedes: optionalString(args["supersedes"]) };
     case "save_bug":
       return { memoryType: "bug", content: String(args["bug"]), project, importance: BUG_IMPORTANCE, provenance: buildProvenance(args, "all", env, now), source: IDE_SOURCE };
     default:

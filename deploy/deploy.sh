@@ -40,7 +40,14 @@ find .git -name '*.lock' -delete 2>/dev/null || true
 echo "==> Fetching $BRANCH"
 git fetch --quiet origin "$BRANCH"
 # Detached checkout avoids creating refs/heads/cursor/* (permission drift on VPS).
-git checkout --force --detach "origin/$BRANCH"
+if [ -n "${DEPLOY_REF:-}" ]; then
+  # Rollback (deploy.yml workflow_dispatch ref=<sha>): only a SHA already on main.
+  bash scripts/verify-deploy-ref.sh "$DEPLOY_REF" "origin/$BRANCH"
+  echo "==> ROLLBACK to $DEPLOY_REF"
+  git checkout --force --detach "$DEPLOY_REF"
+else
+  git checkout --force --detach "origin/$BRANCH"
+fi
 
 echo "==> Installing dependencies (frozen lockfile)"
 pnpm install --frozen-lockfile

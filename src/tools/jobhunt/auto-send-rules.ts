@@ -51,13 +51,19 @@ export interface AutoSendOutcomeLite {
 
 export type AutoSendDecision = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
+/** T-72: unset or empty means ON (standing approval); an explicit "off" (or anything but "on") is the kill switch. */
+export function envDefaultOn(value: string | undefined): boolean {
+  const v = (value ?? "").trim().toLowerCase();
+  return v === "" || v === "on";
+}
+
 export function dailyCapFrom(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number.parseInt(env["AUTO_APPLY_DAILY_CAP"] ?? "", 10);
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_DAILY_CAP;
 }
 
 export function autoSendEnvOn(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (env["AUTO_APPLY_SEND"] ?? "").trim().toLowerCase() === "on";
+  return envDefaultOn(env["AUTO_APPLY_SEND"]);
 }
 
 /** A required cover-letter question the form shows: the send path must produce a clean letter or not send. */

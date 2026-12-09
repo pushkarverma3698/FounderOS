@@ -8,6 +8,14 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: >-
+          Rollback: full 40-char SHA, must be an ancestor of origin/main. Leave empty to deploy
+          main's head. Use scripts/rollback-deploy.sh.
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: deploy-production
@@ -55,8 +63,16 @@ jobs:
           SLACK_TEAM_ID: ${{ secrets.SLACK_TEAM_ID }}
           LANGCHAIN_API_KEY: ${{ secrets.LANGCHAIN_API_KEY }}
           MAC_WORKER_TOKEN: ${{ secrets.MAC_WORKER_TOKEN }}
+          # Empty on every push-to-main deploy; only a manual dispatch can set it.
+          DEPLOY_REF: ${{ inputs.ref }}
         run: |
           set -euo pipefail
+
+          # Fail fast on a malformed ref; the VPS checks the ancestry (verify-deploy-ref.sh).
+          if [ -n "${DEPLOY_REF:-}" ] && ! [[ "$DEPLOY_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "ref must be a full 40-char lowercase SHA" >&2
+            exit 1
+          fi
 
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           KEY_FILE="$(mktemp)"
@@ -94,6 +110,7 @@ jobs:
           git fetch --quiet origin main
           git checkout --force --detach origin/main 2>/dev/null || git checkout -B main origin/main
           chmod +x scripts/apply-prod-env-overrides.sh deploy/deploy.sh deploy/install-crontab.sh 2>/dev/null || true
+          chmod +x scripts/verify-deploy-ref.sh 2>/dev/null || true
           bash scripts/apply-prod-env-overrides.sh </dev/null
           ./deploy/deploy.sh </dev/null
           REMOTE
@@ -107,6 +124,7 @@ jobs:
           }
 
           {
+            emit DEPLOY_REF                   "${DEPLOY_REF:-}"
             emit PROD_DOTENV                  "$PROD_DOTENV"
             emit GOOGLE_GENERATIVE_AI_API_KEY "$GOOGLE_GENERATIVE_AI_API_KEY"
             emit GCP_VERTEX_SA_KEY            "$GCP_VERTEX_SA_KEY"

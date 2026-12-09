@@ -119,7 +119,8 @@ export async function buildQueue(profile: JobSearchProfile, deps: ApiDeps, q: Qu
     if (!lane) continue;
     const snap = loadApplySnapshot(r.id, deps.root);
     // A Mac row the worker cannot finish (open required question) waits for his answer, not for a click on the Mac.
-    const group: QueueGroup = lane === "mac" && hasOpenRequiredQuestion(snap) ? "answer" : lane;
+    // Mac offline: the rest of the Mac rows go to the Telegram queue's "site" list (T-38), not a machine that is off.
+    const group: QueueGroup = lane === "mac" && hasOpenRequiredQuestion(snap) ? "answer" : lane === "mac" && !macOk ? "site" : lane;
     const mine = snap !== null && snap.profileId === profile.id && cfg.ok;
     items.push({
       id: r.id, group, company: r.company, title: r.title, jobUrl: sanitizeTelegramUrl(r.url) ?? "", reason: clip((r.apply_lane_reason ?? "").trim()),
