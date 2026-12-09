@@ -42,10 +42,18 @@ interface RagFilter {
   entry_type?: string;
   /** brain_memories only: the real `memory_type` column (decision/bug/note/architecture/...). */
   memory_type?: string;
-  /** brain_memories only: the real `project` column — scopes results to one project (e.g. "oplify"). */
-  project?: string;
+  /** brain_memories only: the real `project` column — scopes results to one project (e.g. "oplify"), or to any of several spellings of it (T-22). */
+  project?: string | string[];
   /** brain_memories only: drop rows with `metadata.visibility = 'founder'` (Mac capture, AG-027). Set for every non-founder-DM caller. */
   excludeFounderOnly?: boolean;
+}
+
+/** One tag keeps `project = $n`; several spellings (a tag plus its aliases) become `project IN (...)`. Leading space like the other fragments. */
+function projectClause(project: string | string[] | undefined) {
+  const tags = project === undefined ? [] : Array.isArray(project) ? project : [project];
+  if (tags.length === 0 || tags.every((t) => t === "")) return sql``;
+  if (tags.length === 1) return sql` AND project = ${tags[0]}`;
+  return sql` AND project IN (${sql.join(tags.map((t) => sql`${t}`), sql`, `)})`;
 }
 
 /** Throws if `table` is not one of the allowed RAG tables. */
@@ -134,7 +142,7 @@ export async function searchRagTable(
   // unit tests (see tests/unit/db/rag-search-filters.test.ts).
   const filterClause = sql`${entryType ? sql` AND metadata->>'entry_type' = ${entryType}` : sql``}${
     memoryType ? sql` AND memory_type = ${memoryType}` : sql``
-  }${project ? sql` AND project = ${project}` : sql``}${liveRowsClause(table)}${visibilityClause(table, opts?.filter)}`;
+  }${projectClause(project)}${liveRowsClause(table)}${visibilityClause(table, opts?.filter)}`;
   const isBrainMemories = table === "brain_memories";
   const extraCols = isBrainMemories ? sql`, memory_type, project, source, created_at` : sql``;
   // sql.identifier() safely quotes the (already allowlisted) table name.
@@ -220,7 +228,7 @@ export async function keywordSearchRagTable(
   // unit tests (see tests/unit/db/rag-search-filters.test.ts).
   const filterClause = sql`${entryType ? sql` AND metadata->>'entry_type' = ${entryType}` : sql``}${
     memoryType ? sql` AND memory_type = ${memoryType}` : sql``
-  }${project ? sql` AND project = ${project}` : sql``}${liveRowsClause(table)}${visibilityClause(table, opts?.filter)}`;
+  }${projectClause(project)}${liveRowsClause(table)}${visibilityClause(table, opts?.filter)}`;
   const isBrainMemories = table === "brain_memories";
   const extraCols = isBrainMemories ? sql`, memory_type, project, source, created_at` : sql``;
 
