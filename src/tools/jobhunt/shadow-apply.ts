@@ -28,6 +28,7 @@ import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget } from
 import { isMacEligibleReason } from "./mac-worker-rules.js";
 import { classifyFormUrl } from "./form-platform.js";
 import { resolveAggregatorRow } from "./aggregator-resolve.js";
+import { rescreenForProfile } from "./location-rescreen.js";
 import { hasNoEmployerLink, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { prepareApplicationForm } from "./form-runner.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
@@ -73,6 +74,8 @@ export interface ShadowDeps {
   readonly recordDropped?: (id: string, profileId: string, outcome?: string) => Promise<void>;
   /** Tailor the CV and run the ATS check for one row (ats-tailor.ts). Absent: no tailoring. Never throws. */
   readonly tailorRow?: (row: ShadowRow, profile: JobSearchProfile, budget: TailorBudget) => Promise<AtsRecord | null>;
+  /** Location-only flagged aggregator rows whose employer posting settles the Location gate (T-86). Absent: none. */
+  readonly rescreenLocation?: (profile: JobSearchProfile, now: Date) => Promise<readonly ShadowRow[]>;
   readonly send: (html: string) => Promise<void>;
   /** The auto-send half, wired in src/jobs (the send path lives in src/gateway). Absent: shadow only. */
   readonly autoSend?: {
@@ -111,6 +114,7 @@ export function realShadowDeps(): ShadowDeps {
     resolveRow: (row) => resolveAggregatorRow(row),
     setUrl: recordRowUrl,
     recordDropped: recordAggregatorDropped,
+    rescreenLocation: rescreenForProfile,
     tailorRow: async (row, profile, budget) => {
       const { jobsChatId } = await import("../../infra/telegram-send.js");
       return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget);
@@ -265,7 +269,8 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const resolveOn = resolveAggregatorsOn(env);
     const claimed = new Set<string>();
     const fromAggregator = new Set<string>();
-    const batch = selectShadowBatch(await deps.candidates(profile.id, now), now, cap - opened);
+    const rescreened = resolveOn && deps.rescreenLocation ? await deps.rescreenLocation(profile, now) : [];
+    const batch = selectShadowBatch([...(await deps.candidates(profile.id, now)), ...rescreened], now, cap - opened);
     // Direct rows open a browser for sure; reserve their slots before any aggregator row resolves into one.
     const directSlots = batch.filter((c) => (!resolveOn || !isAggregatorUrl(c.url)) && classifyFormUrl(c.url ?? "").supported).length;
     for (const candidate of batch) {
