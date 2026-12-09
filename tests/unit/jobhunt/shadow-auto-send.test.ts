@@ -184,4 +184,24 @@ describe("resolved aggregator rows and auto-send (T-17)", () => {
     await runShadowApply({ ...t.d, claim, ...resolve }, { SHADOW_RESOLVE_AGGREGATORS: "on" });
     expect(claim).toHaveBeenCalledTimes(1);
   });
+  describe("same employer posting already applied to (T-85)", () => {
+    const history = { sentToday: 0, recent: [{ company: "Acme", url: "https://jobs.lever.co/acme/1?src=x", at: new Date(NOW.getTime() - 86_400_000) }] };
+    it("flag on: a second company spelling for the same posting is refused", async () => {
+      const t = setup([resolvedRow()], clean, { history: vi.fn(async () => history) });
+      const out = await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on", AUTO_APPLY_SEND_RESOLVED: "on" });
+      expect(t.send).not.toHaveBeenCalled();
+      expect(out.routed[0]?.reason).toContain("already applied to this posting");
+    });
+    it("flag off: still never sent", async () => {
+      const t = setup([resolvedRow()], clean, { history: vi.fn(async () => history) });
+      await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on", AUTO_APPLY_SEND_RESOLVED: "off" });
+      expect(t.send).not.toHaveBeenCalled();
+    });
+    it("a direct row (no flag involved) for the same posting is refused too", async () => {
+      const t = setup([{ ...mk("d", "Acme Holding"), url: "https://jobs.lever.co/acme/1" }], clean, { history: vi.fn(async () => history) });
+      const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+      expect(t.send).not.toHaveBeenCalled();
+      expect(out.routed[0]?.reason).toContain("already applied to this posting");
+    });
+  });
 });

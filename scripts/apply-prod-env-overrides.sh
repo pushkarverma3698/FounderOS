@@ -207,8 +207,10 @@ echo "==> Patched .env: AGENT_MODEL=$primary_model, WORKER_AGENT_MODEL=$worker_m
 #     4-core VPS: one browser at a time (shadow-apply.ts), AUTO_APPLY_PREPARE_PER_RUN=5 forms per 30-min run,
 #     AUTO_APPLY_DAILY_CAP=10 sends per profile per day. Set AUTO_APPLY_SEND=off here to stop every send.
 #   SHADOW_RESOLVE_AGGREGATORS=on (T-35): Arbeitnow/Himalayas rows are resolved to the employer's own form before
-#     preparing, instead of ending as an "aggregator page" hand-off. AUTO_APPLY_SEND_RESOLVED=off stays explicit:
-#     a resolved row is prepared and shown, never auto-sent (send guards are keyed by row id, not employer URL).
+#     preparing, instead of ending as an "aggregator page" hand-off.
+#   AUTO_APPLY_SEND_RESOLVED=on (T-85): a resolved row goes through the same canAutoSend limits as a direct row.
+#     canAutoSend also refuses a second send to the same employer posting URL within 30 days, whatever company
+#     spelling the row carries (the guard that T-17 lacked). Set to off here to stop sending resolved rows.
 grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|SHADOW_RESOLVE_AGGREGATORS|AUTO_APPLY_SEND_RESOLVED|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP)=' .env > .env.patched || true
 {
   printf '%s\n' 'APIFY_PLAN=free'
@@ -217,7 +219,7 @@ grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING
   printf '%s\n' 'APPLY_EVENING_BATCH=on'
   printf '%s\n' 'AUTO_APPLY_SEND=on'
   printf '%s\n' 'SHADOW_RESOLVE_AGGREGATORS=on'
-  printf '%s\n' 'AUTO_APPLY_SEND_RESOLVED=off'
+  printf '%s\n' 'AUTO_APPLY_SEND_RESOLVED=on'
   printf '%s\n' 'AUTO_APPLY_PREPARE_PER_RUN=5'
   printf '%s\n' 'AUTO_APPLY_DAILY_CAP=10'
 } >> .env.patched
