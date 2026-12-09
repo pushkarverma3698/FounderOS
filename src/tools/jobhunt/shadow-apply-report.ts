@@ -18,11 +18,25 @@ export interface ShadowRoutedRow {
 const MAX_MESSAGE_CHARS = 3500;
 const LANE_LABEL: Readonly<Record<ApplyLane, string>> = { auto: "auto", needs_you: "needs you", hand_off: "hand-off" };
 
-/** "Shadow apply: N prepared — auto X, needs you Y, hand-off Z", then a line per role. Never drops a row. */
-export function formatShadowSummary(rows: readonly ShadowRoutedRow[]): string[] {
-  if (rows.length === 0) return [];
+/**
+ * Action-first header, then a line per role. Never drops a row.
+ * Returns null when nothing needs the founder (no needs-you, no hand-off, no auto-send in his name or one that broke):
+ * that run is logged only (T-82).
+ */
+export function formatShadowSummary(rows: readonly ShadowRoutedRow[]): string[] | null {
+  if (rows.length === 0) return null;
   const count = (lane: ApplyLane): number => rows.filter((r) => r.lane === lane).length;
-  const header = `<b>Shadow apply: ${rows.length} prepared — auto ${count("auto")}, needs you ${count("needs_you")}, hand-off ${count("hand_off")}</b>`;
+  const handOff = count("hand_off");
+  const needsYou = count("needs_you");
+  const urgent = urgentShadowRows(rows).length;
+  if (handOff === 0 && needsYou === 0 && urgent === 0) return null;
+  const role = (n: number): string => `${n} ${n === 1 ? "role" : "roles"}`;
+  const actions = [
+    ...(handOff > 0 ? [`${role(handOff)} to hand off`] : []),
+    ...(needsYou > 0 ? [`${role(needsYou)} ${needsYou === 1 ? "needs" : "need"} you`] : []),
+    ...(urgent > 0 ? [`${role(urgent)} auto-sent or failed`] : []),
+  ];
+  const header = `<b>${actions.join(", ")}</b>`;
   const lines = rows.map(
     (r) => `• <b>${esc(r.company)}</b>, ${esc(r.title)} (${esc(r.profileId)}): ${LANE_LABEL[r.lane]} — ${esc(r.reason)}${r.ats ? ` [${esc(formatAtsTag(r.ats))}]` : ""}`,
   );
