@@ -24,11 +24,11 @@ const profileIs = (profileId: string) => sql`${actionLog.payload}->>'profileId' 
 export const utcDayStart = (now: Date): Date => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
 /** Claim the right to send this row. False when an attempt row already exists (never send twice). */
-export async function reserveAutoSend(row: { id: string; company: string; title: string }, profileId: string): Promise<boolean> {
+export async function reserveAutoSend(row: { id: string; company: string; title: string; url?: string | null }, profileId: string): Promise<boolean> {
   const { written } = await writeAuditEntry({
     action: ATTEMPT_ACTION,
     idempotency_key: attemptKey(row.id),
-    payload: { rowId: row.id, profileId, company: row.company, title: row.title },
+    payload: { rowId: row.id, profileId, company: row.company, title: row.title, url: row.url ?? null },
     tenant_id: TENANT,
   });
   return written;
@@ -48,7 +48,7 @@ export async function loadAutoSendHistory(profileId: string, now: Date): Promise
   const db = getDb();
   const since = new Date(now.getTime() - COOLDOWN_DAYS * DAY_MS);
   const applied = await db
-    .select({ company: jobApplications.company, at: jobApplications.applied_at })
+    .select({ company: jobApplications.company, url: jobApplications.url, at: jobApplications.applied_at })
     .from(jobApplications)
     .where(and(eq(jobApplications.profile_id, profileId), gte(jobApplications.applied_at, since)));
   const attempts = await db
@@ -56,13 +56,14 @@ export async function loadAutoSendHistory(profileId: string, now: Date): Promise
     .from(actionLog)
     .where(and(eq(actionLog.action, ATTEMPT_ACTION), profileIs(profileId), gte(actionLog.created_at, since)));
   const dayStart = utcDayStart(now).getTime();
-  const recent: { company: string; at: Date }[] = [];
-  for (const r of applied) if (r.at) recent.push({ company: r.company, at: r.at });
+  const recent: { company: string; at: Date; url?: string | null }[] = [];
+  for (const r of applied) if (r.at) recent.push({ company: r.company, url: r.url, at: r.at });
   let sentToday = 0;
   for (const a of attempts) {
-    const company = (a.payload as { company?: unknown } | null)?.company;
+    const p = a.payload as { company?: unknown; url?: unknown } | null;
+    const company = p?.company;
     if (!a.at) continue;
-    if (typeof company === "string") recent.push({ company, at: a.at });
+    if (typeof company === "string") recent.push({ company, url: typeof p?.url === "string" ? p.url : null, at: a.at });
     if (a.at.getTime() >= dayStart) sentToday += 1;
   }
   return { sentToday, recent };

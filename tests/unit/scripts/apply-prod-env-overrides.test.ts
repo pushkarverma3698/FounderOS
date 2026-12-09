@@ -296,14 +296,14 @@ describe("apply-prod-env-overrides.sh — apply link defaults (APPLY_LINK_BASE_U
 });
 
 describe("apply-prod-env-overrides.sh — aggregator resolver (T-35)", () => {
-  it("turns the resolver on and keeps the resolved-row auto-send explicitly off", () => {
+  it("turns the resolver and the resolved-row auto-send on (T-85)", () => {
     const rendered = render("", SNAPSHOT_BASE);
     expect(valueOf(rendered, "SHADOW_RESOLVE_AGGREGATORS")).toBe("on");
-    expect(valueOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe("off");
+    expect(valueOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe("on");
   });
-  it("overrides a hand-set AUTO_APPLY_SEND_RESOLVED=on from the box or the snapshot", () => {
-    const rendered = render("AUTO_APPLY_SEND_RESOLVED=on\n", SNAPSHOT_BASE + "AUTO_APPLY_SEND_RESOLVED=on\nSHADOW_RESOLVE_AGGREGATORS=off\n");
-    expect(valueOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe("off");
+  it("overrides a hand-set AUTO_APPLY_SEND_RESOLVED=off from the box or the snapshot", () => {
+    const rendered = render("AUTO_APPLY_SEND_RESOLVED=off\n", SNAPSHOT_BASE + "AUTO_APPLY_SEND_RESOLVED=off\nSHADOW_RESOLVE_AGGREGATORS=off\n");
+    expect(valueOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe("on");
     expect(valueOf(rendered, "SHADOW_RESOLVE_AGGREGATORS")).toBe("on");
     expect(countOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe(1);
   });
