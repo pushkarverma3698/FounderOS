@@ -7,6 +7,7 @@
  * so general memories were invisible to project-scoped search_memory.
  */
 import type { IngestOptions } from "../db/brain-ingest.js";
+import { resolveWriteProject } from "./brain-projects.js";
 import { brainProvenanceSchema, type BrainProvenance } from "../db/brain-provenance.js";
 
 const IDE_SOURCE = "ide_mcp";
@@ -47,13 +48,22 @@ function buildProvenance(
   });
 }
 
+/** Thrown by writeToolIngestOptions for a project tag outside the registry; callBrainTool turns it into a plain refusal. */
+export class UnknownProjectError extends Error {}
+
 export function writeToolIngestOptions(
   name: string,
   args: Record<string, unknown>,
   env: Record<string, string | undefined> = process.env,
   now: Date = new Date(),
 ): IngestOptions | null {
-  const project = optionalProject(args);
+  const given = optionalProject(args);
+  let project: string | undefined;
+  if (given !== undefined) {
+    const resolved = resolveWriteProject(given);
+    if (!resolved.ok) throw new UnknownProjectError(resolved.message);
+    project = resolved.project;
+  }
   switch (name) {
     case "remember": {
       const tags = args["tags"] ? String(args["tags"]).split(",").map((s) => s.trim()).filter(Boolean) : [];
