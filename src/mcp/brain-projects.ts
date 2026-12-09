@@ -3,21 +3,24 @@
  * from this list or an alias of one; reads (search_memory / recent_memories) widen a tag to itself plus its aliases,
  * so rows stored under an older spelling stay found. Old rows are never re-tagged: an alias is how they stay reachable.
  * Live values were read from brain.brain_memories on 2026-12-09 (read-only); every one is a tag or an alias here.
+ * Routine project names (claude-routines/*.conf) and code repo names are aliases too, so a routine that tags a write
+ * with its own --project name is never refused.
  * Pure: no I/O, unit-tested in tests/unit/mcp/brain-projects.test.ts.
  */
 
 /** canonical tag -> older or sibling spellings that mean the same project. */
 const PROJECT_TAGS: Readonly<Record<string, readonly string[]>> = {
-  founderos: [],
+  founderos: ["founderos-jobs"],
   "founderos-ui": [],
-  oplify: [],
+  "founderos-app": [],
+  oplify: ["oplify-api", "oplify-app", "oplify-messaging-api", "oplify-messaging-app"],
   "linkedin-growth-engine": [],
   turicks: [],
   campaignos: [],
   jobhunt: [],
   "house-of-hulda": [],
   "agent-setup": ["claude-agent-setup"],
-  "bachelor-house": ["bachelor-house-backend", "bachelor-house-client", "bachelor-house-design-pack", "bachelorhouse"],
+  "bachelor-house": ["bachelor-house-backend", "bachelor-house-client", "bachelor-house-design-pack", "bachelorhouse", "bh-client", "bh-morning"],
 };
 
 const CANONICAL_BY_SPELLING: ReadonlyMap<string, string> = new Map(

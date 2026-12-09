@@ -32,6 +32,13 @@ describe("brain project registry", () => {
       expect(VALID_PROJECT_TAGS).toContain(t);
     }
   });
+  it("accepts every routine project name and code repo name, so no routine write is refused", () => {
+    const names = ["agent-setup", "bh-client", "bh-morning", "founderos-app", "founderos-jobs", "founderos-ui", "oplify-api", "oplify-app",
+      "FounderOS", "claude-agent-setup", "oplify-messaging-api", "oplify-messaging-app", "bachelor-house-backend", "bachelor-house-client"];
+    for (const n of names) expect(canonicalProject(n), n).toBeDefined();
+    expect(canonicalProject("oplify-api")).toBe("oplify");
+    expect(canonicalProject("founderos-jobs")).toBe("founderos");
+  });
   it("maps the aliases to their canonical tag", () => {
     expect(canonicalProject("claude-agent-setup")).toBe("agent-setup");
     for (const a of ["bachelor-house-backend", "bachelor-house-client", "bachelor-house-design-pack"]) expect(canonicalProject(a)).toBe("bachelor-house");
@@ -41,7 +48,7 @@ describe("brain project registry", () => {
     expect(projectSpellings("claude-agent-setup")).toEqual(["agent-setup", "claude-agent-setup"]);
     expect(projectSpellings("bachelor-house")).toContain("bachelor-house-backend");
     expect(projectSpellings("something-old")).toEqual(["something-old"]);
-    expect(projectSpellings("oplify")).toEqual(["oplify"]);
+    expect(projectSpellings("oplify")).toEqual(["oplify", "oplify-api", "oplify-app", "oplify-messaging-api", "oplify-messaging-app"]);
   });
   it("refuses an unknown write tag with the valid list; accepts case and padding", () => {
     const bad = resolveWriteProject("agentsetup");
