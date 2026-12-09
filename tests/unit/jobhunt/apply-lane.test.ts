@@ -90,18 +90,26 @@ describe("routeLane", () => {
 
 describe("formatShadowSummary", () => {
   const r = (lane: ShadowRoutedRow["lane"], company = "A & B"): ShadowRoutedRow => ({ company, title: "Dev <x>", profileId: "pushkar-nl-tech", lane, reason: "why" });
-  it("sends nothing for nothing", () => expect(formatShadowSummary([])).toEqual([]));
+  it("sends nothing for nothing", () => expect(formatShadowSummary([])).toBeNull());
+  it("all-zero (no needs-you, no hand-off) returns null", () => expect(formatShadowSummary([r("auto")])).toBeNull());
+  it("auto only returns null", () => expect(formatShadowSummary([r("auto"), r("auto")])).toBeNull());
+  it("leads with the action, no zero fields", () => {
+    const [msg] = formatShadowSummary([r("hand_off"), r("hand_off")]) ?? [];
+    expect(msg?.startsWith("<b>2 roles to hand off</b>")).toBe(true);
+    expect(msg).not.toMatch(/needs you 0|auto 0|prepared/);
+    expect(formatShadowSummary([r("needs_you")])?.[0]).toMatch(/^<b>1 role needs you<\/b>/);
+  });
   it("counts lanes, escapes HTML, one line per role", () => {
-    const [msg, ...rest] = formatShadowSummary([r("auto"), r("needs_you"), r("hand_off"), r("hand_off")]);
+    const [msg, ...rest] = formatShadowSummary([r("auto"), r("needs_you"), r("hand_off"), r("hand_off")]) ?? [];
     expect(rest).toEqual([]);
-    expect(msg).toContain("Shadow apply: 4 prepared — auto 1, needs you 1, hand-off 2");
+    expect(msg).toContain("2 roles to hand off, 1 role needs you");
     expect(msg).toContain("A &amp; B");
     expect(msg).toContain("Dev &lt;x&gt;");
     expect(msg?.split("\n")).toHaveLength(5);
   });
   it("splits a long list instead of dropping rows", () => {
     const rows = Array.from({ length: 80 }, (_, i) => r("hand_off", `Company ${i}`));
-    const msgs = formatShadowSummary(rows);
+    const msgs = formatShadowSummary(rows) ?? [];
     expect(msgs.length).toBeGreaterThan(1);
     expect(msgs.every((m) => m.length <= 3600)).toBe(true);
     expect(msgs.join("\n").match(/•/g)).toHaveLength(80);
