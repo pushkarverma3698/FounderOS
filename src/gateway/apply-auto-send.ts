@@ -37,7 +37,7 @@ export interface AutoSendDeps {
   readonly chatId: () => string;
   readonly loadRow: (id: string, profileId: string) => Promise<JobApplication | null>;
   readonly letter: (row: JobApplication, profileId: string, chatId: string) => Promise<{ readonly ok: boolean; readonly reason?: string }>;
-  readonly reserve: (row: { id: string; company: string; title: string }, profileId: string) => Promise<boolean>;
+  readonly reserve: (row: { id: string; company: string; title: string; url?: string | null }, profileId: string) => Promise<boolean>;
   readonly submit: typeof runSubmit;
   readonly record: (rowId: string, profileId: string, result: string, detail: string) => Promise<void>;
   readonly text: (chatId: string, html: string, keyboard?: InlineKeyboard) => Promise<void>;
