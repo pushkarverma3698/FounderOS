@@ -6,10 +6,14 @@
  * up to 5 times, and paging happens inside a worker with no spacing. Workday limits the caller
  * IP across all tenants, so the gate is global to Workday rather than per host.
  *
- * Behaviour: request STARTS are spaced `gapMs` apart. A 429 opens a cooldown (Retry-After when
- * given) that holds every Workday request, and doubles the gap up to `maxGapMs`; successes
- * shrink it back toward the base. Escalation happens once per cooldown, so four in-flight 429s
- * do not quadruple the gap.
+ * T-80 measured fact: from the VPS Workday answers 429 to ~92-96% of requests whatever the pacing,
+ * even the first request after 30 minutes idle. So a 429 is not a rate signal to back off from;
+ * it is a per-request refusal and the other boards still get asked.
+ *
+ * Behaviour: request STARTS are spaced `gapMs` apart. A 429 pauses only its own tenant for the
+ * rest of the sweep. Only a 429 that carries Retry-After opens a cooldown (capped at
+ * `maxCooldownMs`) that holds every Workday request and doubles the gap up to `maxGapMs`;
+ * successes shrink the gap back toward the base. Escalation happens once per cooldown.
  */
 import { HttpStatusError } from "./free-ats-transport.js";
 import type { FreeAts } from "./free-boards.js";
@@ -44,10 +48,6 @@ export interface RequestGateOptions {
   readonly baseGapMs: number;
   readonly maxGapMs: number;
   readonly maxCooldownMs: number;
-  /** Cooldown a 429 without Retry-After opens (T-80: 30 s). Default: 4 gaps. */
-  readonly defaultCooldownMs?: number;
-  /** Consecutive 429s (no success between) that end Workday for the sweep (T-80: 3). Default 3. */
-  readonly maxConsecutive429?: number;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
 }
@@ -57,7 +57,7 @@ export interface RequestGate {
   run<T>(fn: () => Promise<T>, tenant?: string): Promise<T>;
   /** Start a sweep: base gap, no cooldown, budget counted from now. */
   reset(): void;
-  /** True once a 429 paused any tenant for this sweep. */
+  /** True once a 429 paused any tenant for this sweep (the sweep itself goes on). */
   tripped(): boolean;
   /** Tenants a 429 paused for this sweep (T-47: other tenants keep going). */
   trippedTenants(): string[];
@@ -73,33 +73,28 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
   let cooldownUntil = 0;
   let budgetEnd = Infinity; // unbounded until the first reset()
   const trippedSet = new Set<string>();
-  let trippedAll = false; // set after maxConsecutive429 429s in a row: Workday is done for the sweep
-  let consecutive429 = 0;
-  const maxConsecutive = opts.maxConsecutive429 ?? 3;
 
   async function acquire(tenant: string | undefined): Promise<void> {
-    if (trippedAll || (tenant !== undefined && trippedSet.has(tenant))) throw new WorkdayPausedError();
+    if (tenant !== undefined && trippedSet.has(tenant)) throw new WorkdayPausedError();
     const at = Math.max(now(), nextAt, cooldownUntil);
     if (at > budgetEnd) throw new PacingBudgetError();
     nextAt = at + gap;
     for (let wait = at - now(); wait > 0; wait = Math.max(at, cooldownUntil) - now()) {
       await sleep(wait);
-      if (trippedAll) throw new WorkdayPausedError(); // a 429 landed while this request waited its turn
+      if (tenant !== undefined && trippedSet.has(tenant)) throw new WorkdayPausedError(); // its tenant 429ed while it waited
       if (Math.max(at, cooldownUntil) > budgetEnd) throw new PacingBudgetError();
     }
   }
 
   function limited(retryAfterMs: number | undefined, tenant: string | undefined): void {
-    // T-80: ending on the first 429 (T-47) turned partial coverage into none (0 boards for 12.5 h). A 429
-    // cools the whole gate (per-IP limit) and the sweep goes on; only N 429s in a row end it.
-    consecutive429++;
-    if (consecutive429 >= maxConsecutive) trippedAll = true;
+    // T-80: Workday 429s ~95% of VPS requests at any pace, so a 429 pauses its tenant only. Ending the
+    // sweep after N 429s (#1478) cut asks from ~40 to ~4 per sweep. Only an explicit Retry-After cools the gate.
     if (tenant !== undefined) trippedSet.add(tenant);
+    if (retryAfterMs === undefined) return;
     const t = now();
     if (t < cooldownUntil) return; // already cooling down for this burst
     gap = Math.min(gap * 2, opts.maxGapMs);
-    const cooldown = Math.min(retryAfterMs ?? opts.defaultCooldownMs ?? gap * 4, opts.maxCooldownMs);
-    cooldownUntil = t + cooldown;
+    cooldownUntil = t + Math.min(retryAfterMs, opts.maxCooldownMs);
     nextAt = Math.max(nextAt, cooldownUntil);
   }
 
@@ -109,7 +104,6 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
       try {
         const result = await fn();
         gap = Math.max(opts.baseGapMs, Math.floor(gap * 0.95));
-        consecutive429 = 0;
         return result;
       } catch (err) {
         if (err instanceof HttpStatusError && err.status === 429) limited(err.retryAfterMs, tenant);
@@ -121,23 +115,19 @@ export function createRequestGate(opts: RequestGateOptions): RequestGate {
       nextAt = 0;
       cooldownUntil = 0;
       trippedSet.clear();
-      trippedAll = false;
-      consecutive429 = 0;
       budgetEnd = opts.budgetMs === undefined ? Infinity : now() + opts.budgetMs;
     },
-    tripped: () => trippedAll || trippedSet.size > 0,
+    tripped: () => trippedSet.size > 0,
     trippedTenants: () => [...trippedSet],
     gapMs: () => gap,
   };
 }
 
-/** one request start per 2.5 s at rest (T-47: 300 ms tripped the per-IP limit after ~5 requests); backs off to one per 8 s. */
+/** one request start per 2.5 s at rest; a Retry-After 429 backs off to one per 8 s. */
 export const workdayGate: RequestGate = createRequestGate({
   baseGapMs: 2_500,
   maxGapMs: 8_000,
   maxCooldownMs: 30_000,
-  defaultCooldownMs: 30_000,
-  maxConsecutive429: 3,
   budgetMs: 15 * 60_000, // half the 30-minute sweep slot; later requests fail fast
 });
 
@@ -146,13 +136,13 @@ export function paced<T>(ats: FreeAts, fn: () => Promise<T>, gate: RequestGate =
   return ats === "workday" ? gate.run(fn, tenant) : fn();
 }
 
-/** Workday gets extra attempts for 5xx (a 429 is never retried: it trips the gate). */
+/** Workday gets extra attempts for 5xx (a 429 is never retried: it pauses its tenant). */
 export function attemptsFor(ats: FreeAts, base: number): number {
   return ats === "workday" ? base + 2 : base;
 }
 
-/** Boards picked per sweep, round-robin. Few and slow: the per-IP limit passed ~5-8 requests, then 429ed (T-47). */
-export const WORKDAY_BOARDS_PER_SWEEP = 10;
+/** Boards picked per sweep, round-robin: 40 starts at the 2.5 s gap is ~100 s, well inside the budget (T-80). */
+export const WORKDAY_BOARDS_PER_SWEEP = 40;
 /**
  * T-40: first probe one sweep slot after a 429, doubling to a 2 h cap (was 1 h to 12 h). The old
  * ladder spent most of a day paused: 395 boards at 40 per sweep need ~10 clean sweeps, so every

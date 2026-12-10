@@ -334,7 +334,7 @@ export async function sweepBoards(
   const deferredResults = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG);
   const deferred = deferredResults.length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
-  finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-47: per-IP limit, so no tenant backoff
+  finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-80: Workday 429s ~95% of VPS requests at any pace, so no tenant backoff
   rewindWorkdayCursor(deferred); // boards the 429 kept from asking lead the next sweep
   const platformHealth = buildPlatformHealth(boards, plan.skipped, results, deferredResults);
 
