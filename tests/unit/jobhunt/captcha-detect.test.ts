@@ -27,7 +27,6 @@ describe("captchaVendorOf (script src, iframe src, widget class)", () => {
     ["frc-captcha", "friendly-captcha"],
     ["https://geo.captcha-delivery.com/captcha/?initialCid=AHrlq&hash=E5A9F", "datadome"],
     ["https://ct.captcha-delivery.com/c.js", "datadome"],
-    ["https://js.datadome.co/tags.js", "datadome"],
     ["h-captcha", "hcaptcha"],
   ] as const)("%s -> %s", (ref, vendor) => {
     expect(captchaVendorOf(ref)).toBe(vendor);
@@ -36,6 +35,11 @@ describe("captchaVendorOf (script src, iframe src, widget class)", () => {
   it("names DataDome as the vendor in the SmartRecruiters apply-app challenge frame (T-88)", () => {
     expect(detectCaptchaVendor({ refs: ["/app.js", "https://geo.captcha-delivery.com/captcha/?initialCid=x"], enterpriseGlobal: false })).toBe("datadome");
     expect(VENDOR_LABEL.datadome).toMatch(/captcha/i);
+  });
+
+  it("leaves DataDome's passive tag script alone: only its challenge is a bot check (T-89)", () => {
+    expect(captchaVendorOf("https://js.datadome.co/tags.js")).toBeNull();
+    expect(detectCaptchaVendor({ refs: ["https://js.datadome.co/tags.js"], enterpriseGlobal: false })).toBeNull();
   });
 
   it("leaves plain reCAPTCHA v2/v3, analytics and empty strings alone", () => {
