@@ -128,7 +128,7 @@ export async function listNeedsYouReasons(profileId: string, since: Date): Promi
 }
 
 /** Roles the shadow pass routed to a person in the last 24h that are still open: the evening batch's list. */
-export async function listWaitingLaneRows(profileId: string, now: Date, includeHeld = false): Promise<JobApplication[]> {
+export async function listWaitingLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   return getDb()
     .select()
@@ -146,7 +146,7 @@ export async function listWaitingLaneRows(profileId: string, now: Date, includeH
 }
 
 /** Every open role the shadow pass routed in the last 24h, including `auto` (ready to send): the apply queue's list. */
-export async function listQueueLaneRows(profileId: string, now: Date, includeHeld = false): Promise<JobApplication[]> {
+export async function listQueueLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   return getDb()
     .select()
