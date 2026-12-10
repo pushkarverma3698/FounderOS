@@ -29,8 +29,8 @@ const VENDOR_PATTERNS: readonly (readonly [CaptchaVendor, RegExp])[] = [
   ["turnstile", /challenges\.cloudflare\.com|turnstile/i],
   ["hcaptcha", /hcaptcha|h-captcha/i],
   ["friendly-captcha", /frc-captcha|friendlycaptcha|friendly-challenge/i],
-  // SmartRecruiters apply app: geo.captcha-delivery.com challenge iframe (measured on 3 live rows, T-88).
-  ["datadome", /captcha-delivery\.com|datadome/i],
+  // SmartRecruiters apply app: geo.captcha-delivery.com challenge iframe (T-88). Not js.datadome.co/tags.js: that passive tag shows no challenge (T-89).
+  ["datadome", /captcha-delivery\.com/i],
 ];
 
 /** The vendor a script src, iframe src or widget class names, or null. */
