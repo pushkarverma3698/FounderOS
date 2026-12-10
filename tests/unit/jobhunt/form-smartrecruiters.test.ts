@@ -73,7 +73,9 @@ describe("SmartRecruiters apply flow (Playwright)", () => {
     const page = await browser.newPage();
     await page.goto(`${base}/Acme/2`);
     await revealPlatformForm(page, "smartrecruiters");
-    expect(await scrapePageFields(page, "smartrecruiters")).toHaveLength(0);
+    // T-88: the challenge frame is now a named captcha field, so the lane reason names DataDome too.
+    const fields = await scrapePageFields(page, "smartrecruiters");
+    expect(fields.map((f) => [f.isCaptcha, f.label])).toEqual([[true, "DataDome captcha"]]);
     expect(await noFieldsReason(page, "smartrecruiters")).toMatch(/^SmartRecruiters: .*DataDome bot check/);
     await page.close();
   }, 30_000);
