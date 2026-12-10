@@ -25,9 +25,17 @@ describe("captchaVendorOf (script src, iframe src, widget class)", () => {
     ["https://cdn.friendlycaptcha.com/widget.js", "friendly-captcha"],
     ["cf-turnstile", "turnstile"],
     ["frc-captcha", "friendly-captcha"],
+    ["https://geo.captcha-delivery.com/captcha/?initialCid=AHrlq&hash=E5A9F", "datadome"],
+    ["https://ct.captcha-delivery.com/c.js", "datadome"],
+    ["https://js.datadome.co/tags.js", "datadome"],
     ["h-captcha", "hcaptcha"],
   ] as const)("%s -> %s", (ref, vendor) => {
     expect(captchaVendorOf(ref)).toBe(vendor);
+  });
+
+  it("names DataDome as the vendor in the SmartRecruiters apply-app challenge frame (T-88)", () => {
+    expect(detectCaptchaVendor({ refs: ["/app.js", "https://geo.captcha-delivery.com/captcha/?initialCid=x"], enterpriseGlobal: false })).toBe("datadome");
+    expect(VENDOR_LABEL.datadome).toMatch(/captcha/i);
   });
 
   it("leaves plain reCAPTCHA v2/v3, analytics and empty strings alone", () => {
