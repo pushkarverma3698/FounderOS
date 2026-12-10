@@ -225,7 +225,7 @@ grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING
 } >> .env.patched
 mv .env.patched .env
 chmod 600 .env
-echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=off"
+echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=on"
 # AI Studio key — forwarded from a GitHub secret so a PROD_DOTENV re-render can
 # never wipe it. Still required: image-gen/web-search/gap-scanner call
 # generativelanguage.googleapis.com directly with this key (not migrated to
