@@ -7,7 +7,7 @@ import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
 import { applyQueueFreshnessSql } from "./job-queries.js";
-import { POSTING_WINDOW_MS } from "../tools/jobhunt/apply-lane.js";
+import { HELD_RESOLVED_MARK, POSTING_WINDOW_MS } from "../tools/jobhunt/apply-lane.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -16,7 +16,7 @@ const CANDIDATE_LIMIT = 200;
 /**
  * Coarse SQL cut of the shadow-apply pool: posted within 7 days (T-51), no lane yet, best fit first then oldest. It drops rows with a flag or reject gate here, so rows
  * that can never be routed do not fill the limit and starve the ones that can. `isShadowCandidate` is the exact rule applied on top. */
-export async function listLaneCandidates(profileId: string, now: Date): Promise<JobApplication[]> {
+export async function listLaneCandidates(profileId: string, now: Date, includeHeld = false): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
   const anchor = sql`coalesce(${jobApplications.posted_at}, ${jobApplications.created_at})`;
@@ -28,7 +28,13 @@ export async function listLaneCandidates(profileId: string, now: Date): Promise<
         eq(jobApplications.profile_id, profileId),
         // Binds the cutoff as an ISO string: postgres.js throws on a raw Date in `sql` (T-66; same as 44c2fd7d).
         applyQueueFreshnessSql(postedCutoff),
-        isNull(jobApplications.apply_lane),
+        // T-87: with the resolved-send flag on, auto rows held for it are candidates again; nothing else that has a lane is.
+        includeHeld
+          ? or(
+              isNull(jobApplications.apply_lane),
+              and(eq(jobApplications.apply_lane, "auto"), like(jobApplications.apply_lane_reason, `%; ${HELD_RESOLVED_MARK}`)),
+            )
+          : isNull(jobApplications.apply_lane),
         isNotNull(jobApplications.gate_json),
         not(like(jobApplications.gate_json, '%"status":"flag"%')),
         not(like(jobApplications.gate_json, '%"status":"reject"%')),
@@ -122,7 +128,7 @@ export async function listNeedsYouReasons(profileId: string, since: Date): Promi
 }
 
 /** Roles the shadow pass routed to a person in the last 24h that are still open: the evening batch's list. */
-export async function listWaitingLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
+export async function listWaitingLaneRows(profileId: string, now: Date, includeHeld = false): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   return getDb()
     .select()
@@ -140,7 +146,7 @@ export async function listWaitingLaneRows(profileId: string, now: Date): Promise
 }
 
 /** Every open role the shadow pass routed in the last 24h, including `auto` (ready to send): the apply queue's list. */
-export async function listQueueLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
+export async function listQueueLaneRows(profileId: string, now: Date, includeHeld = false): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   return getDb()
     .select()

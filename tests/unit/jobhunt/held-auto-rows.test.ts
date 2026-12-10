@@ -52,9 +52,9 @@ describe("held auto rows", () => {
     };
     const off = await sqlOf(false);
     expect(off.sql).not.toContain("apply_lane\" = $");
-    expect(off.params).not.toContain(`%${HELD_RESOLVED_MARK}`);
+    expect(off.params).not.toContain(`%; ${HELD_RESOLVED_MARK}`);
     const on = await sqlOf(true);
-    expect(on.params).toContain(`%${HELD_RESOLVED_MARK}`);
+    expect(on.params).toContain(`%; ${HELD_RESOLVED_MARK}`);
     expect(on.params).toContain("auto");
     expect(on.params.some((p) => p instanceof Date)).toBe(false);
   });

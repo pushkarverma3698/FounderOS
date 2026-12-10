@@ -18,7 +18,7 @@ import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRow
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
-import { routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
+import { HELD_RESOLVED_MARK, routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
 import { autoSendEnvOn, envDefaultOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
 import type { FormPlanSummary } from "./form-filled.js";
 import { applyProfilePathFor, readApplyProfile, type ApplyProfile } from "./apply-profile.js";
@@ -58,7 +58,7 @@ export interface ShadowDeps {
   readonly loadProfile: (profileId: string) => Promise<ApplyProfile | null>;
   readonly loadDossier: (profileId: string) => Promise<CandidateDossier | undefined>;
   readonly resumeFor: (row: ShadowRow, profile: JobSearchProfile, applyProfile: ApplyProfile) => Promise<string | undefined>;
-  readonly candidates: (profileId: string, now: Date) => Promise<readonly ShadowRow[]>;
+  readonly candidates: (profileId: string, now: Date, includeHeld?: boolean) => Promise<readonly ShadowRow[]>;
   readonly claim: (id: string, now: Date) => Promise<boolean>;
   readonly record: (id: string, verdict: LaneVerdict, now: Date) => Promise<void>;
   /** Undo a claim on a row that was never recorded, so the next pass can retry it. Absent: the claim stays until its 24h window ends. */
@@ -269,8 +269,15 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const resolveOn = resolveAggregatorsOn(env);
     const claimed = new Set<string>();
     const fromAggregator = new Set<string>();
+    // T-87: rows held while the resolved-send flag was off are re-opened once it is on.
+    const reopenHeld = resolveOn && resolvedAutoSendOn(env);
     const rescreened = resolveOn && deps.rescreenLocation ? await deps.rescreenLocation(profile, now) : [];
-    const batch = selectShadowBatch([...(await deps.candidates(profile.id, now)), ...rescreened], now, cap - opened);
+    const batch = selectShadowBatch(
+      [...(await deps.candidates(profile.id, now, reopenHeld)), ...rescreened],
+      now,
+      cap - opened,
+      reopenHeld,
+    );
     // Direct rows open a browser for sure; reserve their slots before any aggregator row resolves into one.
     const directSlots = batch.filter((c) => (!resolveOn || !isAggregatorUrl(c.url)) && classifyFormUrl(c.url ?? "").supported).length;
     for (const candidate of batch) {
@@ -323,7 +330,7 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
       const blockSend = fromAggregator.has(row.id) && !resolvedAutoSendOn(env);
       const routedVerdict: LaneVerdict =
         blockSend && tailored.verdict.lane === "auto"
-          ? { lane: "auto", reason: `${tailored.verdict.reason}; not auto-sent: resolved from an aggregator` }
+          ? { lane: "auto", reason: `${tailored.verdict.reason}; ${HELD_RESOLVED_MARK}` }
           : tailored.verdict;
       await deps.record(row.id, routedVerdict, deps.now());
       const verdict = input.kind === "prepared" && !blockSend ? await maybeAutoSend(deps, env, row, profile.id, routedVerdict, input.summary) : routedVerdict;
