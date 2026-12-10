@@ -47,11 +47,11 @@ describe("workday coverage metric", () => {
     await vi.runAllTimersAsync();
     const sweep = await p;
     expect(sweep.workday?.total).toBe(100);
-    expect(sweep.workday?.fetched).toBe(0); // every request got 429; the paused rest were never asked
-    expect(mockFetch).toHaveBeenCalledTimes(3); // T-80: 3 consecutive 429s end the sweep, not the first
+    expect(sweep.workday?.fetched).toBe(0); // every request got 429
+    expect(mockFetch).toHaveBeenCalledTimes(40); // T-80: 429s never end the sweep; all 40 picked boards are asked once
   });
 
-  it("T-80: a 429 on the first board cools the gate and the later boards are still fetched", async () => {
+  it("T-80: a 429 on the first board pauses only its tenant and the later boards are still fetched", async () => {
     mockFetch.mockImplementation(async (url: string) => (String(url).includes("//t1.") ? reply429() : reply200()));
     const boards = Array.from({ length: 6 }, (_, i) => wd(i + 1));
     const p = sweepBoards(boards);
@@ -67,14 +67,14 @@ describe("workday coverage metric", () => {
     expect(first[0]!.token).toBe("t0/wd5/site0");
     finishWorkdaySweep(["t0"], [], 0); // t0 returned 429, nothing fetched
     const second = selectWorkdayBoards(boards, 31 * 60_000); // backoff over, t0 eligible again
-    expect(second[0]!.token).toBe("t10/wd5/site10");
+    expect(second[0]!.token).toBe("t40/wd5/site40");
   });
 
   it("T-47: a tenant backing off is passed over, the rest fill the sweep", () => {
     const boards = Array.from({ length: 100 }, (_, i) => wd(i));
     finishWorkdaySweep(["t0"], [], 0);
     const picked = selectWorkdayBoards(boards, 60_000);
-    expect(picked).toHaveLength(10);
+    expect(picked).toHaveLength(40);
     expect(picked.some((b) => b.token.startsWith("t0/"))).toBe(false);
   });
 
@@ -84,8 +84,8 @@ describe("workday coverage metric", () => {
     const p = sweepBoards(boards);
     await vi.runAllTimersAsync();
     const sweep = await p;
-    expect(sweep.workday).toMatchObject({ total: 100, fetched: 10 });
-    expect(sweep.workday?.fetchedKeys).toHaveLength(10);
+    expect(sweep.workday).toMatchObject({ total: 100, fetched: 40 });
+    expect(sweep.workday?.fetchedKeys).toHaveLength(40);
   });
 
   it("total excludes a dead board the planner dropped", async () => {
