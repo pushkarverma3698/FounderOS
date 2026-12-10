@@ -13,7 +13,7 @@
 import type { Page } from "playwright";
 import { dismissCookieBanner } from "./cookie-banner.js";
 
-export type CaptchaVendor = "recaptcha-enterprise" | "turnstile" | "hcaptcha" | "friendly-captcha";
+export type CaptchaVendor = "recaptcha-enterprise" | "turnstile" | "hcaptcha" | "friendly-captcha" | "datadome";
 
 /** The word the lane reason and the hand-off panel show. Every label holds "captcha" or "Turnstile" (the Mac lease filter). */
 export const VENDOR_LABEL: Readonly<Record<CaptchaVendor, string>> = {
@@ -21,6 +21,7 @@ export const VENDOR_LABEL: Readonly<Record<CaptchaVendor, string>> = {
   turnstile: "Cloudflare Turnstile",
   hcaptcha: "hCaptcha",
   "friendly-captcha": "Friendly Captcha",
+  datadome: "DataDome captcha",
 };
 
 const VENDOR_PATTERNS: readonly (readonly [CaptchaVendor, RegExp])[] = [
@@ -28,6 +29,8 @@ const VENDOR_PATTERNS: readonly (readonly [CaptchaVendor, RegExp])[] = [
   ["turnstile", /challenges\.cloudflare\.com|turnstile/i],
   ["hcaptcha", /hcaptcha|h-captcha/i],
   ["friendly-captcha", /frc-captcha|friendlycaptcha|friendly-challenge/i],
+  // SmartRecruiters apply app: geo.captcha-delivery.com challenge iframe (T-88). Not js.datadome.co/tags.js: that passive tag shows no challenge (T-89).
+  ["datadome", /captcha-delivery\.com/i],
 ];
 
 /** The vendor a script src, iframe src or widget class names, or null. */

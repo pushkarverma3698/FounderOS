@@ -81,7 +81,12 @@ export interface LaneCandidateRow {
   readonly fit_score?: string | null;
   /** A row that already has a lane is never re-picked (T-51). */
   readonly apply_lane?: string | null;
+  /** Read only to spot a row held for the resolved-send flag (T-87). */
+  readonly apply_lane_reason?: string | null;
 }
+
+/** Marker the shadow pass appends to an auto row it held because AUTO_APPLY_SEND_RESOLVED was off (T-87). */
+export const HELD_RESOLVED_MARK = "not auto-sent: resolved from an aggregator";
 
 /** A claim stamp blocks a second open of the same form for this long. */
 export const LANE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -98,12 +103,14 @@ export function postingAnchor(row: Pick<LaneCandidateRow, "posted_at" | "created
  * legacy: its statuses were never stored, so it is not a yes), posted in the last 7 days, not applied or
  * skipped, not known expired, with no lane yet, and not claimed in the last 24h. Not gated on brief_section.
  */
-export function isShadowCandidate(row: LaneCandidateRow, now: Date): boolean {
+export function isShadowCandidate(row: LaneCandidateRow, now: Date, reopenHeld = false): boolean {
   const { gates, legacy } = parseGates({ gate_json: row.gate_json });
   if (legacy || gates.length === 0 || gates.some((g) => g.status !== "pass")) return false;
   const anchor = postingAnchor(row);
   if (!anchor || now.getTime() - anchor.getTime() > POSTING_WINDOW_MS) return false;
-  if (row.apply_lane) return false;
+  // T-87: an auto row held for the resolved-send flag is re-opened once that flag is on; any other laned row never is.
+  const heldAuto = reopenHeld && row.apply_lane === "auto" && (row.apply_lane_reason ?? "").endsWith(`; ${HELD_RESOLVED_MARK}`);
+  if (row.apply_lane && !heldAuto) return false;
   if (row.applied_at || row.skipped_at || row.liveness === "expired") return false;
   return !row.apply_lane_at || now.getTime() - row.apply_lane_at.getTime() >= LANE_WINDOW_MS;
 }
@@ -122,9 +129,10 @@ export function selectShadowBatch<R extends LaneCandidateRow & { readonly url: s
   rows: readonly R[],
   now: Date,
   browserSlots: number,
+  reopenHeld = false,
 ): R[] {
   const oldestFirst = rows
-    .filter((r) => isShadowCandidate(r, now))
+    .filter((r) => isShadowCandidate(r, now, reopenHeld))
     .sort((a, b) => fitOf(b) - fitOf(a) || (postingAnchor(a)?.getTime() ?? 0) - (postingAnchor(b)?.getTime() ?? 0));
   let slots = Math.max(0, browserSlots);
   return oldestFirst.filter((r) => {
