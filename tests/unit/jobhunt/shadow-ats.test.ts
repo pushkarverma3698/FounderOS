@@ -83,6 +83,14 @@ describe("shadow pass tailoring and ATS gate", () => {
     expect(plain).toHaveBeenCalledTimes(1);
   });
 
+  it("a low ATS fit leaves a needs_you row and its reason alone (T-95)", async () => {
+    process.env["APPLY_ATS_MIN_OVERLAP"] = "90";
+    const { d } = setup([mk("n")], summary({ requiredUnanswered: [{ label: "Why us?" }] }), vi.fn(async () => ATS));
+    const out = await runShadowApply(d, {});
+    expect(out.routed[0]?.lane).toBe("needs_you");
+    expect(out.routed[0]?.reason).not.toMatch(/ATS fit/);
+  });
+
   it("a null ATS result (budget spent or failure) leaves the lane untouched", async () => {
     process.env["APPLY_ATS_MIN_OVERLAP"] = "90";
     const { d } = setup([mk("a")], summary(), vi.fn(async () => null));
