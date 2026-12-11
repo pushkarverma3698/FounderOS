@@ -7,7 +7,8 @@ import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { getDb } from "./client.js";
 import { ATTEMPT_ACTION, RESULT_ACTION } from "./job-auto-send-queries.js";
 import { AGGREGATOR_DROPPED_ACTION, AGGREGATOR_RESOLVED_ACTION, TAILOR_FAILED_ACTION, listWaitingLaneRows } from "./job-apply-lane-queries.js";
-import { actionLog, jobApplications } from "./schema.js";
+import { TAILOR_DONE_ACTION } from "./job-tailor-outcome.js";
+import { actionLog, aiCallCosts, jobApplications } from "./schema.js";
 import { OFF_TRACK_SAMPLE_ACTION, type OffTrackSummary } from "../tools/jobhunt/off-track-sample.js";
 import type { ScoreboardInput } from "../tools/jobhunt/apply-scoreboard.js";
 import { childLogger } from "../infra/logger.js";
@@ -51,6 +52,21 @@ export async function loadOffTrackCheck(profileId: string, now: Date): Promise<O
   }
 }
 
+/** Today's jobhunt worker spend from ai_call_costs (the tailor calls write there). Never throws: no read just means no cost shown. */
+async function loadTailorCost(start: Date, end: Date): Promise<number | undefined> {
+  try {
+    const [r] = await getDb()
+      .select({ usd: sql<string>`coalesce(sum(${aiCallCosts.cost_usd}), 0)` })
+      .from(aiCallCosts)
+      .where(and(eq(aiCallCosts.agent, "jobhunt"), eq(aiCallCosts.tier, "worker"), gte(aiCallCosts.created_at, start), lt(aiCallCosts.created_at, end)));
+    return Number(r?.usd ?? 0);
+  } catch (err) {
+    // allow-failopen: the cost line is a side line; a failed read must not cost the founder the scoreboard.
+    log.warn({ err: (err as Error).message }, "Tailor cost unavailable");
+    return undefined;
+  }
+}
+
 const SUBMITTED_ACTION = "job_application_submitted";
 
 export async function loadScoreboardInput(profileId: string, start: Date, end: Date, now: Date): Promise<ScoreboardInput> {
@@ -64,14 +80,16 @@ export async function loadScoreboardInput(profileId: string, start: Date, end: D
       .select({ payload: actionLog.payload })
       .from(actionLog)
       .where(and(eq(actionLog.action, action), sql`${actionLog.payload}->>'profileId' = ${profileId}`, gte(actionLog.created_at, start), lt(actionLog.created_at, end)));
-  const [attempts, submitted, results, waiting, tailorFailed, dropped] = await Promise.all([
+  const [attempts, submitted, results, waiting, tailorFailed, dropped, tailorDone] = await Promise.all([
     logRows(ATTEMPT_ACTION),
     logRows(SUBMITTED_ACTION),
     logRows(RESULT_ACTION),
     listWaitingLaneRows(profileId, now),
     logRows(TAILOR_FAILED_ACTION),
     logRows(AGGREGATOR_DROPPED_ACTION),
+    logRows(TAILOR_DONE_ACTION),
   ]);
+  const tailorCostUsd = await loadTailorCost(start, end);
   const resolvedIds = (
     await db.select({ payload: actionLog.payload }).from(actionLog).where(and(eq(actionLog.action, AGGREGATOR_RESOLVED_ACTION), gte(actionLog.created_at, start), lt(actionLog.created_at, end)))
   ).map((r) => (r.payload as { rowId?: unknown } | null)?.rowId).filter((v): v is string => typeof v === "string");
@@ -90,6 +108,8 @@ export async function loadScoreboardInput(profileId: string, start: Date, end: D
     aggregatorLanes: aggregatorRows.map((r) => r.apply_lane),
     tailorFailures: tailorFailed.map((r) => p(r).reason ?? "unknown"),
     aggregatorDropped: dropped.length,
+    tailoredCount: tailorDone.length,
+    ...(tailorCostUsd === undefined ? {} : { tailorCostUsd }),
     attempts: attempts.length,
     submitted: submitted.map((r) => ({ via: p(r).via ?? null, codeVia: p(r).codeVia ?? null })),
     results: results.map((r) => ({ result: p(r).result ?? "unknown", detail: p(r).detail ?? "" })),

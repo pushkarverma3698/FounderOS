@@ -39,6 +39,10 @@ export interface ScoreboardInput {
   readonly aggregatorLanes?: readonly (string | null)[];
   /** Short reason of every tailoring failure the shadow pass recorded today (T-42). Absent: none. */
   readonly tailorFailures?: readonly string[];
+  /** job_tailor_done audit rows written today (T-53). Absent: 0. */
+  readonly tailoredCount?: number;
+  /** Sum of today's jobhunt worker rows in ai_call_costs, the ledger the tailor calls write to (T-53). Absent: not measured. */
+  readonly tailorCostUsd?: number;
   /** Aggregator rows left out today for lack of an employer link (T-42). Absent: 0. */
   readonly aggregatorDropped?: number;
   /** Measured sendable rate per platform over the last 30 days (T-54). Absent: not printed. */
@@ -65,6 +69,10 @@ export interface Scoreboard {
   readonly aggregator: { readonly reachedForm: number; readonly filled: number; readonly dropped: number };
   /** Tailoring failures today by reason, biggest first (T-42). */
   readonly tailorFailed: readonly { readonly reason: string; readonly count: number }[];
+  /** CVs tailored today (T-53). */
+  readonly tailored: number;
+  /** LLM cost today from the ledger, or null when it was not measured (T-53). */
+  readonly tailorCostUsd: number | null;
   /** One plain line per platform with enough history, best first (T-54). */
   readonly sendableLines: readonly string[];
   /** The track-filter check line, or null when no sweep was measured this week (T-63). */
@@ -118,6 +126,8 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
     failed: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)),
     aggregator: countAggregatorForms(i.aggregatorLanes, i.aggregatorDropped),
     tailorFailed: countTailorFailures(i.tailorFailures),
+    tailored: i.tailoredCount ?? 0,
+    tailorCostUsd: i.tailorCostUsd ?? null,
     sendableLines: i.sendableRates ? sendableScoreboardLines(i.sendableRates) : [],
     offTrackLine: offTrackScoreboardLine(i.offTrackCheck ?? null),
     waiting: {
@@ -128,7 +138,7 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
 }
 
 /** True when nothing was sent, confirmed, self-reported or failed. What waits for him is in the evening digest, so a 0-sent board adds nothing (T-32). */
-export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.selfReported + s.failed.length + s.aggregator.reachedForm + s.aggregator.dropped + s.tailorFailed.length === 0;
+export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.selfReported + s.failed.length + s.aggregator.reachedForm + s.aggregator.dropped + s.tailorFailed.length + s.tailored === 0;
 
 function lines(name: string, s: Scoreboard): string[] {
   const by = [`VPS ${s.sentBy.vps}`, `after your click ${s.sentBy.afterClick}`, ...(s.sentBy.byHand > 0 ? [`by hand ${s.sentBy.byHand}`] : [])].join(", ");
@@ -142,6 +152,9 @@ function lines(name: string, s: Scoreboard): string[] {
     ...(s.aggregator.reachedForm > 0 ? [`Aggregator rows that reached an employer form: ${s.aggregator.reachedForm} (${s.aggregator.filled} filled)`] : []),
     ...(s.aggregator.dropped > 0 ? [`Aggregator rows left out (no employer link): ${s.aggregator.dropped}`] : []),
     ...(s.tailorFailed.length > 0 ? [`CV tailoring failed: ${s.tailorFailed.reduce((n, f) => n + f.count, 0)} (${s.tailorFailed.map((f) => `${f.count} × ${esc(f.reason)}`).join("; ")})`] : []),
+    ...(s.tailored + s.tailorFailed.length > 0 || (s.tailorCostUsd ?? 0) > 0
+      ? [`CV tailoring: ${s.tailored} tailored, ${s.tailorFailed.reduce((n, f) => n + f.count, 0)} failed, LLM cost $${(s.tailorCostUsd ?? 0).toFixed(2)}`]
+      : []),
     ...(s.sendableLines.length > 0 ? [`Sendable by platform (last 30 days): ${s.sendableLines.map(esc).join("; ")}`] : []),
     ...(s.offTrackLine ? [esc(s.offTrackLine)] : []),
     `Waiting: needs you ${s.waiting.needsYou}, hand-off ${s.waiting.handOff}`,

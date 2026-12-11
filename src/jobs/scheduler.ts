@@ -58,6 +58,12 @@ export async function runFreeSweepAndShadowApply(): Promise<void> {
   }
 }
 
+/** Hourly (T-53): tailor a CV for every hand_off / needs_you row the shadow pass did not reach. Never throws into the cron. */
+export async function runTailorSweepJob(): Promise<unknown> {
+  const { runTailorSweep } = await import("../tools/jobhunt/tailor-sweep.js");
+  return runTailorSweep();
+}
+
 /** Daily one-line Workday coverage (T-40): boards fetched in the last 24 h against boards on file. */
 export async function runWorkdayCoverageReport(now: Date = new Date()): Promise<string> {
   const { summariseWorkdayCoverage } = await import("../db/job-run-queries.js");
@@ -94,6 +100,7 @@ export interface JobsCron {
 
 export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "free-sweep", expr: FREE_SWEEP_CRON, run: runFreeSweepAndShadowApply },
+  { name: "tailor-sweep", expr: "20 * * * *", run: runTailorSweepJob },
   { name: "follow-up", expr: "0 9 * * *", run: runFollowups },
   { name: "pipeline-digest", expr: "0 9 * * 1", run: runPipelineDigest },
   { name: "funding-grower", expr: "0 2 * * *", run: runFundingGrowerSweep },

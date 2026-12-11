@@ -25,7 +25,6 @@ import { applyProfilePathFor, readApplyProfile, type ApplyProfile } from "./appl
 import { readCandidateDossier, type CandidateDossier } from "./candidate-dossier.js";
 import { atsGate, type AtsRecord } from "./ats-record.js";
 import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget } from "./ats-tailor.js";
-import { isMacEligibleReason } from "./mac-worker-rules.js";
 import { classifyFormUrl } from "./form-platform.js";
 import { resolveAggregatorRow } from "./aggregator-resolve.js";
 import { rescreenForProfile } from "./location-rescreen.js";
@@ -148,8 +147,8 @@ async function routeOne(
   }
 }
 
-/** Tailoring is for rows a send can follow: the auto lane, or a hand-off the Mac worker solves. */
-const wantsTailoring = (v: LaneVerdict): boolean => v.lane === "auto" || (v.lane === "hand_off" && isMacEligibleReason(v.reason));
+/** Every laned row is tailored once, so a CV is ready when he opens it (T-53). The ats_json marker keeps it to one call per row. */
+const wantsTailoring = (v: LaneVerdict): boolean => v.lane === "auto" || v.lane === "hand_off" || v.lane === "needs_you";
 
 /** Tailor + ATS-check a row that qualifies, then apply the gate. A tailor failure leaves the verdict alone. */
 async function tailorAndGate(
@@ -161,7 +160,8 @@ async function tailorAndGate(
 ): Promise<{ readonly verdict: LaneVerdict; readonly ats: AtsRecord | null }> {
   if (!deps.tailorRow || !wantsTailoring(verdict)) return { verdict, ats: null };
   const ats = await deps.tailorRow(row, profile, budget);
-  return { verdict: ats ? atsGate(verdict, ats, atsMinOverlap()) : verdict, ats };
+  // needs_you already waits on him for a stated reason; an ATS fit line must not replace it (T-95).
+  return { verdict: ats && verdict.lane !== "needs_you" ? atsGate(verdict, ats, atsMinOverlap()) : verdict, ats };
 }
 
 /** Hand an `auto` row to the send path when both switches and the rules allow it; returns the verdict to record and report. */
