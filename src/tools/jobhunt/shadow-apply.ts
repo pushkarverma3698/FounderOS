@@ -160,7 +160,8 @@ async function tailorAndGate(
 ): Promise<{ readonly verdict: LaneVerdict; readonly ats: AtsRecord | null }> {
   if (!deps.tailorRow || !wantsTailoring(verdict)) return { verdict, ats: null };
   const ats = await deps.tailorRow(row, profile, budget);
-  return { verdict: ats ? atsGate(verdict, ats, atsMinOverlap()) : verdict, ats };
+  // needs_you already waits on him for a stated reason; an ATS fit line must not replace it (T-95).
+  return { verdict: ats && verdict.lane !== "needs_you" ? atsGate(verdict, ats, atsMinOverlap()) : verdict, ats };
 }
 
 /** Hand an `auto` row to the send path when both switches and the rules allow it; returns the verdict to record and report. */
