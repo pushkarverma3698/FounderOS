@@ -24,7 +24,7 @@ describe("runTailorSweep (T-53)", () => {
     const { deps, tailorRow } = mk([row("a"), row("b")]);
     const out = await runTailorSweep(deps, {});
     expect(tailorRow).toHaveBeenCalledTimes(2);
-    expect(out).toEqual({ tried: 2, tailored: 2, failed: 0, left: 0 });
+    expect(out).toEqual({ tried: 2, tailored: 2, failed: 0, chainExhausted: false });
   });
 
   it("counts a failed record and a null (budget spent) separately, and stops at the per-run cap", async () => {
@@ -34,6 +34,23 @@ describe("runTailorSweep (T-53)", () => {
     const out = await runTailorSweep(deps, { APPLY_TAILOR_PER_RUN: "2" });
     expect(pending.mock.calls[0]![2]).toBe(2);
     expect(out.failed).toBe(2);
+  });
+
+  it("stops after the free chain fails: records that row, leaves the rest queued, no paid fallback", async () => {
+    const down = buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: "failed LLM invocation failed: all models" });
+    const tailorRow = vi.fn(async () => down);
+    const { deps } = mk([row("a"), row("b"), row("c")], { tailorRow });
+    const out = await runTailorSweep(deps, {});
+    expect(tailorRow).toHaveBeenCalledTimes(1);
+    expect(out).toMatchObject({ tried: 1, failed: 1, chainExhausted: true });
+  });
+
+  it("a missing base CV is a recorded failure that stops the sweep, never a throw", async () => {
+    const noCv = buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: "failed Failed to load base CV: not found" });
+    const tailorRow = vi.fn(async () => noCv);
+    const { deps } = mk([row("a"), row("b")], { tailorRow });
+    const out = await runTailorSweep(deps, {});
+    expect(out).toMatchObject({ tried: 1, failed: 1, chainExhausted: true });
   });
 
   it("asks only for rows with no ats_json: pending is the once-only queue, never re-queues a tried row", async () => {
