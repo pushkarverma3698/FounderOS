@@ -35,7 +35,7 @@ const BAMBOO_POSTING = `<!doctype html><html><body><h1>Support Specialist</h1>
   '<form><label for="fn">First Name</label><input id="fn" name="firstName">'+
   '<label for="ln">Last Name</label><input id="ln" name="lastName">'+
   '<label for="em">Email</label><input id="em" name="email" type="email">'+
-  '<label for="cv">Resume</label><input id="cv" name="resume" type="file"></form>';};</script></body></html>`;
+  '<div><p data-fabric-component="BodyText">Resume*</p><div data-fabric-component="FileUpload"><input type="file" aria-label="file-input" style="display:none"></div></div></form>';};</script></body></html>`;
 
 describe("BambooHR inline apply form (Playwright)", () => {
   let server: http.Server;
@@ -65,7 +65,8 @@ describe("BambooHR inline apply form (Playwright)", () => {
     await page.goto(`${base}/careers/1`);
     await revealPlatformForm(page, "bamboohr");
     const fields = await scrapePageFields(page, "bamboohr");
-    expect(fields.map((f) => f.label)).toEqual(expect.arrayContaining(["First Name", "Last Name", "Email", "Resume"]));
+    expect(fields.map((f) => f.label)).toEqual(expect.arrayContaining(["First Name", "Last Name", "Email", "Resume*"]));
+    expect(fields.find((f) => f.type === "file")?.selector).toMatch(/data-fos-field/);
     await page.close();
   }, 30_000);
 });
