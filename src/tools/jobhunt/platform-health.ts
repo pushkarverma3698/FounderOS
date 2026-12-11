@@ -4,6 +4,7 @@
  * on existing columns, no migration:
  *   requested = boards on file, returned = boards fetched OK, errored = boards that failed,
  *   screened  = postings returned by the fetched boards,
+ *   seen/undated/stale/off_track/off_market = the cheap filters' drops on this platform's postings (T-93, platform-drops.ts),
  *   error     = "failed 404 x2, 429 x1; dead skipped 12; deferred 3" (null when all three are zero).
  * Read it with:
  *   SELECT feed, requested, returned, errored, screened, error, created_at FROM agents.job_ingest_runs
@@ -12,6 +13,7 @@
 import { recordIngestRun } from "../../db/job-run-queries.js";
 import { TENANT } from "../../core/config.js";
 import { childLogger } from "../../infra/logger.js";
+import type { PlatformDrops } from "./platform-drops.js";
 
 const log = childLogger({ module: "jobhunt:platform-health" });
 
@@ -79,9 +81,12 @@ export function describePlatformError(p: PlatformHealth): string | null {
 }
 
 /** One row per platform. Never throws into the sweep. */
-export async function recordPlatformHealth(sweepId: string, health: readonly PlatformHealth[]): Promise<void> {
+export async function recordPlatformHealth(sweepId: string, health: readonly PlatformHealth[],
+  drops?: ReadonlyMap<string, PlatformDrops>,
+): Promise<void> {
   for (const p of health) {
     if (p.onFile === 0) continue;
+    const d = drops?.get(p.ats);
     try {
       await recordIngestRun({
         tenant_id: TENANT,
@@ -94,6 +99,7 @@ export async function recordPlatformHealth(sweepId: string, health: readonly Pla
         errored: p.failed,
         screened: p.postings,
         error: describePlatformError(p),
+        ...(d ? { seen: d.seen, undated: d.undated, stale: d.stale, off_track: d.offTrack, off_market: d.offMarket } : {}),
       });
     } catch (err) {
       // allow-failopen: a lost health row blinds one sweep for one platform; it must not cost the sweep.
