@@ -64,7 +64,7 @@ describe("shadow pass tailoring and ATS gate", () => {
     expect(record).toHaveBeenCalledWith("a", { lane: "hand_off", reason: "ATS fit 25% below 40%; missing: go, rust" }, NOW);
   });
 
-  it("tailors a Mac-solvable hand-off (captcha) but not a needs_you row", async () => {
+  it("tailors every laned row once: Mac-solvable hand-off, plain hand-off and needs_you (T-53)", async () => {
     const tailorRow = vi.fn(async () => ATS);
     const cap = setup([mk("c")], summary({ hasCaptcha: true, captchaVendor: "hCaptcha" }), tailorRow);
     await runShadowApply(cap.d, {});
@@ -73,7 +73,14 @@ describe("shadow pass tailoring and ATS gate", () => {
     const needs = vi.fn(async () => ATS);
     const n = setup([mk("n")], summary({ requiredUnanswered: [{ label: "Why us?" }] }), needs);
     await runShadowApply(n.d, {});
-    expect(needs).not.toHaveBeenCalled();
+    expect(needs).toHaveBeenCalledTimes(1);
+
+    const plain = vi.fn(async () => ATS);
+    const h = setup([mk("h")], summary({ hasCaptcha: false }), plain);
+    (h.d.prepare as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false, reason: "form not usable", platform: "lever" });
+    const out = await runShadowApply(h.d, {});
+    expect(out.routed[0]?.lane).toBe("hand_off");
+    expect(plain).toHaveBeenCalledTimes(1);
   });
 
   it("a null ATS result (budget spent or failure) leaves the lane untouched", async () => {

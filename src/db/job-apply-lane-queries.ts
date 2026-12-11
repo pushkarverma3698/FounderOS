@@ -163,3 +163,28 @@ export async function listQueueLaneRows(profileId: string, now: Date): Promise<J
     )
     .orderBy(asc(jobApplications.apply_lane_at));
 }
+
+/**
+ * Laned rows still waiting on a person that were never tailored (T-53): lane hand_off or needs_you in the last
+ * 24h, `ats_json` still null. `ats_json` is written after the one attempt, so a row leaves this queue for good.
+ */
+export async function listUntailoredLaneRows(profileId: string, now: Date, limit: number): Promise<JobApplication[]> {
+  const cutoff = new Date(now.getTime() - WINDOW_MS);
+  return getDb()
+    .select()
+    .from(jobApplications)
+    .where(
+      and(
+        eq(jobApplications.profile_id, profileId),
+        inArray(jobApplications.apply_lane, ["needs_you", "hand_off"]),
+        gte(jobApplications.apply_lane_at, cutoff),
+        isNull(jobApplications.ats_json),
+        isNull(jobApplications.applied_at),
+        isNull(jobApplications.skipped_at),
+        ne(jobApplications.liveness, "expired"),
+        sql`length(coalesce(${jobApplications.description}, '')) > 0`,
+      ),
+    )
+    .orderBy(asc(jobApplications.apply_lane_at))
+    .limit(limit);
+}
