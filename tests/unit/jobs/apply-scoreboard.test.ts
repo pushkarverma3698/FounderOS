@@ -119,3 +119,15 @@ describe("track filter check line (T-63)", () => {
     expect(formatScoreboard("", countScoreboard(input)).join("\n")).not.toContain("Track filter check");
   });
 });
+
+describe("tailoring line (T-53)", () => {
+  it("shows tailored and failed counts per day and the LLM cost read from the ledger", () => {
+    const s = countScoreboard({ ...input, tailoredCount: 7, tailorFailures: ["chain exhausted"], tailorCostUsd: 0 });
+    expect(s.tailored).toBe(7);
+    expect(s.tailorCostUsd).toBe(0);
+    expect(formatScoreboard("", s).join("\n")).toContain("CV tailoring: 7 tailored, 1 failed, LLM cost $0.00");
+  });
+  it("prints no line when nothing was tailored or failed and no cost was measured", () => {
+    expect(formatScoreboard("", countScoreboard(input)).join("\n")).not.toContain("CV tailoring:");
+  });
+});
