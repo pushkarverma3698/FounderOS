@@ -4,6 +4,7 @@
 
 import { getApplyUrl } from "./apply-url.js";
 import { greenhouseHostedUrl } from "./greenhouse-embed.js";
+import { personioApplyUrl } from "./form-personio-bamboohr.js";
 
 export type FormPlatform =
   | "greenhouse"
@@ -62,6 +63,8 @@ export function classifyFormUrl(url: string): PlatformCheck {
 
 /** Resolve the direct URL where the application form is rendered. */
 export function resolveFormTargetUrl(url: string, company: string, platform: FormPlatform): string {
+  // Personio's adapter keeps the posting URL, which has no inputs; the form is the /apply page.
+  if (platform === "personio") return personioApplyUrl(getApplyUrl(url, company) ?? url);
   const mapped = getApplyUrl(url, company);
   if (mapped) return mapped;
   const hosted = greenhouseHostedUrl(url, company);
