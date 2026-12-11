@@ -26,7 +26,7 @@ const ROWS = [
 
 describe("apply queue groups", () => {
   it("puts each role in one group from its lane and reason", () => {
-    expect(ROWS.map(queueGroupOf)).toEqual(["ready", "ready", null, "answer", "mac", "mac", "site", "site", null]);
+    expect(ROWS.map((x) => queueGroupOf(x))).toEqual(["ready", "ready", null, "answer", "mac", "mac", "site", "site", null]);
     expect(countQueue(ROWS)).toEqual({ ready: 2, answer: 1, mac: 2, site: 2 });
   });
 });
@@ -45,9 +45,10 @@ describe("daily queue digest", () => {
     expect(m.keyboard).toEqual([[{ text: "Open the queue", web_app: { url: link.url } }]]);
   });
 
-  it("adds Mac offline, falls back to a plain link outside a private chat, and sends nothing when nothing waits", () => {
+  it("moves Mac rows to the site list when the Mac is offline (T-38), falls back to a plain link outside a private chat, and sends nothing when nothing waits", () => {
     const off = buildQueueDigest("Pushkar", ROWS, { ...link, macOnline: false, inTelegram: false })!;
-    expect(off.text).toContain("2 need a click on your Mac (Mac offline)");
+    expect(off.text).not.toContain("Mac");
+    expect(off.text).toContain("4 need you on the site");
     expect(off.keyboard).toEqual([[{ text: "Open the queue", url: link.url }]]);
     expect(buildQueueDigest("Pushkar", [r("auto", "auto-sent: confirmed"), r(null, null)], link)).toBeNull();
   });

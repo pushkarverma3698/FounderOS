@@ -53,7 +53,7 @@ describe("shadow pass tailoring and ATS gate", () => {
     expect(tailorRow).toHaveBeenCalledTimes(1);
     expect(out.routed[0]).toMatchObject({ lane: "auto", ats: ATS });
     expect(record).toHaveBeenCalledWith("a", expect.objectContaining({ lane: "auto" }), NOW);
-    expect(send.mock.calls[0]![0]).toContain("ATS 25%, tailored yes");
+    expect(send).not.toHaveBeenCalled(); // an auto-only run asks nothing of him (T-82)
   });
 
   it("moves a below-minimum auto row to hand_off with the ATS reason", async () => {

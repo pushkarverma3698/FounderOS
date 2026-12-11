@@ -337,6 +337,12 @@ export function handoffQueueConfig(): { readonly baseUrl: string; readonly token
   return /^https:\/\//i.test(baseUrl) && token ? { baseUrl, token } : null;
 }
 
+/** Shared bearer for the founderos-ui HITL routes (T-74). Unset or under 32 chars: the routes do not exist (404). Never logged. */
+export function hitlUiToken(): string | null {
+  const v = (process.env["FOUNDEROS_UI_TOKEN"] ?? "").trim();
+  return v.length >= 32 ? v : null;
+}
+
 /** The secret registered with PUT /callbacks; the signature check needs it. Never logged. 32+ chars per the contract. */
 export function handoffCallbackSecret(): string | null {
   const v = (process.env["FOUNDEROS_APP_CALLBACK_SECRET"] ?? "").trim();

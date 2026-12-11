@@ -86,8 +86,9 @@ describe("canAutoSend", () => {
 });
 
 describe("env switches", () => {
-  it("send switch is on only for exactly on", () => {
-    expect(autoSendEnvOn({})).toBe(false);
+  it("send switch: unset or on is on, anything else (off, junk) is the kill switch", () => {
+    expect(autoSendEnvOn({})).toBe(true); // T-72: unset means on
+    expect(autoSendEnvOn({ AUTO_APPLY_SEND: "" })).toBe(true);
     expect(autoSendEnvOn({ AUTO_APPLY_SEND: "off" })).toBe(false);
     expect(autoSendEnvOn({ AUTO_APPLY_SEND: "true" })).toBe(false);
     expect(autoSendEnvOn({ AUTO_APPLY_SEND: " ON " })).toBe(true);
@@ -136,5 +137,38 @@ describe("filled answers carry their source", () => {
       [],
     );
     expect(s.filledAnswers.map((a) => [a.source, a.confidence])).toEqual([["profile", 1], ["unknown", 0.4]]);
+  });
+});
+
+describe("canAutoSend: same employer posting, different company spelling (T-85)", () => {
+  const url = "https://jobs.lever.co/acme/123";
+  const r = { company: "Acme B.V.", url };
+  const prior = (over: { company?: string; url?: string; ageDays?: number } = {}) => [
+    { company: over.company ?? "Acme", url: over.url ?? url, at: new Date(NOW.getTime() - (over.ageDays ?? 3) * DAY) },
+  ];
+  it("refuses the same posting under another company spelling", () => {
+    const other = { company: "Totally Different Name", url };
+    expect(canAutoSend(other, verdict(), limits(), history({ recent: prior() }))).toMatchObject({ ok: false, reason: expect.stringContaining("already applied to this posting") });
+  });
+  it("normalises query, fragment, trailing slash and host case", () => {
+    const messy = { company: "Other Name", url: "https://JOBS.Lever.co/acme/123/?utm_source=x&ref=y#apply" };
+    expect(canAutoSend(messy, verdict(), limits(), history({ recent: prior() }))).toMatchObject({ ok: false, reason: expect.stringContaining("already applied to this posting") });
+  });
+  it("a different posting URL is allowed", () => {
+    const other = { company: "Other Name", url: "https://jobs.lever.co/acme/999" };
+    expect(canAutoSend(other, verdict(), limits(), history({ recent: prior() }))).toEqual({ ok: true });
+  });
+  it("a posting older than the cooldown is allowed", () => {
+    expect(canAutoSend({ company: "Other Name", url }, verdict(), limits(), history({ recent: prior({ ageDays: 31 }) }))).toEqual({ ok: true });
+  });
+  it("history entries without a url never match", () => {
+    expect(canAutoSend({ company: "Other Name", url }, verdict(), limits(), history({ recent: [{ company: "Acme", at: new Date(NOW.getTime() - DAY) }] }))).toEqual({ ok: true });
+  });
+  it("a row with no url is not blocked by the url guard", () => {
+    expect(canAutoSend({ company: "Other Name" }, verdict(), limits(), history({ recent: prior() }))).toEqual({ ok: true });
+    expect(canAutoSend({ company: "Other Name", url: null }, verdict(), limits(), history({ recent: prior() }))).toEqual({ ok: true });
+  });
+  it("the company cooldown still applies", () => {
+    expect(canAutoSend(r, verdict(), limits(), history({ recent: prior({ url: "https://x.example/1" }) }))).toMatchObject({ ok: false, reason: expect.stringContaining("30 days") });
   });
 });

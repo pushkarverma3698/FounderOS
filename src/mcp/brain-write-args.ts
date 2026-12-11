@@ -7,6 +7,7 @@
  * so general memories were invisible to project-scoped search_memory.
  */
 import type { IngestOptions } from "../db/brain-ingest.js";
+import { resolveWriteProject } from "./brain-projects.js";
 import { brainProvenanceSchema, type BrainProvenance } from "../db/brain-provenance.js";
 
 const IDE_SOURCE = "ide_mcp";
@@ -47,20 +48,29 @@ function buildProvenance(
   });
 }
 
+/** Thrown by writeToolIngestOptions for a project tag outside the registry; callBrainTool turns it into a plain refusal. */
+export class UnknownProjectError extends Error {}
+
 export function writeToolIngestOptions(
   name: string,
   args: Record<string, unknown>,
   env: Record<string, string | undefined> = process.env,
   now: Date = new Date(),
 ): IngestOptions | null {
-  const project = optionalProject(args);
+  const given = optionalProject(args);
+  let project: string | undefined;
+  if (given !== undefined) {
+    const resolved = resolveWriteProject(given);
+    if (!resolved.ok) throw new UnknownProjectError(resolved.message);
+    project = resolved.project;
+  }
   switch (name) {
     case "remember": {
       const tags = args["tags"] ? String(args["tags"]).split(",").map((s) => s.trim()).filter(Boolean) : [];
-      return { memoryType: "note", content: String(args["content"]), project, metadata: { tags }, provenance: buildProvenance(args, "founder", env, now), source: IDE_SOURCE };
+      return { memoryType: "note", content: String(args["content"]), project, metadata: { tags }, provenance: buildProvenance(args, "founder", env, now), source: IDE_SOURCE, supersedes: optionalString(args["supersedes"]) };
     }
     case "save_decision":
-      return { memoryType: "decision", content: String(args["decision"]), project, importance: DECISION_IMPORTANCE, provenance: buildProvenance(args, "all", env, now), source: IDE_SOURCE };
+      return { memoryType: "decision", content: String(args["decision"]), project, importance: DECISION_IMPORTANCE, provenance: buildProvenance(args, "all", env, now), source: IDE_SOURCE, supersedes: optionalString(args["supersedes"]) };
     case "save_bug":
       return { memoryType: "bug", content: String(args["bug"]), project, importance: BUG_IMPORTANCE, provenance: buildProvenance(args, "all", env, now), source: IDE_SOURCE };
     default:

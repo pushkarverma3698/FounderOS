@@ -13,6 +13,7 @@ import { classifyFormUrl, classifyFormTarget, resolveFormTargetUrl, type FormPla
 import { cssEscapeAttr, idSelector, installEvaluateShim, readComboboxOptions, stampSelector } from "./form-combobox.js";
 import { CAPTCHA_WIDGET, probeCaptchaVendor, VENDOR_LABEL } from "./captcha-detect.js";
 import { revealSmartRecruitersForm } from "./form-smartrecruiters.js";
+import { revealBambooHrForm } from "./form-personio-bamboohr.js";
 
 
 export { classifyFormUrl, classifyFormTarget, resolveFormTargetUrl, type FormPlatform, type PlatformCheck } from "./form-platform.js";
@@ -68,6 +69,7 @@ export async function revealPlatformForm(page: Page, platform: FormPlatform): Pr
   }
 
   if (platform === "smartrecruiters") return revealSmartRecruitersForm(page);
+  if (platform === "bamboohr") return revealBambooHrForm(page);
 
   if (platform === "greenhouse" || platform === "lever" || platform === "workable") {
     await page
@@ -179,7 +181,10 @@ export async function scrapePageFields(page: Page, platform: FormPlatform): Prom
     };
     // Labels are read here, in one snapshot: a per-field locator wait cost 30 s for every field without label[for].
     // A placeholder is a hint ("Type your response"), so the field's own question text outranks it.
+    const fileBoxLabel = (e: DomElement): string => // BambooHR unnamed zero-size file input: label is the BodyText by its FileUpload box
+      e.getAttribute("type") !== "file" || e.name || e.id ? "" : clean(e.closest('[data-fabric-component="FileUpload"]')?.parentElement?.querySelector('[data-fabric-component="BodyText"]')?.textContent);
     const labelOf = (e: DomElement): string => {
+      if (fileBoxLabel(e)) return fileBoxLabel(e);
       const viaFor = forLabel(e);
       if (viaFor && !SKIP.test(viaFor)) return viaFor;
       const named = labelledBy(e);
@@ -220,7 +225,7 @@ export async function scrapePageFields(page: Page, platform: FormPlatform): Prom
       const rawType = (e.getAttribute("type") ?? (e.tagName === "TEXTAREA" ? "textarea" : e.tagName === "SELECT" ? "select" : "text")).toLowerCase();
       const isChoice = rawType === "checkbox" || rawType === "radio";
       // Ashby's Location is a bare <input role=combobox placeholder="Start typing..."> with no name or id: stamp a handle the runner can find again.
-      const bare = !isChoice && rawType !== "hidden" && !e.name && !e.id && rect.width > 0 && rect.height > 0 && labelOf(e) !== "";
+      const bare = !isChoice && rawType !== "hidden" && !e.name && !e.id && ((rect.width > 0 && rect.height > 0) || fileBoxLabel(e) !== "") && labelOf(e) !== "";
       if (bare) e.setAttribute("data-fos-field", String(stamped));
       return {
         tag: e.tagName,

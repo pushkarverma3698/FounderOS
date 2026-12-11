@@ -84,7 +84,17 @@ describe("criteriaCoverAhead (guard: table must cover today + 21 days)", () => {
   it("is false 20 days before the last covered day (2026 table: from 2026-12-11)", () => {
     expect(criteriaCoverAhead(daysBefore(20))).toBe(false);
   });
-  it("covers today + 21 days on the real clock", () => {
-    expect(criteriaCoverAhead(new Date())).toBe(true);
+  // T-21 decision 2026-12-08 (reversible): IND publishes the next year's figures late (none for 2027 on
+  // ind.nl on 2026-12-11), so inside the 21-day lead the guard warns; once the table has run out it fails.
+  it("covers today + 21 days on the real clock (warns inside the lead, fails once the table ran out)", () => {
+    const now = new Date();
+    if (criteriaCoverAhead(now)) return;
+    expect(now.toISOString().slice(0, 10) <= lastCriteriaDay(), `CRITERIA ended ${lastCriteriaDay()}: add the next IND row`).toBe(true);
+    console.warn(`criteria.ts: CRITERIA ends ${lastCriteriaDay()}; add the next year's IND row when ind.nl publishes it (T-21).`);
+  });
+  it("the real-clock guard fails the day after the table ends", () => {
+    const after = new Date(at(lastCriteriaDay()).getTime() + 86_400_000);
+    expect(criteriaCoverAhead(after)).toBe(false);
+    expect(after.toISOString().slice(0, 10) <= lastCriteriaDay()).toBe(false);
   });
 });

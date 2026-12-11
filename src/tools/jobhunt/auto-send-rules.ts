@@ -38,7 +38,7 @@ export interface AutoSendHistory {
   /** Auto-send attempts for this profile since the start of today (UTC), confirmed or not. */
   readonly sentToday: number;
   /** Every application this profile applied to or auto-sent in the cooldown window. */
-  readonly recent: readonly { readonly company: string; readonly at: Date }[];
+  readonly recent: readonly { readonly company: string; readonly at: Date; readonly url?: string | null }[];
 }
 
 /** What the send path reports back to the shadow pass (the gateway's richer outcome satisfies it). */
@@ -51,13 +51,19 @@ export interface AutoSendOutcomeLite {
 
 export type AutoSendDecision = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
+/** T-72: unset or empty means ON (standing approval); an explicit "off" (or anything but "on") is the kill switch. */
+export function envDefaultOn(value: string | undefined): boolean {
+  const v = (value ?? "").trim().toLowerCase();
+  return v === "" || v === "on";
+}
+
 export function dailyCapFrom(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number.parseInt(env["AUTO_APPLY_DAILY_CAP"] ?? "", 10);
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_DAILY_CAP;
 }
 
 export function autoSendEnvOn(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (env["AUTO_APPLY_SEND"] ?? "").trim().toLowerCase() === "on";
+  return envDefaultOn(env["AUTO_APPLY_SEND"]);
 }
 
 /** A required cover-letter question the form shows: the send path must produce a clean letter or not send. */
@@ -65,10 +71,21 @@ export function letterIsRequired(summary: FormPlanSummary): boolean {
   return summary.requiredUnanswered.some((q) => LETTER_QUESTION.test(q.label));
 }
 
+/** T-85: the posting's identity. Host lowercased, query, fragment and trailing slash dropped; null when not an http(s) URL. */
+export function postingKey(url: string | null | undefined): string | null {
+  try {
+    const u = new URL((url ?? "").trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    return `${u.host.toLowerCase()}${u.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
 const no = (reason: string): AutoSendDecision => ({ ok: false, reason });
 
 export function canAutoSend(
-  row: { readonly company: string },
+  row: { readonly company: string; readonly url?: string | null },
   verdict: AutoSendVerdict,
   limits: AutoSendLimits,
   history: AutoSendHistory,
@@ -84,9 +101,14 @@ export function canAutoSend(
   const untrusted = summary.filledAnswers.filter((a) => !isTrustedAnswer(a));
   if (untrusted.length > 0) return no(`${untrusted.length} filled answer(s) not from the profile, dossier or approved answers: ${untrusted.map((a) => a.label).join("; ")}`);
   if (history.sentToday >= limits.dailyCap) return no(`daily cap reached (${history.sentToday} of ${limits.dailyCap})`);
+  const since = limits.now.getTime() - COMPANY_COOLDOWN_DAYS * DAY_MS;
+  // T-85: one employer posting is applied to once, whatever spelling of the company the row carries.
+  const posting = postingKey(row.url);
+  if (posting !== null && history.recent.some((r) => r.at.getTime() >= since && postingKey(r.url) === posting)) {
+    return no(`already applied to this posting within ${COMPANY_COOLDOWN_DAYS} days`);
+  }
   const company = normaliseCompanyName(row.company);
   if (company === "") return no("company name is empty, so the 30-day check cannot run");
-  const since = limits.now.getTime() - COMPANY_COOLDOWN_DAYS * DAY_MS;
   const hit = history.recent.find((r) => r.at.getTime() >= since && normaliseCompanyName(r.company) === company);
   if (hit) return no(`already applied to this company within ${COMPANY_COOLDOWN_DAYS} days`);
   return { ok: true };

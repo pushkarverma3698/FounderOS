@@ -18,8 +18,8 @@ import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRow
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
-import { routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
-import { autoSendEnvOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
+import { HELD_RESOLVED_MARK, routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
+import { autoSendEnvOn, envDefaultOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
 import type { FormPlanSummary } from "./form-filled.js";
 import { applyProfilePathFor, readApplyProfile, type ApplyProfile } from "./apply-profile.js";
 import { readCandidateDossier, type CandidateDossier } from "./candidate-dossier.js";
@@ -27,6 +27,7 @@ import { atsGate, type AtsRecord } from "./ats-record.js";
 import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget } from "./ats-tailor.js";
 import { classifyFormUrl } from "./form-platform.js";
 import { resolveAggregatorRow } from "./aggregator-resolve.js";
+import { rescreenForProfile } from "./location-rescreen.js";
 import { hasNoEmployerLink, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { prepareApplicationForm } from "./form-runner.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
@@ -42,7 +43,7 @@ const log = childLogger({ module: "shadow-apply" });
 const DEFAULT_PER_RUN = 5;
 
 export function shadowApplyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (env["AUTO_APPLY_SHADOW"] ?? "").trim().toLowerCase() === "on";
+  return envDefaultOn(env["AUTO_APPLY_SHADOW"]); // T-72: unset means on; "off" stops the pass
 }
 
 export function shadowPerRunCap(env: NodeJS.ProcessEnv = process.env): number {
@@ -56,7 +57,7 @@ export interface ShadowDeps {
   readonly loadProfile: (profileId: string) => Promise<ApplyProfile | null>;
   readonly loadDossier: (profileId: string) => Promise<CandidateDossier | undefined>;
   readonly resumeFor: (row: ShadowRow, profile: JobSearchProfile, applyProfile: ApplyProfile) => Promise<string | undefined>;
-  readonly candidates: (profileId: string, now: Date) => Promise<readonly ShadowRow[]>;
+  readonly candidates: (profileId: string, now: Date, includeHeld?: boolean) => Promise<readonly ShadowRow[]>;
   readonly claim: (id: string, now: Date) => Promise<boolean>;
   readonly record: (id: string, verdict: LaneVerdict, now: Date) => Promise<void>;
   /** Undo a claim on a row that was never recorded, so the next pass can retry it. Absent: the claim stays until its 24h window ends. */
@@ -72,6 +73,8 @@ export interface ShadowDeps {
   readonly recordDropped?: (id: string, profileId: string, outcome?: string) => Promise<void>;
   /** Tailor the CV and run the ATS check for one row (ats-tailor.ts). Absent: no tailoring. Never throws. */
   readonly tailorRow?: (row: ShadowRow, profile: JobSearchProfile, budget: TailorBudget) => Promise<AtsRecord | null>;
+  /** Location-only flagged aggregator rows whose employer posting settles the Location gate (T-86). Absent: none. */
+  readonly rescreenLocation?: (profile: JobSearchProfile, now: Date) => Promise<readonly ShadowRow[]>;
   readonly send: (html: string) => Promise<void>;
   /** The auto-send half, wired in src/jobs (the send path lives in src/gateway). Absent: shadow only. */
   readonly autoSend?: {
@@ -110,6 +113,7 @@ export function realShadowDeps(): ShadowDeps {
     resolveRow: (row) => resolveAggregatorRow(row),
     setUrl: recordRowUrl,
     recordDropped: recordAggregatorDropped,
+    rescreenLocation: rescreenForProfile,
     tailorRow: async (row, profile, budget) => {
       const { jobsChatId } = await import("../../infra/telegram-send.js");
       return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget);
@@ -264,7 +268,15 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const resolveOn = resolveAggregatorsOn(env);
     const claimed = new Set<string>();
     const fromAggregator = new Set<string>();
-    const batch = selectShadowBatch(await deps.candidates(profile.id, now), now, cap - opened);
+    // T-87: rows held while the resolved-send flag was off are re-opened once it is on.
+    const reopenHeld = resolveOn && resolvedAutoSendOn(env);
+    const rescreened = resolveOn && deps.rescreenLocation ? await deps.rescreenLocation(profile, now) : [];
+    const batch = selectShadowBatch(
+      [...(await deps.candidates(profile.id, now, reopenHeld)), ...rescreened],
+      now,
+      cap - opened,
+      reopenHeld,
+    );
     // Direct rows open a browser for sure; reserve their slots before any aggregator row resolves into one.
     const directSlots = batch.filter((c) => (!resolveOn || !isAggregatorUrl(c.url)) && classifyFormUrl(c.url ?? "").supported).length;
     for (const candidate of batch) {
@@ -317,7 +329,7 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
       const blockSend = fromAggregator.has(row.id) && !resolvedAutoSendOn(env);
       const routedVerdict: LaneVerdict =
         blockSend && tailored.verdict.lane === "auto"
-          ? { lane: "auto", reason: `${tailored.verdict.reason}; not auto-sent: resolved from an aggregator` }
+          ? { lane: "auto", reason: `${tailored.verdict.reason}; ${HELD_RESOLVED_MARK}` }
           : tailored.verdict;
       await deps.record(row.id, routedVerdict, deps.now());
       const verdict = input.kind === "prepared" && !blockSend ? await maybeAutoSend(deps, env, row, profile.id, routedVerdict, input.summary) : routedVerdict;
@@ -326,7 +338,10 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
   }
   const aggregatorLine = resolved + dropped > 0 ? [`Aggregator rows: ${resolved} resolved to an employer form, ${dropped} left out (no employer link).`] : [];
   // With the evening batch on, its digest lists what waits for him, so a sweep message would only repeat it (T-32).
-  const messages = eveningDigestOn(env) ? formatShadowSummary(urgentShadowRows(routed)) : [...formatShadowSummary(routed), ...aggregatorLine];
+  const summary = eveningDigestOn(env) ? formatShadowSummary(urgentShadowRows(routed)) : formatShadowSummary(routed);
+  // All-zero (nothing to hand off or answer) is logged only, never sent (T-82).
+  const messages = summary === null ? [] : eveningDigestOn(env) ? summary : [...summary, ...aggregatorLine];
+  if (summary === null) log.info({ routed: routed.length }, "Shadow apply: nothing needs the founder, no Telegram summary");
   for (const message of messages) {
     try {
       await deps.send(message);

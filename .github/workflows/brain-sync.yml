@@ -68,6 +68,9 @@ jobs:
 
             pnpm brain:sync
 
+            # T-73: mark near-duplicate agent-written (ide_mcp) rows SUPERSEDED (cosine > 0.97, same type, within 7 days).
+            node --env-file=.env --import tsx/esm scripts/brain-prune.ts
+
             # The AG-029 retrieval eval (pnpm eval:retrieval) went with src/eval in the 2026-10-10 jobs-only cut.
 
             # brain_memories, NOT turicks_brain: ADR-038 moved the writer, and this

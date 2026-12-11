@@ -21,7 +21,7 @@ import { childLogger } from "../../infra/logger.js";
 import { collectBoardTokens, flushBoardHarvest, startBoardHarvest } from "./board-harvest.js";
 import { sendToJobsChat } from "../../infra/telegram-send.js";
 import { esc } from "./telegram-format.js";
-import { DEFAULT_PROFILE_ID } from "./profile-config.js";
+import { DEFAULT_PROFILE_ID, getProfile } from "./profile-config.js";
 import type { DiscoveredBoard } from "./board-token.js";
 import { initialHeartbeat } from "./sweep-heartbeat.js";
 import { clearLaneHeartbeats, saveLaneHeartbeat } from "../../db/job-heartbeat-queries.js";
@@ -239,7 +239,11 @@ export async function runFreeSweep(): Promise<void> {
   }
 
   if (sweep.workday) await (await import("./workday-coverage.js")).recordWorkdayCoverage(sweepId, sweep.workday);
-  if (sweep.platformHealth) await (await import("./platform-health.js")).recordPlatformHealth(sweepId, sweep.platformHealth);
+  if (sweep.platformHealth) {
+    // Board candidates only (aggregators merge in below), default profile: per-platform drop counts (T-93).
+    const drops = (await import("./platform-drops.js")).dropCountsByPlatform(sweep.candidates, new Date(), undefined, getProfile(DEFAULT_PROFILE_ID));
+    await (await import("./platform-health.js")).recordPlatformHealth(sweepId, sweep.platformHealth, drops);
+  }
 
   // AGGREGATOR SWEEP — runs AFTER the board sweep, merges results in. Fails
   // open: aggregator outages must never block the 1,297-board ATS sweep that

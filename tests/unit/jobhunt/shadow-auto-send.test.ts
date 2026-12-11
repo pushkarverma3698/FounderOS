@@ -48,9 +48,24 @@ function setup(rows: ShadowRow[], summary: FormPlanSummary, over: Partial<NonNul
 }
 
 describe("shadow pass auto-send hand-off", () => {
-  it("sends nothing when the env switch is off, and does not even read the runtime switch", async () => {
+  it("T-72: with AUTO_APPLY_SEND unset it sends (default on)", async () => {
     const t = setup([mk("a")], clean);
     await runShadowApply(t.d, {});
+    expect(t.send).toHaveBeenCalledTimes(1);
+  });
+  it("T-72: the default daily cap is 10", async () => {
+    let sent = 0;
+    const rows = Array.from({ length: 12 }, (_, i) => mk(`r${i}`, `Co${i}`));
+    const t = setup(rows, clean, {
+      history: vi.fn(async () => ({ sentToday: sent, recent: [] })),
+      send: vi.fn(async () => { sent += 1; return { kind: "sent" as const, detail: "confirmed" }; }),
+    });
+    await runShadowApply(t.d, { AUTO_APPLY_PREPARE_PER_RUN: "20" });
+    expect(sent).toBe(10);
+  });
+  it("sends nothing when the env switch is off, and does not even read the runtime switch", async () => {
+    const t = setup([mk("a")], clean);
+    await runShadowApply(t.d, { AUTO_APPLY_SEND: "off" });
     expect(t.send).not.toHaveBeenCalled();
     expect(t.runtimeOn).not.toHaveBeenCalled();
   });
@@ -168,5 +183,25 @@ describe("resolved aggregator rows and auto-send (T-17)", () => {
     const claim = vi.fn(async () => true);
     await runShadowApply({ ...t.d, claim, ...resolve }, { SHADOW_RESOLVE_AGGREGATORS: "on" });
     expect(claim).toHaveBeenCalledTimes(1);
+  });
+  describe("same employer posting already applied to (T-85)", () => {
+    const history = { sentToday: 0, recent: [{ company: "Acme", url: "https://jobs.lever.co/acme/1?src=x", at: new Date(NOW.getTime() - 86_400_000) }] };
+    it("flag on: a second company spelling for the same posting is refused", async () => {
+      const t = setup([resolvedRow()], clean, { history: vi.fn(async () => history) });
+      const out = await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on", AUTO_APPLY_SEND_RESOLVED: "on" });
+      expect(t.send).not.toHaveBeenCalled();
+      expect(out.routed[0]?.reason).toContain("already applied to this posting");
+    });
+    it("flag off: still never sent", async () => {
+      const t = setup([resolvedRow()], clean, { history: vi.fn(async () => history) });
+      await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on", AUTO_APPLY_SEND_RESOLVED: "off" });
+      expect(t.send).not.toHaveBeenCalled();
+    });
+    it("a direct row (no flag involved) for the same posting is refused too", async () => {
+      const t = setup([{ ...mk("d", "Acme Holding"), url: "https://jobs.lever.co/acme/1" }], clean, { history: vi.fn(async () => history) });
+      const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+      expect(t.send).not.toHaveBeenCalled();
+      expect(out.routed[0]?.reason).toContain("already applied to this posting");
+    });
   });
 });
