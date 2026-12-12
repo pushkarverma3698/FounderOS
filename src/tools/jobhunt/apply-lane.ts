@@ -14,6 +14,7 @@
 
 import type { FormPlanSummary } from "./form-filled.js";
 import type { FormPlatform } from "./form-platform.js";
+import { labelMatches } from "./form-brain.js";
 import { classifyFormUrl } from "./form-platform.js";
 import { parseGates } from "./gates.js";
 
@@ -44,6 +45,27 @@ function failedVerdict(reason: string): LaneVerdict {
   return { lane: "hand_off", reason: `Form not usable: ${reason}` };
 }
 
+/**
+ * A form read as nothing (0 filled), or one where name, email or a CV upload stayed empty, is a misread, not a sendable
+ * form (T-96: "0 of 1 fields filled" went to auto). Returns the reason, or null when the essentials are in. The
+ * per-field check runs only when the summary carries the form's fields (formFields).
+ */
+function unfilledEssential(summary: FormPlanSummary): string | null {
+  if (summary.filled === 0) return `Form read as ${summary.filled} of ${summary.total} fields filled; name and email were not matched, so it is not sendable`;
+  const fields = summary.formFields ?? [];
+  const empty = (match: (label: string) => boolean): string | undefined => {
+    const hits = fields.filter((f) => match(f.label));
+    return hits.length > 0 && hits.every((f) => !f.value) ? hits[0]!.label : undefined;
+  };
+  const gaps = [
+    ["email", empty((l) => labelMatches(l, "email"))],
+    ["name", empty((l) => labelMatches(l, "firstName") || labelMatches(l, "lastName") || labelMatches(l, "fullName"))],
+    ["CV upload", fields.find((f) => f.fieldType === "file" && labelMatches(f.label, "resume") && !f.value)?.label],
+  ] as const;
+  const open = gaps.filter(([, label]) => label !== undefined);
+  return open.length === 0 ? null : `${open.map(([what, label]) => `${what} (${label}) not filled`).join("; ")}; it is not sendable`;
+}
+
 /** The lane for one prepared (or failed) form. Every reason names the specific cause. */
 export function routeLane(input: LaneInput): LaneVerdict {
   if (input.kind === "failed") return failedVerdict(input.reason);
@@ -63,6 +85,8 @@ export function routeLane(input: LaneInput): LaneVerdict {
   if (platform === "greenhouse") {
     return { lane: "needs_you", reason: "Greenhouse emails a confirmation code at submit; you type it in" };
   }
+  const missing = unfilledEssential(summary);
+  if (missing) return { lane: "needs_you", reason: missing };
   const letter = letterQuestions.length > 0 ? `cover letter field present, ${SHADOW_LETTER_NOTE}` : `no cover letter field, ${SHADOW_LETTER_NOTE}`;
   return { lane: "auto", reason: `${summary.filled} of ${summary.total} fields filled, no required question open, no bot check; ${letter}` };
 }

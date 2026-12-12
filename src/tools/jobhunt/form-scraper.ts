@@ -9,6 +9,7 @@
 
 import type { Page } from "playwright";
 import type { ScrapedField, ScrapedFieldKind } from "./form-brain.js";
+import { recruiteeNewCandidateUrl } from "./recruitee-reveal.js";
 import { classifyFormUrl, classifyFormTarget, resolveFormTargetUrl, type FormPlatform } from "./form-platform.js";
 import { cssEscapeAttr, idSelector, installEvaluateShim, readComboboxOptions, stampSelector } from "./form-combobox.js";
 import { CAPTCHA_WIDGET, probeCaptchaVendor, VENDOR_LABEL } from "./captcha-detect.js";
@@ -84,20 +85,19 @@ export async function revealPlatformForm(page: Page, platform: FormPlatform): Pr
   // allow-failopen: networkidle is best-effort before checking inputs.
   await page.waitForLoadState("networkidle", { timeout: 6_000 }).catch(() => undefined);
 
-  // Recruitee on the employer's own domain (tsg.careers, 2026-10-20): the job page /o/<slug> holds the form hidden
-  // behind a tab, and only /o/<slug>/c/new shows it.
-  const here = new URL(page.url());
+  // Recruitee on the employer's own domain: /o/<slug> hides the form, /c/new shows it (recruitee-reveal.ts).
   const recruiteeForm = page.locator("form#offer-application-form");
-  // allow-failopen: an unreadable form state leaves the page as it is.
+  // allow-failopen: unreadable form state or links leave the page as it is; the reveal click below runs as before.
   const hiddenForm = (await recruiteeForm.count().catch(() => 0)) > 0 && !(await recruiteeForm.first().isVisible().catch(() => true));
-  if (/^\/o\/[^/]+\/?$/.test(here.pathname) && hiddenForm) {
-    here.pathname = `${here.pathname.replace(/\/$/, "")}/c/new`;
-    await page.goto(here.toString(), { waitUntil: "domcontentloaded", timeout: 30_000 });
+  // allow-failopen: no readable links means the reveal click below runs as before.
+  const hrefs = await page.$$eval("a[href]", (as) => as.map((a) => a.getAttribute("href") ?? "")).catch(() => [] as string[]);
+  const formUrl = recruiteeNewCandidateUrl({ pageUrl: page.url(), hrefs, hiddenOfferForm: hiddenForm });
+  if (formUrl) {
+    await page.goto(formUrl, { waitUntil: "domcontentloaded", timeout: 30_000 });
     // allow-failopen: scrapePageFields runs next and reports what it finds.
     await page.locator('input[name="candidate.name"]').first().waitFor({ state: "visible", timeout: 8_000 }).catch(() => undefined);
     return;
   }
-
   const visibleInputs = await page
     .locator('input[type="email"]:visible, input[type="text"]:visible')
     .count()
