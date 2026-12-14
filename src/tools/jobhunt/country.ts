@@ -297,14 +297,14 @@ export function countryFromLocation(
 
   const lower = text.toLowerCase();
 
-  // Check direct country code match
   for (const c of profile.targetCountries) {
     if (lower === c.code.toLowerCase()) return c.code;
   }
 
   if (NON_PLACE.has(lower)) return "unknown";
+  // Worldwide list names no one place (T-103); an address has <= 3 segments.
+  if (lower.split(/[,;|]/).filter((p) => p.trim()).length >= 6) return "unknown";
 
-  // Check each configured target country in the profile
   for (const c of profile.targetCountries) {
     if (mentionsAny(text, c.names) || mentionsAny(text, c.cities)) return c.code;
   }
