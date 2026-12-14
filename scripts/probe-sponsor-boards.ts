@@ -3,7 +3,7 @@
  * ================================================================
  * The free lane polls ~285 curated boards for nothing, forever. This script
  * grows that registry by checking whether each of the ~12,900 IND-recognised
- * sponsors runs a public Greenhouse/Lever/Ashby/Recruitee board — if it does,
+ * sponsors runs a public board — if it does,
  * that company gets added and the free lane can poll it every 30 minutes from
  * then on, no further cost.
  *
@@ -12,10 +12,11 @@
  *   Recruitee                  → the dominant hit rate in that set — Dutch
  *                                 SMEs overwhelmingly do not run US-centric
  *                                 ATS platforms
- * Personio and Homerun are NOT probed here: Personio's public XML feed
- * carries no verifiable per-posting URL (checked live against two real
- * customer boards, both redirect to personio.com's marketing page); Homerun
- * was never verified live in this pass.
+ * T-100 (2026-12-14): now probes the bot-check-free platforms (Recruitee, Personio,
+ * Teamtailor) and keeps a board only when the board's own employer name matches the
+ * sponsor (T-79), appending to docs/strategy/data/free-ats-boards.csv as it goes.
+ * BambooHR names no employer in its public JSON, so it is not probed.
+ * Flags: --limit N, --offset N, --dry-run.
  *
  * STRICT SLUGS ONLY, no first-word fallback. An early version's fallback
  * matched `lever/blue` to "Blue Ocean Engineering B.V." — a wrong board is
@@ -31,143 +32,83 @@
  *   node --import tsx/esm scripts/probe-sponsor-boards.ts --dry-run       # no writes
  */
 
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { registerPathFrom, parseSponsorCsv } from "../src/tools/jobhunt/sponsor-registry.js";
-import { getFreeBoards, registerDiscoveredBoard, FREE_ATS_PLATFORMS, type FreeAts, type FreeBoard } from "../src/tools/jobhunt/free-boards.js";
-import { boardUrl } from "../src/tools/jobhunt/free-ats-source.js";
-import { getAdapter } from "../src/tools/jobhunt/adapters/index.js";
+import { boardsPathFrom, getFreeBoards, parseBoardRegistry, type FreeAts } from "../src/tools/jobhunt/free-boards.js";
+import { toBoardCsvRows } from "../src/tools/jobhunt/board-import.js";
+import {
+  PROBE_PLATFORMS,
+  probeSponsorBoard,
+  sponsorSlugs,
+  strictSlug,
+  type ProbeHit,
+} from "../src/tools/jobhunt/sponsor-board-probe.js";
 import { mapWithConcurrencyLimit } from "../src/core/concurrency.js";
 
-/** Legal-entity words stripped before slugging — none of them appear in a board token. */
-const LEGAL_SUFFIXES =
-  /\b(b\.?\s?v\.?|n\.?\s?v\.?|holding[s]?|group|nederland|the netherlands|netherlands|international|europe)\b\.?/gi;
+export { strictSlug };
 
-/**
- * The FULL name minus legal suffixes, dashed. ONE slug, not a family of
- * guesses — see the file header for why a fallback is worse than a miss.
- */
-export function strictSlug(companyName: string): string {
-  return companyName
-    .toLowerCase()
-    .replace(LEGAL_SUFFIXES, " ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-const PROBE_TIMEOUT_MS = 8_000;
 const DEFAULT_CONCURRENCY = 10;
 const PROGRESS_EVERY = 250;
 
-interface ProbeHit {
-  readonly name: string;
-  readonly ats: FreeAts;
-  readonly token: string;
-}
-
-async function probeOne(name: string, slug: string, ats: FreeAts): Promise<ProbeHit | null> {
-  if (slug.length < 2) return null;
-  const board: FreeBoard = { name, ats, token: slug, markets: [] };
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
-  try {
-    const res = await fetch(boardUrl(board), {
-      signal: controller.signal,
-      headers: { accept: "application/json" },
-    });
-    if (!res.ok) {
-      void res.body?.cancel();
-      return null;
-    }
-    const payload = await res.json();
-    // A real hit, not just a 200: the board must actually parse into at
-    // least one posting the same mapper the live sweep uses would accept.
-    const adapter = getAdapter(ats);
-    if (!adapter) return null;
-    const candidates = adapter.listJobs(payload, board);
-    return candidates.length > 0 ? { name, ats, token: slug } : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+function numArg(args: readonly string[], flag: string): number | undefined {
+  const i = args.indexOf(flag);
+  const v = i >= 0 ? Number(args[i + 1]) : undefined;
+  return v !== undefined && Number.isFinite(v) ? v : undefined;
 }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const limitArg = args.find((a) => a.startsWith("--limit"));
-  const limit = limitArg ? Number(limitArg.split("=")[1] ?? args[args.indexOf(limitArg) + 1]) : undefined;
+  const limit = numArg(args, "--limit");
+  const offset = numArg(args, "--offset") ?? 0;
   const dryRun = args.includes("--dry-run");
-  const platforms: readonly FreeAts[] = FREE_ATS_PLATFORMS;
+  const platforms: readonly FreeAts[] = PROBE_PLATFORMS;
 
-  const csv = readFileSync(registerPathFrom(), "utf8");
-  const allNames = parseSponsorCsv(csv);
+  const allNames = parseSponsorCsv(readFileSync(registerPathFrom(), "utf8"));
   if (allNames.length < 1000) {
-    throw new Error(`Sponsor register parsed only ${allNames.length} names — refusing to probe a thin register.`);
+    throw new Error(`Sponsor register parsed only ${allNames.length} names; refusing to probe a thin register.`);
   }
-  const names = limit ? allNames.slice(0, limit) : allNames;
+  const names = allNames.slice(offset, limit ? offset + limit : undefined);
 
   const known = new Set(getFreeBoards().map((b) => `${b.ats}:${b.token}`));
-
-  // (name, slug) pairs, deduped on slug — two sponsors slugging to the same
-  // string is rare but real, and probing it twice buys nothing.
-  const seenSlugs = new Set<string>();
-  const targets: Array<{ name: string; slug: string }> = [];
-  for (const name of names) {
-    const slug = strictSlug(name);
-    if (slug.length < 2 || seenSlugs.has(slug)) continue;
-    seenSlugs.add(slug);
-    targets.push({ name, slug });
-  }
-
   const jobs: Array<{ name: string; slug: string; ats: FreeAts }> = [];
-  for (const { name, slug } of targets) {
-    for (const ats of platforms) {
-      if (known.has(`${ats}:${slug}`)) continue; // already polled — nothing to learn
-      jobs.push({ name, slug, ats });
+  const seen = new Set<string>();
+  for (const name of names) {
+    for (const slug of sponsorSlugs(name)) {
+      for (const ats of platforms) {
+        const key = `${ats}:${slug}`;
+        if (known.has(key) || seen.has(`${key}|${name}`)) continue;
+        seen.add(`${key}|${name}`);
+        jobs.push({ name, slug, ats });
+      }
     }
   }
+  console.log(`Probing ${names.length} sponsors (offset ${offset}) on ${platforms.join("+")}: ${jobs.length} requests…`);
 
-  console.log(
-    `Probing ${targets.length} companies × ${platforms.length} platforms ` +
-      `(${jobs.length} requests after skipping already-known boards)…`,
-  );
-
+  const registryPath = boardsPathFrom();
   const hits: ProbeHit[] = [];
   let done = 0;
   const started = Date.now();
-
   await mapWithConcurrencyLimit(jobs, DEFAULT_CONCURRENCY, async (job) => {
-    const hit = await probeOne(job.name, job.slug, job.ats);
+    const hit = await probeSponsorBoard(job.name, job.slug, job.ats);
     done++;
-    if (hit) {
+    const key = hit ? `${hit.ats}:${hit.token}` : "";
+    if (hit && !known.has(key)) {
+      known.add(key);
       hits.push(hit);
-      console.log(`  ✓ ${hit.ats}/${hit.token} — ${hit.name}`);
+      console.log(`  + ${hit.ats}/${hit.token} | ${hit.name} <- ${job.name}`);
+      // Appended as found, so an interrupted run keeps what it has.
+      if (!dryRun) appendFileSync(registryPath, `${toBoardCsvRows([{ ...hit, matchedSponsor: job.name }], "NL").join("\n")}\n`, "utf8");
     }
     if (done % PROGRESS_EVERY === 0) {
-      const elapsedS = (Date.now() - started) / 1000;
-      const rate = done / elapsedS;
-      const etaS = (jobs.length - done) / Math.max(rate, 0.01);
-      console.log(
-        `  … ${done}/${jobs.length} checked, ${hits.length} hits, ` +
-          `~${Math.round(etaS / 60)}min remaining`,
-      );
+      const rate = done / Math.max((Date.now() - started) / 1000, 1);
+      console.log(`  ... ${done}/${jobs.length}, ${hits.length} hits, ~${Math.round((jobs.length - done) / rate / 60)}min left`);
     }
     return null;
   });
 
-  console.log(`\n── ${hits.length} board(s) found ──`);
-  const byPlatform = new Map<FreeAts, number>();
-  for (const h of hits) byPlatform.set(h.ats, (byPlatform.get(h.ats) ?? 0) + 1);
-  for (const [ats, count] of byPlatform) console.log(`  ${ats}: ${count}`);
-
-  if (!dryRun) {
-    for (const hit of hits) {
-      await registerDiscoveredBoard({ name: hit.name, ats: hit.ats, token: hit.token, markets: ["NL"] });
-    }
-    console.log(`\nWritten to the discovered-board registry.`);
-  } else {
-    console.log(`\n--dry-run: nothing written.`);
-  }
+  console.log(`\n${hits.length} board(s) found${dryRun ? " (--dry-run: nothing written)" : ""}`);
+  for (const ats of platforms) console.log(`  ${ats}: ${hits.filter((h) => h.ats === ats).length}`);
+  if (!dryRun) console.log(`Registry now ${parseBoardRegistry(readFileSync(registryPath, "utf8")).length} boards`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
