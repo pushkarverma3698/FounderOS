@@ -27,7 +27,7 @@
  */
 
 import { resolveExplicit, resolveLocale, stripLocale } from "./sponsor-aliases.js";
-import { resolveBrandFamily, resolveRunTogether } from "./sponsor-variants.js";
+import { brandFamilyCandidates, resolveBrandFamily, resolveRunTogether } from "./sponsor-variants.js";
 
 /** normalised name → the canonical registered name it came from. */
 export type SponsorIndex = ReadonlyMap<string, string>;
@@ -231,6 +231,10 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
       candidates: [],
       evidence: `Register match: "${family.registered}" (${family.via}; ad name "${companyName}").`,
     };
+  }
+
+  for (const registered of brandFamilyCandidates(companyName, index)) {
+    if (!candidates.includes(registered)) candidates.push(registered);
   }
 
   if (candidates.length > 0) {

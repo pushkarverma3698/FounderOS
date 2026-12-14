@@ -181,13 +181,41 @@ describe("matchSponsor — run-together and country-suffixed names", () => {
     ["asml holding", "ASML Holding N.V."],
   ]);
 
-  it("matches 'Teampicnic', 'Schubergphilis' and 'Deloitte Netherlands'", () => {
-    expect(matchSponsor("Teampicnic", real).verdict).toBe("sponsor");
+  it("matches 'Schubergphilis' and a single-entity 'Teampicnic'", () => {
     expect(matchSponsor("Schubergphilis", real)).toMatchObject({
       verdict: "sponsor",
       registered_name: "Schuberg Philis B.V.",
     });
-    expect(matchSponsor("Deloitte Netherlands", real).verdict).toBe("sponsor");
+    const single: SponsorIndex = new Map([["picnic international", "Picnic International B.V."]]);
+    expect(matchSponsor("Teampicnic", single)).toMatchObject({
+      verdict: "sponsor",
+      registered_name: "Picnic International B.V.",
+    });
+  });
+
+  // T-106 decision: a brand family resolves only with one entity (or identical
+  // identity tokens beyond the brand). Deloitte's entities differ, so the ad
+  // "Deloitte Netherlands" cannot be pinned to one and goes to a human with the
+  // family as candidates. This reverses T-101's "Deloitte Netherlands" -> sponsor.
+  it("sends 'Deloitte Netherlands' and 'Teampicnic' to a human with the family as candidates", () => {
+    const d = matchSponsor("Deloitte Netherlands", real);
+    expect(d.verdict).toBe("uncertain");
+    expect(d.candidates).toContain("Deloitte Accountants");
+    expect(d.candidates).toHaveLength(5);
+    const p = matchSponsor("Teampicnic", real);
+    expect(p.verdict).toBe("uncertain");
+    expect(p.candidates).toEqual(["Picnic International B.V.", "Picnic Technologies B.V."]);
+  });
+
+  it("does not pick one of several unrelated entities sharing a first word", () => {
+    const nova: SponsorIndex = new Map([
+      ["nova cleaning", "Nova Cleaning B.V."],
+      ["nova foods", "Nova Foods B.V."],
+    ]);
+    const r = matchSponsor("Nova Netherlands", nova);
+    expect(r.verdict).toBe("uncertain");
+    expect(r.registered_name).toBeUndefined();
+    expect(r.candidates).toEqual(["Nova Cleaning B.V.", "Nova Foods B.V."]);
   });
 
   it("keeps a bare multi-entity brand, or a brand with a digit entity, with a human", () => {
