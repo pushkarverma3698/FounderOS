@@ -27,6 +27,7 @@
  */
 
 import { resolveExplicit, resolveLocale, stripLocale } from "./sponsor-aliases.js";
+import { resolveBrandFamily, resolveRunTogether } from "./sponsor-variants.js";
 
 /** normalised name → the canonical registered name it came from. */
 export type SponsorIndex = ReadonlyMap<string, string>;
@@ -180,6 +181,16 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
     };
   }
 
+  const joined = resolveRunTogether(companyName, index);
+  if (joined) {
+    return {
+      verdict: "sponsor",
+      registered_name: joined.registered,
+      candidates: [],
+      evidence: `Register match: "${joined.registered}" (${joined.via}; ad name "${companyName}").`,
+    };
+  }
+
   const queryTokens = identityTokens(stripLocale(normalised));
   const candidates: string[] = [];
 
@@ -209,6 +220,16 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
       registered_name: local.registered,
       candidates: [],
       evidence: `Register match: "${local.registered}" (${local.via}; ad name "${companyName}").`,
+    };
+  }
+
+  const family = resolveBrandFamily(companyName, index);
+  if (family) {
+    return {
+      verdict: "sponsor",
+      registered_name: family.registered,
+      candidates: [],
+      evidence: `Register match: "${family.registered}" (${family.via}; ad name "${companyName}").`,
     };
   }
 
