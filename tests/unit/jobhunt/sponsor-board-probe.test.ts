@@ -41,6 +41,35 @@ describe("probeSponsorBoard (T-100)", () => {
     expect(await probeSponsorBoard("Acme B.V.", "acme", "personio", text(xml("Other Co")))).toBeNull();
   });
 
+  describe("Personio careers page fallback (T-104)", () => {
+    const empty = `<workzag-jobs><position><id>1</id><subcompany></subcompany><name>Analyst</name></position></workzag-jobs>`;
+    const routed = (page: string, pageStatus = 200): typeof fetch =>
+      (async (url: string) =>
+        String(url).endsWith("/xml") ? new Response(empty) : new Response(page, { status: pageStatus })) as unknown as typeof fetch;
+
+    it("accepts when og:site_name names the sponsor", async () => {
+      const page = `<head><meta property="og:site_name" content="Netconomy GmbH"><title>Jobs</title></head>`;
+      const hit = await probeSponsorBoard("Netconomy Netherlands B.V.", "netconomy", "personio", routed(page));
+      expect(hit).toEqual({ name: "Netconomy GmbH", ats: "personio", token: "netconomy" });
+    });
+
+    it("accepts when the <title> names the sponsor behind Careers wording", async () => {
+      const page = `<title>Acme - Careers</title>`;
+      expect((await probeSponsorBoard("Acme B.V.", "acme", "personio", routed(page)))?.name).toBe("Acme");
+    });
+
+    it("rejects a title naming another company, a first-word-only title, and a failed page", async () => {
+      expect(await probeSponsorBoard("Acme B.V.", "acme", "personio", routed("<title>Other Co Jobs</title>"))).toBeNull();
+      expect(await probeSponsorBoard("Blue Ocean Engineering B.V.", "blue", "personio", routed("<title>Blue Careers</title>"))).toBeNull();
+      expect(await probeSponsorBoard("Acme B.V.", "acme", "personio", routed("", 404))).toBeNull();
+    });
+
+    it("does not fetch a careers page for non-Personio boards", async () => {
+      const tt = { items: [{ id: "1", title: "Dev", url: "https://a.teamtailor.com/jobs/1" }] };
+      expect(await probeSponsorBoard("Acme B.V.", "acme", "teamtailor", json(tt))).toBeNull();
+    });
+  });
+
   it("returns none on a transport error", async () => {
     const boom = (async () => { throw new Error("ECONNRESET"); }) as unknown as typeof fetch;
     expect(await probeSponsorBoard("Acme B.V.", "acme", "recruitee", boom)).toBeNull();
@@ -52,6 +81,13 @@ describe("sponsor matching helpers", () => {
     expect(employerMatchesSponsor("Acme", "Acme B.V.")).toBe(true);
     expect(employerMatchesSponsor("Acme Group", "Acme B.V.")).toBe(false);
     expect(employerMatchesSponsor(null, "Acme B.V.")).toBe(false);
+  });
+  it("accepts the same brand across legal form and locale words (T-104)", () => {
+    expect(employerMatchesSponsor("Netconomy GmbH", "Netconomy Netherlands B.V.")).toBe(true);
+  });
+  it("rejects a first-word-only match (T-104)", () => {
+    expect(employerMatchesSponsor("Blue", "Blue Ocean Engineering B.V.")).toBe(false);
+    expect(employerMatchesSponsor("Blue Ocean Engineering B.V.", "Blue")).toBe(false);
   });
   it("derives distinct slugs", () => {
     expect(sponsorSlugs("Van der Berg & Zonen B.V.")).toContain("van-der-berg-zonen");

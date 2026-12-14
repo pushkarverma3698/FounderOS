@@ -10,6 +10,7 @@
 import { normCompany } from "./aggregator-board-match.js";
 import { slugGuesses } from "./aggregator-name-guess.js";
 import { getAdapter } from "./adapters/index.js";
+import { stripLocale } from "./sponsor-aliases.js";
 import type { FreeAts, FreeBoard } from "./free-boards.js";
 
 export const PROBE_PLATFORMS: readonly FreeAts[] = ["recruitee", "personio", "teamtailor"];
@@ -41,10 +42,38 @@ export interface ProbeHit {
   readonly token: string;
 }
 
-/** True when the board states an employer and it normalises to the sponsor's name. */
+/**
+ * True when the board states an employer and it equals the sponsor after stripping legal-form (normCompany) and
+ * trailing locale words (stripLocale) on both sides: "Netconomy GmbH" ~ "Netconomy Netherlands B.V.". Identity words
+ * are never dropped, so "Blue" does not match "Blue Ocean Engineering B.V." (T-104).
+ */
 export function employerMatchesSponsor(employer: string | null | undefined, sponsor: string): boolean {
-  const a = employer ? normCompany(employer) : "";
-  return a.length > 0 && a === normCompany(sponsor);
+  const a = employer ? stripLocale(normCompany(employer)) : "";
+  return a.length > 0 && a === stripLocale(normCompany(sponsor));
+}
+
+const META_SITE_NAME = /<meta\b[^>]*\bproperty=["']og:site_name["'][^>]*\bcontent=["']([^"']+)["']|<meta\b[^>]*\bcontent=["']([^"']+)["'][^>]*\bproperty=["']og:site_name["']/i;
+const TITLE_TAG = /<title[^>]*>([^<]+)<\/title>/i;
+const TITLE_NOISE = /^\s*(?:(?:jobs|careers|vacancies|vacatures)\s+(?:at|bij)\s+)|\s*[-|–—:]?\s*\b(?:jobs|careers|vacancies|vacatures|career|werken bij)\b.*$/i;
+
+/** The employer a careers page names: og:site_name, else the <title> minus "Jobs"/"Careers" wording. */
+export function careersPageEmployer(html: string): string | null {
+  const og = META_SITE_NAME.exec(html);
+  const site = (og?.[1] ?? og?.[2])?.trim();
+  if (site) return site;
+  const title = TITLE_TAG.exec(html)?.[1]?.replace(TITLE_NOISE, "").trim();
+  return title ? title : null;
+}
+
+/** Personio feeds rarely fill <subcompany>: one extra free GET of the careers page names the employer instead. */
+async function careersPageMatches(slug: string, sponsor: string, fetchImpl: typeof fetch, signal: AbortSignal): Promise<string | null> {
+  const res = await fetchImpl(`https://${encodeURIComponent(slug)}.jobs.personio.com/`, { signal });
+  if (!res.ok) {
+    void res.body?.cancel();
+    return null;
+  }
+  const employer = careersPageEmployer(await res.text());
+  return employerMatchesSponsor(employer, sponsor) ? employer : null;
 }
 
 export async function probeSponsorBoard(
@@ -65,7 +94,8 @@ export async function probeSponsorBoard(
       return null;
     }
     const payload: unknown = adapter.getWireFormat() === "xml" ? await res.text() : await res.json();
-    const employer = adapter.employerName?.(payload) ?? null;
+    let employer = adapter.employerName?.(payload) ?? null;
+    if (!employer && ats === "personio") employer = await careersPageMatches(slug, sponsor, fetchImpl, controller.signal);
     if (!employerMatchesSponsor(employer, sponsor)) return null;
     if (adapter.listJobs(payload, board).length === 0) return null;
     return { name: employer as string, ats, token: slug };
