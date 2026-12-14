@@ -41,9 +41,14 @@ describe("jobs bot handlers", () => {
   });
 
   it("registers nothing from the retired kernel", () => {
-    for (const c of ["ask", "wife_ask", "task", "tasks", "halt", "resume", "reset", "login", "remind", "goals", "promote"]) {
+    for (const c of ["ask", "wife_ask", "task", "tasks", "halt", "resume", "reset", "remind", "goals", "promote"]) {
       expect(commands).not.toContain(c);
     }
+  });
+
+  it("registers /login, the sign-in command added by T-109 (the kernel's /login, a Google connect, is gone)", () => {
+    expect(commands).toContain("login");
+    expect(commands).not.toContain("wife_login");
   });
 
   it("handles text (unknown commands and hints) and the jh: buttons", () => {

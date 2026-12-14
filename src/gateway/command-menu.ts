@@ -244,6 +244,7 @@ export const COMMAND_MENU: readonly MenuCommand[] = [
     group: "jobs",
   },
   // ── System ────────────────────────────────────────────────────────────────
+  { command: "login", description: "Sign the server's Claude accounts in again. login main for one account", group: "system" },
   { command: "commands", description: "Every command on one screen", group: "system" },
   { command: "start", description: "What this bot can do", group: "system" },
 ];

@@ -76,7 +76,7 @@ export function syncCards(api: Api, ownerChatId: string, now: number = Date.now(
   });
 }
 
-function isFounderDm(ctx: Context, ownerUserId: string | null): boolean {
+export function isFounderDm(ctx: Context, ownerUserId: string | null): boolean {
   return ownerUserId !== null && ctx.chat?.type === "private" && String(ctx.from?.id) === ownerUserId && String(ctx.chat.id) === ownerUserId;
 }
 
