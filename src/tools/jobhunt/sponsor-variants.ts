@@ -44,8 +44,13 @@ export function resolveRunTogether(rawName: string, index: SponsorIndex): AliasH
   return hit ? { registered: hit, via: "run-together name" } : null;
 }
 
-/** "Deloitte Netherlands" / "Teampicnic": brand plus a locale word or "team" prefix. */
-export function resolveBrandFamily(rawName: string, index: SponsorIndex): AliasHit | null {
+interface BrandFamily {
+  readonly entries: readonly string[];
+  /** Per entry, the sorted identity tokens after the brand word. */
+  readonly rests: readonly string[];
+}
+
+function findBrandFamily(rawName: string, index: SponsorIndex): BrandFamily | null {
   const normalised = normaliseCompanyName(stripRegistryPrefix(rawName));
   const base = stripLocale(normalised);
   let brand = base;
@@ -56,13 +61,32 @@ export function resolveBrandFamily(rawName: string, index: SponsorIndex): AliasH
   }
   if (!changed || brand.includes(" ") || brand.length < 4) return null;
 
-  const family: string[] = [];
+  const entries: string[] = [];
+  const rests: string[] = [];
   for (const [key, registered] of index) {
     const [first, ...rest] = key.split(" ");
     if (first !== brand) continue;
     if (rest.some((t) => /\d/.test(t))) return null;
-    family.push(registered);
+    entries.push(registered);
+    rests.push([...rest].sort().join(" "));
   }
-  if (family.length === 0 || family.length > MAX_FAMILY_ENTRIES) return null;
-  return { registered: family[0]!, via: "brand family (locale/team word removed)" };
+  if (entries.length === 0 || entries.length > MAX_FAMILY_ENTRIES) return null;
+  return { entries, rests };
+}
+
+/**
+ * "Teampicnic" / "Deloitte Netherlands": brand plus a locale word or "team" prefix.
+ * Resolves only when the family is one entity, or every entity carries the same
+ * identity tokens beyond the brand (T-106). Several unrelated entities sharing a
+ * first word ("Nova Cleaning", "Nova Foods") stay with a human.
+ */
+export function resolveBrandFamily(rawName: string, index: SponsorIndex): AliasHit | null {
+  const family = findBrandFamily(rawName, index);
+  if (!family || new Set(family.rests).size !== 1) return null;
+  return { registered: family.entries[0]!, via: "brand family (locale/team word removed)" };
+}
+
+/** The family entries a brand-family ad name could mean; empty when it is no family. */
+export function brandFamilyCandidates(rawName: string, index: SponsorIndex): readonly string[] {
+  return findBrandFamily(rawName, index)?.entries ?? [];
 }

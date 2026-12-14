@@ -297,14 +297,14 @@ export function countryFromLocation(
 
   const lower = text.toLowerCase();
 
-  // Check direct country code match
   for (const c of profile.targetCountries) {
     if (lower === c.code.toLowerCase()) return c.code;
   }
 
   if (NON_PLACE.has(lower)) return "unknown";
+  // 6+ segments: one country's offices keep it (T-107); a worldwide list names no one place (T-103).
+  const segs = lower.split(/[,;|]/).map((p) => p.trim()).filter(Boolean); if (segs.length >= 6) { const cs = new Set(segs.map((p) => countryFromLocation(p, profile)).filter((c) => c !== "unknown")); return cs.size === 1 ? [...cs][0]! : "unknown"; }
 
-  // Check each configured target country in the profile
   for (const c of profile.targetCountries) {
     if (mentionsAny(text, c.names) || mentionsAny(text, c.cities)) return c.code;
   }
