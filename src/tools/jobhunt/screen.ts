@@ -21,7 +21,7 @@ import { TENANT } from "../../core/config.js";
 import { getProfile, type JobSearchProfile } from "./profile-config.js";
 import { childLogger } from "../../infra/logger.js";
 import { matchSponsor, type SponsorMatch } from "./sponsor-match.js";
-import { getSponsorRegister, registerStaleness } from "./sponsor-registry.js";
+import { applyStaleness, getSponsorRegister, registerStaleness } from "./sponsor-registry.js";
 import { extractPostingFacts, type PostingRoute } from "./extract.js";
 import { countryFromLocation, type PostingCountry } from "./country.js";
 import { inferCountry } from "./country-infer.js";
@@ -208,7 +208,7 @@ export async function screenPosting(input: PostingInput): Promise<ScreenOutcome>
     return { kind: "error", message: (err as Error).message };
   }
   const stale = registerStaleness(register.scrapedAt);
-  const match = matchSponsor(company, register.index);
+  const match = applyStaleness(matchSponsor(company, register.index), stale);
   const language = screenLanguage(description);
 
   // Screen under every basis that could lawfully carry this posting; the best

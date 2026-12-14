@@ -163,3 +163,48 @@ describe("matchSponsor — category words versus identities", () => {
     expect(r.candidates).toContain("Systems alpha B.V.");
   });
 });
+
+/** T-101: run-together and country-suffixed names of real recognised sponsors. */
+describe("matchSponsor — run-together and country-suffixed names", () => {
+  const real: SponsorIndex = new Map([
+    ["picnic international", "Picnic International B.V."],
+    ["picnic technologies", "Picnic Technologies B.V."],
+    ["schuberg philis", "Schuberg Philis B.V."],
+    ["deloitte accountancy advies", "Deloitte Accountancy & Advies B.V."],
+    ["deloitte accountants", "Deloitte Accountants"],
+    ["deloitte consultative services", "Deloitte Consultative Services B.V."],
+    ["deloitte group support center", "Deloitte Group Support Center B.V."],
+    ["deloitte tax legal", "Deloitte Tax & Legal B.V."],
+    ["intel 471", "Intel 471 B.V."],
+    ["intel finance", "Intel Finance B.V."],
+    ["asml netherlands", "ASML Netherlands B.V."],
+    ["asml holding", "ASML Holding N.V."],
+  ]);
+
+  it("matches 'Teampicnic', 'Schubergphilis' and 'Deloitte Netherlands'", () => {
+    expect(matchSponsor("Teampicnic", real).verdict).toBe("sponsor");
+    expect(matchSponsor("Schubergphilis", real)).toMatchObject({
+      verdict: "sponsor",
+      registered_name: "Schuberg Philis B.V.",
+    });
+    expect(matchSponsor("Deloitte Netherlands", real).verdict).toBe("sponsor");
+  });
+
+  it("keeps a bare multi-entity brand, or a brand with a digit entity, with a human", () => {
+    expect(matchSponsor("ASML", real).verdict).toBe("uncertain");
+    expect(matchSponsor("Intel Netherlands", real).verdict).not.toBe("sponsor");
+  });
+
+  it("returns no match for 20 real non-sponsor names", () => {
+    const names = [
+      "Miro", "Teamleader", "Teamviewer", "Picnicware", "Philis Consulting", "Schuberg Group",
+      "Deloitte Consulting Fake", "Deloitt", "Netherlands Railways Fan Club", "Spotify", "Canva",
+      "Figma", "Notion", "Linear", "Vercel", "Stripe Netherlands", "Revolut", "Monzo", "Wise",
+      "Teamwork Netherlands",
+    ];
+    expect(names).toHaveLength(20);
+    for (const name of names) {
+      expect(matchSponsor(name, real).verdict, name).not.toBe("sponsor");
+    }
+  });
+});

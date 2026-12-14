@@ -73,7 +73,10 @@ export async function runWorkdayCoverageReport(now: Date = new Date()): Promise<
   const { latestPlatformHealth } = await import("../db/job-run-queries.js");
   const { platformHealthLines } = await import("../tools/jobhunt/platform-health.js");
   const low = platformHealthLines(await latestPlatformHealth(new Date(now.getTime() - 24 * 3_600_000)));
-  const text = [line, ...low].join("\n");
+  const { getSponsorRegister, registerStaleness } = await import("../tools/jobhunt/sponsor-registry.js");
+  const { registerAgeLine } = await import("../tools/jobhunt/sponsor-refresh.js");
+  const age = registerAgeLine(registerStaleness(getSponsorRegister().scrapedAt, now));
+  const text = [line, ...low, ...(age ? [age] : [])].join("\n");
   log.info({ line, low }, "Workday coverage");
   await sendToChat(text);
   return text;
@@ -86,6 +89,12 @@ export async function runDeadBoardReportJob(): Promise<unknown> {
   const { getFreeBoards } = await import("../tools/jobhunt/free-boards.js");
   const { fetchBoard } = await import("../tools/jobhunt/free-ats-source.js");
   return runDeadBoardReport({ registry: getFreeBoards, fetch: (b) => fetchBoard(b), health: boardHealthDeps(), send: (t) => sendToChat(t) });
+}
+
+/** Monthly (T-102): re-scrape the IND register into the runtime copy. Never throws. */
+export async function runSponsorRefreshJob(): Promise<unknown> {
+  const { runSponsorRefresh } = await import("../tools/jobhunt/sponsor-refresh.js");
+  return runSponsorRefresh({ send: (t) => sendToChat(t) });
 }
 
 export interface JobsCron {
@@ -112,6 +121,7 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "apply-evening-batch", expr: EVENING_CRON, run: () => runEveningBatch(), timezone: EVENING_TIME_ZONE },
   { name: "workday-coverage", expr: "35 9 * * *", run: () => runWorkdayCoverageReport(), local: true },
   { name: "dead-board-report", expr: "15 10 * * 1", run: runDeadBoardReportJob, local: true },
+  { name: "sponsor-register-refresh", expr: "0 3 2 * *", run: runSponsorRefreshJob, timezone: "Europe/Amsterdam" },
   { name: "liveness-sweep", expr: LIVENESS_SWEEP_CRON, run: runLivenessSweep },
   { name: "mac-offline-alert", expr: "*/30 * * * *", run: runMacOfflineAlertJob },
   { name: "findings", expr: "30 9 * * *", run: runJobhuntFindingsCheck, local: true },
