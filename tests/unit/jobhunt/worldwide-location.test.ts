@@ -16,6 +16,11 @@ describe("worldwide multi-country location", () => {
     expect(countryFromLocation("Amsterdam, Netherlands", WIFE_FINANCE_PROFILE)).toBe("NL");
     expect(countryFromLocation("Amsterdam", WIFE_FINANCE_PROFILE)).toBe("NL");
   });
+  it("a long list of one country's offices keeps that country (T-107)", () => {
+    const nl = "Amsterdam, Utrecht, Rotterdam, The Hague, Eindhoven, Netherlands";
+    expect(countryFromLocation(nl, WIFE_FINANCE_PROFILE)).toBe("NL");
+    expect(countryFromLocation("Mumbai, Pune, Bengaluru, Hyderabad, Chennai, India", WIFE_FINANCE_PROFILE)).toBe("IN");
+  });
   it("a short list of two countries is unchanged", () => {
     expect(countryFromLocation("Netherlands, Belgium", WIFE_FINANCE_PROFILE)).toBe("NL");
   });

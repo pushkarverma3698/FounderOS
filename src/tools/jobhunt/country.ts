@@ -302,8 +302,8 @@ export function countryFromLocation(
   }
 
   if (NON_PLACE.has(lower)) return "unknown";
-  // Worldwide list names no one place (T-103); an address has <= 3 segments.
-  if (lower.split(/[,;|]/).filter((p) => p.trim()).length >= 6) return "unknown";
+  // 6+ segments: one country's offices keep it (T-107); a worldwide list names no one place (T-103).
+  const segs = lower.split(/[,;|]/).map((p) => p.trim()).filter(Boolean); if (segs.length >= 6) { const cs = new Set(segs.map((p) => countryFromLocation(p, profile)).filter((c) => c !== "unknown")); return cs.size === 1 ? [...cs][0]! : "unknown"; }
 
   for (const c of profile.targetCountries) {
     if (mentionsAny(text, c.names) || mentionsAny(text, c.cities)) return c.code;
