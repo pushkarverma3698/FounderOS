@@ -121,6 +121,18 @@ describe("startLogin", () => {
     expect(await b.attempt.sendCode("again")).toEqual({ kind: "failed", reason: "not_answering" });
   });
 
+  it("a code sent after the helper timed out and hung up reads as expired, not as a dead helper", async () => {
+    helper = await startFakeHelper((_r, c) => {
+      c.send(LINK);
+      c.send({ event: "failed", reason: "expired" });
+      c.sock.end();
+    });
+    const r = await startLogin("main", { socketPath: helper.path, ...fast });
+    if (!r.ok) throw new Error("expected a link");
+    await new Promise((res) => setTimeout(res, 50));
+    expect(await r.attempt.sendCode("x#y")).toEqual({ kind: "failed", reason: "expired" });
+  });
+
   it("close() cancels the attempt by closing the connection", async () => {
     helper = await startFakeHelper((_r, c) => c.send(LINK));
     const r = await startLogin("main", { socketPath: helper.path, ...fast });

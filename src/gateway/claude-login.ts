@@ -59,10 +59,10 @@ export function isTrustedLoginUrl(raw: string): boolean {
   return ["claude.ai", "claude.com", "console.anthropic.com"].some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
 }
 
-/** True for one token of at least 20 characters with no spaces and no leading slash: the code, while an attempt is open. */
+/** True for one token of at least 20 characters, not a /command or a link: the code, while an attempt is open. */
 export function isCodeToken(text: string): boolean {
   const t = text.trim();
-  return t.length >= MIN_CODE_CHARS && !/\s/.test(t) && !t.startsWith("/");
+  return t.length >= MIN_CODE_CHARS && !/\s/.test(t) && !t.startsWith("/") && !/^https?:\/\//i.test(t);
 }
 
 /** The shape `part#part`, both long: a code even when no attempt is open. */
@@ -112,7 +112,7 @@ export function doneText(r: { loginExpiresAt: string | null; restarted: number; 
   const head = until ? `Signed in until ${until}.` : "Signed in.";
   const parts: string[] = [];
   if (r.restarted > 0) parts.push(`${plural(r.restarted, "phone session was", "phone sessions were")} restarted and use the new sign-in.`);
-  if (r.busy > 0) parts.push(`${plural(r.busy, "phone session is", "phone sessions are")} in use, so I left ${r.busy === 1 ? "it" : "them"} running. Restart ${r.busy === 1 ? "it" : "them"} when you are done.`);
+  if (r.busy > 0) parts.push(`${plural(r.busy, "phone session is", "phone sessions are")} in use, so I left ${r.busy === 1 ? "it" : "them"} running. The nightly restart moves ${r.busy === 1 ? "it" : "them"} to the new sign-in.`);
   if (parts.length === 0) parts.push("No phone sessions were running.");
   return [head, ...parts].join(" ");
 }

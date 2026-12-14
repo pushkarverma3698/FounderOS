@@ -218,7 +218,9 @@ export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}
   let closed = false;
   const attempt: LoginAttempt = {
     async sendCode(code) {
-      if (closed || !ch.send({ op: "code", code })) return { kind: "failed", reason: "not_answering" };
+      if (closed) return { kind: "failed", reason: "not_answering" };
+      // The helper may have said "expired" and hung up already: that answer is queued, and `next` returns it.
+      ch.send({ op: "code", code });
       const reply = await ch.next(o.codeTimeoutMs);
       if (reply.kind !== "msg") return { kind: "failed", reason: "not_answering" };
       const r = reply.value;

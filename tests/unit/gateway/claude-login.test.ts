@@ -202,7 +202,7 @@ describe("pasting the code", () => {
   });
 
   it("says what happened to sessions in use", () => {
-    expect(login.doneText({ loginExpiresAt: "2026-12-23T10:00:00Z", restarted: 0, busy: 1 })).toBe("Signed in until 23 Dec. 1 phone session is in use, so I left it running. Restart it when you are done.");
+    expect(login.doneText({ loginExpiresAt: "2026-12-23T10:00:00Z", restarted: 0, busy: 1 })).toBe("Signed in until 23 Dec. 1 phone session is in use, so I left it running. The nightly restart moves it to the new sign-in.");
     expect(login.doneText({ loginExpiresAt: null, restarted: 0, busy: 0 })).toBe("Signed in. No phone sessions were running.");
   });
 
@@ -384,6 +384,7 @@ describe("pure helpers", () => {
   it("detects codes", () => {
     expect(login.isCodeToken(GOOD)).toBe(true);
     expect(login.isCodeToken("short")).toBe(false);
+    expect(login.isCodeToken("https://jobs.example.test/role/12345#apply")).toBe(false);
     expect(login.isCodeToken("two words that are long enough")).toBe(false);
     expect(login.isCodeToken(`/${"a".repeat(25)}`)).toBe(false);
     expect(login.looksLikeCode(GOOD)).toBe(true);
