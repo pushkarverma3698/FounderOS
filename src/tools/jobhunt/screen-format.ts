@@ -45,7 +45,10 @@ export function formatScreenOutcome(
     !gateProfile(route).sponsorRequired && match.verdict === "not-sponsor"
       ? `\n\nWorth knowing: this employer is absent from the IND recognised-sponsor register, ` +
         `so the HSM route is not open here today without them applying for recognition.`
-      : "";
+      : !gateProfile(route).sponsorRequired && match.staleMiss
+        ? `\n\nWorth knowing: this employer is absent from the IND recognised-sponsor register, but the register file is out of date, ` +
+          `so it may have been recognised since. Check before relying on the HSM route.`
+        : "";
 
   const candidates =
     match.candidates.length > 0
