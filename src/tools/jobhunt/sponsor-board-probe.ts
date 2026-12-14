@@ -15,6 +15,31 @@ import type { FreeAts, FreeBoard } from "./free-boards.js";
 
 export const PROBE_PLATFORMS: readonly FreeAts[] = ["recruitee", "personio", "teamtailor"];
 export const PROBE_TIMEOUT_MS = 8_000;
+export const THROTTLE_RETRIES = 2;
+const MAX_BACKOFF_MS = 4_000;
+
+/** Counts 429/503 answers so a run that was throttled reads "throttled", not "0 hits" (T-108). */
+export const probeStats = { throttled: 0 };
+
+export type Sleep = (ms: number) => Promise<void>;
+const realSleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * One GET that waits out a 429/503 (Retry-After, else 1s, 2s) and retries. Personio's CloudFront answers 429 with an
+ * empty body when probed fast; reading that as "no board" made a whole run find 0 boards (T-108).
+ */
+export async function getWithBackoff(url: string, fetchImpl: typeof fetch, signal: AbortSignal, sleep: Sleep = realSleep): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetchImpl(url, { signal });
+    if ((res.status !== 429 && res.status !== 503) || attempt >= THROTTLE_RETRIES) {
+      if (res.status === 429 || res.status === 503) probeStats.throttled++;
+      return res;
+    }
+    void res.body?.cancel();
+    const wait = Number(res.headers.get("retry-after"));
+    await sleep(Math.min(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 1000 * 2 ** attempt, MAX_BACKOFF_MS));
+  }
+}
 
 /** Legal-entity words stripped before slugging: none of them appear in a board token. */
 const LEGAL_SUFFIXES =
@@ -66,8 +91,8 @@ export function careersPageEmployer(html: string): string | null {
 }
 
 /** Personio feeds rarely fill <subcompany>: one extra free GET of the careers page names the employer instead. */
-async function careersPageMatches(slug: string, sponsor: string, fetchImpl: typeof fetch, signal: AbortSignal): Promise<string | null> {
-  const res = await fetchImpl(`https://${encodeURIComponent(slug)}.jobs.personio.com/`, { signal });
+async function careersPageMatches(slug: string, sponsor: string, fetchImpl: typeof fetch, signal: AbortSignal, sleep: Sleep): Promise<string | null> {
+  const res = await getWithBackoff(`https://${encodeURIComponent(slug)}.jobs.personio.com/`, fetchImpl, signal, sleep);
   if (!res.ok) {
     void res.body?.cancel();
     return null;
@@ -81,6 +106,7 @@ export async function probeSponsorBoard(
   slug: string,
   ats: FreeAts,
   fetchImpl: typeof fetch = fetch,
+  sleep: Sleep = realSleep,
 ): Promise<ProbeHit | null> {
   const adapter = getAdapter(ats);
   if (!adapter || slug.length < 2) return null;
@@ -88,14 +114,14 @@ export async function probeSponsorBoard(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
-    const res = await fetchImpl(adapter.getBoardUrl(board), { signal: controller.signal });
+    const res = await getWithBackoff(adapter.getBoardUrl(board), fetchImpl, controller.signal, sleep);
     if (!res.ok) {
       void res.body?.cancel();
       return null;
     }
     const payload: unknown = adapter.getWireFormat() === "xml" ? await res.text() : await res.json();
     let employer = adapter.employerName?.(payload) ?? null;
-    if (!employer && ats === "personio") employer = await careersPageMatches(slug, sponsor, fetchImpl, controller.signal);
+    if (!employer && ats === "personio") employer = await careersPageMatches(slug, sponsor, fetchImpl, controller.signal, sleep);
     if (!employerMatchesSponsor(employer, sponsor)) return null;
     if (adapter.listJobs(payload, board).length === 0) return null;
     return { name: employer as string, ats, token: slug };

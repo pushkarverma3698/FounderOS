@@ -39,6 +39,7 @@ import { toBoardCsvRows } from "../src/tools/jobhunt/board-import.js";
 import {
   PROBE_PLATFORMS,
   probeSponsorBoard,
+  probeStats,
   sponsorSlugs,
   strictSlug,
   type ProbeHit,
@@ -61,7 +62,8 @@ async function main(): Promise<void> {
   const limit = numArg(args, "--limit");
   const offset = numArg(args, "--offset") ?? 0;
   const dryRun = args.includes("--dry-run");
-  const platforms: readonly FreeAts[] = PROBE_PLATFORMS;
+  const only = args.indexOf("--platform") >= 0 ? args[args.indexOf("--platform") + 1]?.split(",") : undefined;
+  const platforms: readonly FreeAts[] = only ? PROBE_PLATFORMS.filter((p) => only.includes(p)) : PROBE_PLATFORMS;
 
   const allNames = parseSponsorCsv(readFileSync(registerPathFrom(), "utf8"));
   if (allNames.length < 1000) {
@@ -108,6 +110,7 @@ async function main(): Promise<void> {
 
   console.log(`\n${hits.length} board(s) found${dryRun ? " (--dry-run: nothing written)" : ""}`);
   for (const ats of platforms) console.log(`  ${ats}: ${hits.filter((h) => h.ats === ats).length}`);
+  if (probeStats.throttled > 0) console.log(`  THROTTLED: ${probeStats.throttled} request(s) still got 429/503 after retries; the hit count is a floor`);
   if (!dryRun) console.log(`Registry now ${parseBoardRegistry(readFileSync(registryPath, "utf8")).length} boards`);
 }
 
