@@ -70,6 +70,7 @@ describe("runSponsorRefresh", () => {
   });
   test("runSponsorRefresh never throws even if send fails", async () => {
     const path = tmp();
+    swapRegister(path, rows(5), NOW, tmp());
     const out = await runSponsorRefresh({ path, fetchRows: async () => rows(5), now: NOW, send: async () => { throw new Error("tg down"); } });
     expect(out.swapped).toBe(true);
     expect(existsSync(path)).toBe(true);
