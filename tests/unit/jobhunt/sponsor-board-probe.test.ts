@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { probeSponsorBoard, sponsorSlugs, employerMatchesSponsor } from "../../../src/tools/jobhunt/sponsor-board-probe.js";
+import { readFileSync } from "node:fs";
+import { probeSponsorBoard, sponsorSlugs, employerMatchesSponsor, probeStats } from "../../../src/tools/jobhunt/sponsor-board-probe.js";
 
 const json = (body: unknown, status = 200): typeof fetch =>
   (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -92,5 +93,54 @@ describe("sponsor matching helpers", () => {
   it("derives distinct slugs", () => {
     expect(sponsorSlugs("Van der Berg & Zonen B.V.")).toContain("van-der-berg-zonen");
     expect(new Set(sponsorSlugs("Acme B.V.")).size).toBe(sponsorSlugs("Acme B.V.").length);
+  });
+});
+
+describe("probeSponsorBoard against a real feed and throttling (T-108)", () => {
+  const live = readFileSync(new URL("../../fixtures/jobhunt/teamtailor-live-feed-2026-12-14.json", import.meta.url), "utf8");
+  const feed = (): Response => new Response(live, { status: 200, headers: { "content-type": "application/feed+json; charset=utf-8" } });
+  const noSleep = async (): Promise<void> => {};
+
+  it("hits a real Teamtailor feed (feed+json content type, hiringOrganization on each item)", async () => {
+    const hit = await probeSponsorBoard("Adform Netherlands B.V.", "adform", "teamtailor", (async () => feed()) as unknown as typeof fetch);
+    expect(hit).toEqual({ name: "Adform", ats: "teamtailor", token: "adform" });
+  });
+
+  it("still refuses a real feed whose employer is a different company (T-79)", async () => {
+    expect(await probeSponsorBoard("Ad B.V.", "adform", "teamtailor", (async () => feed()) as unknown as typeof fetch)).toBeNull();
+  });
+
+  it("waits out a 429 and then reads the board", async () => {
+    let calls = 0;
+    const f = (async () => (++calls < 3 ? new Response("", { status: 429, headers: { "retry-after": "1" } }) : feed())) as unknown as typeof fetch;
+    const waits: number[] = [];
+    const hit = await probeSponsorBoard("Adform B.V.", "adform", "teamtailor", f, async (ms) => void waits.push(ms));
+    expect(hit?.token).toBe("adform");
+    expect(calls).toBe(3);
+    expect(waits).toEqual([1000, 1000]);
+  });
+
+  it("counts a board that stays throttled instead of passing it off as absent", async () => {
+    const before = probeStats.throttled;
+    const f = (async () => new Response("", { status: 429 })) as unknown as typeof fetch;
+    expect(await probeSponsorBoard("Adform B.V.", "adform", "teamtailor", f, noSleep)).toBeNull();
+    expect(probeStats.throttled).toBe(before + 1);
+  });
+
+  it("retries the Personio careers-page fallback on 429 too", async () => {
+    const xml = "<workzag-jobs><position><id>1</id><subcompany></subcompany><office>Utrecht</office><name>Analyst</name></position></workzag-jobs>";
+    let page = 0;
+    const f = (async (url: string) => {
+      if (String(url).endsWith("/xml")) return new Response(xml, { status: 200 });
+      return ++page < 2 ? new Response("", { status: 429 }) : new Response('<meta property="og:site_name" content="Acme">', { status: 200 });
+    }) as unknown as typeof fetch;
+    expect((await probeSponsorBoard("Acme B.V.", "acme", "personio", f, noSleep))?.name).toBe("Acme");
+  });
+
+  it("hits a real Personio feed by its subcompany and rejects the brand-only sponsor (T-79)", async () => {
+    const xml = readFileSync(new URL("../../fixtures/jobhunt/personio-live-feed-2026-12-14.xml", import.meta.url), "utf8");
+    const f = (async () => new Response(xml, { status: 200 })) as unknown as typeof fetch;
+    expect((await probeSponsorBoard("Aryza UK Services B.V.", "aryza", "personio", f, noSleep))?.name).toBe("Aryza UK Services Ltd");
+    expect(await probeSponsorBoard("Aryza B.V.", "aryza", "personio", f, noSleep)).toBeNull();
   });
 });
