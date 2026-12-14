@@ -6,8 +6,11 @@
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { childLogger } from "../../infra/logger.js";
 import { fetchRegisterRows, toCsv, type Sponsor } from "./ind-register.js";
 import { parseSponsorCsv, resetSponsorIndexCache, runtimeRegisterPath, SPONSOR_REGISTER_PATH, type RegisterStaleness } from "./sponsor-registry.js";
+
+const log = childLogger({ module: "sponsor-refresh" });
 
 /** A new file must hold at least this share of the old entry count. */
 export const REFRESH_MIN_RATIO = 0.9;
@@ -65,7 +68,14 @@ export async function runSponsorRefresh(deps: RefreshDeps = {}): Promise<SwapRes
   const text = result.swapped
     ? `IND sponsor register refreshed: ${result.before} -> ${result.after} entries.`
     : `IND sponsor register NOT refreshed (${result.reason}); the old file stays.`;
-  if (deps.send) await deps.send(text);
+  if (deps.send) {
+    try {
+      await deps.send(text);
+    } catch (err) {
+      // allow-failopen: the swap already happened; a chat failure must not undo or hide it, so it is logged only.
+      log.warn({ err: (err as Error).message }, "sponsor refresh: chat send failed");
+    }
+  }
   return result;
 }
 
