@@ -68,6 +68,12 @@ describe("runSponsorRefresh", () => {
     expect(out.swapped).toBe(false);
     expect(existsSync(path)).toBe(false);
   });
+  test("runSponsorRefresh never throws even if send fails", async () => {
+    const path = tmp();
+    const out = await runSponsorRefresh({ path, fetchRows: async () => rows(5), now: NOW, send: async () => { throw new Error("tg down"); } });
+    expect(out.swapped).toBe(true);
+    expect(existsSync(path)).toBe(true);
+  });
 });
 
 describe("registerPathFrom", () => {
