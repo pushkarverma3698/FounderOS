@@ -23,6 +23,7 @@ export const SPONSOR_ALIASES: ReadonlyMap<string, string> = new Map([
   ["rabobank", "Coöperatieve Rabobank U.A."],
   ["ing", "ING Bank N.V."],
   ["tomtom", "TomTom International B.V."],
+  ["robeco", "Robeco Nederland B.V."],
 ]);
 
 /** A company-registry number glued in front of the name by some feeds ("200510503Z Thermo Fisher ..."). */
