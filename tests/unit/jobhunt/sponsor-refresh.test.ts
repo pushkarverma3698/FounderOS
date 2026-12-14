@@ -36,21 +36,28 @@ const tmp = () => join(mkdtempSync(join(tmpdir(), "t102-")), "reg.csv");
 describe("swapRegister", () => {
   test("refuses a file with under 90% of the old entries and leaves the old one", () => {
     const path = tmp();
-    expect(swapRegister(path, rows(1000), NOW).swapped).toBe(true);
+    expect(swapRegister(path, rows(1000), NOW, tmp()).swapped).toBe(true);
     const r = swapRegister(path, rows(Math.floor(1000 * REFRESH_MIN_RATIO) - 1), NOW);
     expect(r.swapped).toBe(false);
     expect(readFileSync(path, "utf8").split("\n").length).toBe(1002);
   });
   test("accepts exactly 90% and stamps the scrape date", () => {
     const path = tmp();
-    swapRegister(path, rows(1000), NOW);
+    swapRegister(path, rows(1000), NOW, tmp());
     expect(swapRegister(path, rows(900), new Date("2027-01-02T03:00:00Z")).swapped).toBe(true);
     expect(readFileSync(path, "utf8").startsWith("# scraped: 2027-01-02")).toBe(true);
   });
-  test("writes a first file when none exists", () => {
+  test("writes a first file when none exists and no fallback exists", () => {
     const path = tmp();
-    expect(swapRegister(path, rows(1200), NOW)).toMatchObject({ swapped: true, before: 0, after: 1200 });
+    expect(swapRegister(path, rows(1200), NOW, tmp())).toMatchObject({ swapped: true, before: 0, after: 1200 });
     expect(existsSync(path)).toBe(true);
+  });
+  test("first run: the guard counts the git fallback, so a short scrape is refused", () => {
+    const fallback = tmp();
+    swapRegister(fallback, rows(1000), NOW, tmp());
+    const path = tmp();
+    expect(swapRegister(path, rows(899), NOW, fallback)).toMatchObject({ swapped: false, before: 1000, after: 899 });
+    expect(existsSync(path)).toBe(false);
   });
 });
 

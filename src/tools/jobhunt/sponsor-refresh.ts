@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fetchRegisterRows, toCsv, type Sponsor } from "./ind-register.js";
-import { parseSponsorCsv, resetSponsorIndexCache, runtimeRegisterPath, type RegisterStaleness } from "./sponsor-registry.js";
+import { parseSponsorCsv, resetSponsorIndexCache, runtimeRegisterPath, SPONSOR_REGISTER_PATH, type RegisterStaleness } from "./sponsor-registry.js";
 
 /** A new file must hold at least this share of the old entry count. */
 export const REFRESH_MIN_RATIO = 0.9;
@@ -19,9 +19,19 @@ export interface SwapResult {
   readonly reason?: string;
 }
 
-/** Write `rows` to `path` unless that shrinks the entry count below the guard. Atomic (tmp + rename). */
-export function swapRegister(path: string, rows: readonly Sponsor[], now: Date = new Date()): SwapResult {
-  const before = existsSync(path) ? parseSponsorCsv(readFileSync(path, "utf8")).length : 0;
+/**
+ * Write `rows` to `path` unless that shrinks the entry count below the guard. Atomic (tmp + rename).
+ * With no runtime copy yet, the guard counts the file the gate reads today (the git fallback), so the
+ * first refresh cannot swap in a short scrape either.
+ */
+export function swapRegister(
+  path: string,
+  rows: readonly Sponsor[],
+  now: Date = new Date(),
+  fallback: string = SPONSOR_REGISTER_PATH,
+): SwapResult {
+  const current = existsSync(path) ? path : fallback;
+  const before = existsSync(current) ? parseSponsorCsv(readFileSync(current, "utf8")).length : 0;
   const after = rows.length;
   if (before > 0 && after < before * REFRESH_MIN_RATIO) {
     return { swapped: false, before, after, reason: `new file has ${after} entries, under ${Math.round(REFRESH_MIN_RATIO * 100)}% of the old ${before}` };
