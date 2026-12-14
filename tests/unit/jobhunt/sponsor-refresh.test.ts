@@ -19,6 +19,7 @@ describe("applyStaleness", () => {
   test("stale register + miss -> uncertain, with the age in the evidence", () => {
     const m = applyStaleness(matchSponsor("Brand New Recognised Co", index), stale);
     expect(m.verdict).toBe("uncertain");
+    expect(m.staleMiss).toBe(true);
     expect(m.evidence).toContain("138 days old");
   });
   test("fresh register + miss -> not-sponsor", () => {

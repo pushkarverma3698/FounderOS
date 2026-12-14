@@ -40,6 +40,8 @@ export interface SponsorMatch {
   /** Plausible register entries a human should disambiguate. */
   readonly candidates: readonly string[];
   readonly evidence: string;
+  /** T-102: a register miss downgraded to `uncertain` because the register file is too old to trust a miss. */
+  readonly staleMiss?: true;
 }
 
 /**
