@@ -51,7 +51,7 @@ describe("platform health", () => {
       { ats: "workday", requested: 395, returned: 40, error: null },
       { ats: "lever", requested: 10, returned: 3, error: "failed 500 x7" },
     ]);
-    expect(lines).toEqual(["lever: only 3 of 10 boards fetched on the last sweep (30%), below the 80% target."]);
+    expect(lines).toEqual(["lever: only 3 of 10 boards fetched on the last sweep (30%), below the 80% target. 7 failed (500 x7)."]);
   });
 
   it("T-111: an empty reachable board counts as fetched and is counted apart from failures", () => {
