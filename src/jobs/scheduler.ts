@@ -67,9 +67,9 @@ export async function runTailorSweepJob(): Promise<unknown> {
 /** Daily one-line Workday coverage (T-40): boards fetched in the last 24 h against boards on file. */
 export async function runWorkdayCoverageReport(now: Date = new Date()): Promise<string> {
   const { summariseWorkdayCoverage } = await import("../db/job-run-queries.js");
-  const { workdayCoverageLine, WORKDAY_COVERAGE_STARTED_AT } = await import("../tools/jobhunt/workday-coverage.js");
+  const { workdayCoverageLine, workdayTrackingSince } = await import("../tools/jobhunt/workday-coverage.js");
   const window = await summariseWorkdayCoverage(new Date(now.getTime() - 24 * 3_600_000));
-  const line = workdayCoverageLine({ ...window, uptimeMs: now.getTime() - WORKDAY_COVERAGE_STARTED_AT });
+  const line = workdayCoverageLine({ ...window, trackedMs: now.getTime() - (await workdayTrackingSince(now.getTime())) });
   const { latestPlatformHealth } = await import("../db/job-run-queries.js");
   const { platformHealthLines } = await import("../tools/jobhunt/platform-health.js");
   const low = platformHealthLines(await latestPlatformHealth(new Date(now.getTime() - 24 * 3_600_000)));
