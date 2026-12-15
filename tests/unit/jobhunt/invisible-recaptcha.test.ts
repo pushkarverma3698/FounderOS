@@ -59,7 +59,7 @@ describe("summary + lane, flag off vs on", () => {
   it("flag off: invisible-only enterprise is today's hand-off", () => {
     const s = summariseFormPlan([], fields(cap(true)), undefined, { invisibleAutosend: false });
     expect(s.hasCaptcha).toBe(true);
-    const v = routeLane({ kind: "prepared", platform: "ashby", summary: { ...s, filled: 3, total: 3 } });
+    const v = routeLane({ kind: "prepared", platform: "ashby", summary: { ...s, filled: 3, total: 3, formFields: [] } });
     expect(v.lane).toBe("hand_off");
     expect(v.reason).toContain("Bot check on the form (reCAPTCHA Enterprise)");
   });
@@ -67,7 +67,7 @@ describe("summary + lane, flag off vs on", () => {
     const s = summariseFormPlan([], fields(cap(true)), undefined, { invisibleAutosend: true });
     expect(s.hasCaptcha).toBe(false);
     expect(s.readyToSubmit).toBe(true);
-    const v = routeLane({ kind: "prepared", platform: "ashby", summary: { ...s, filled: 3, total: 3 } });
+    const v = routeLane({ kind: "prepared", platform: "ashby", summary: { ...s, filled: 3, total: 3, formFields: [] } });
     expect(v.lane).toBe("auto");
     expect(v.reason).toContain("invisible reCAPTCHA Enterprise");
   });
@@ -75,7 +75,7 @@ describe("summary + lane, flag off vs on", () => {
     for (const c of [cap(false), cap(undefined)]) {
       const s = summariseFormPlan([], fields(c), undefined, { invisibleAutosend: on });
       expect(s.hasCaptcha).toBe(true);
-      expect(routeLane({ kind: "prepared", platform: "ashby", summary: { ...s, filled: 3, total: 3 } }).lane).toBe("hand_off");
+      expect(routeLane({ kind: "prepared", platform: "ashby", summary: { ...s, filled: 3, total: 3, formFields: [] } }).lane).toBe("hand_off");
     }
   });
 });
@@ -98,4 +98,32 @@ describe("unconfirmed submit after an invisible-reCAPTCHA form (T-94)", () => {
     expect(record).toHaveBeenCalledWith("r9", "p1", "unconfirmed", expect.any(String));
     expect(record).not.toHaveBeenCalledWith("r9", "p1", "confirmed", expect.anything());
   });
+});
+
+describe("live DOM probe (headless chromium)", () => {
+  const INVISIBLE = `<form><input name=email><div class=grecaptcha-badge style="position:fixed;right:0;bottom:10px;width:70px;height:60px"></div>
+    <div style="visibility:hidden;position:absolute;top:-10000px"><iframe title="recaptcha challenge expires in two minutes" src="https://www.google.com/recaptcha/enterprise/bframe?hl=en" width=300 height=400></iframe></div>
+    <iframe title="reCAPTCHA" src="https://www.google.com/recaptcha/enterprise/anchor?size=invisible&k=x" width=0 height=0 style="display:none"></iframe></form>`;
+  const VISIBLE = `<form><input name=email><iframe title="reCAPTCHA" src="https://www.google.com/recaptcha/enterprise/anchor?size=normal&k=x" width=304 height=78></iframe></form>`;
+
+  it("invisible badge + hidden bframe is invisible-only; a visible checkbox frame is not", async () => {
+    const { chromium } = await import("playwright");
+    const { probeCaptcha } = await import("../../../src/tools/jobhunt/captcha-detect.js");
+    let browser;
+    try {
+      browser = await chromium.launch({ headless: true }).catch(() => chromium.launch({ headless: true, channel: "chrome" }));
+    } catch (err) {
+      if (!/Executable doesn't exist|is not found at/.test((err as Error).message)) throw err;
+      return; // no browser on this machine: CI runs it
+    }
+    try {
+      const page = await browser.newPage();
+      await page.setContent(INVISIBLE);
+      expect(await probeCaptcha(page)).toEqual({ vendor: "recaptcha-enterprise", invisibleOnly: true });
+      await page.setContent(VISIBLE);
+      expect(await probeCaptcha(page)).toEqual({ vendor: "recaptcha-enterprise", invisibleOnly: false });
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
 });
