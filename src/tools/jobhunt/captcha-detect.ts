@@ -51,6 +51,9 @@ export interface CaptchaDomFacts {
   readonly visibleChallenge?: boolean;
 }
 
+/** A script, frame or widget that looks like a bot check, whatever the vendor (T-112). */
+const UNKNOWN_BOT_CHECK_RE = /captcha|arkoselabs|funcaptcha|geetest|awswaf|perimeterx|px-cdn/i;
+
 /** T-94: JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1|true lets an invisible-only reCAPTCHA Enterprise form auto-send. Default off. */
 export function invisibleAutosendOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return /^(1|true)$/i.test((env.JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA ?? "").trim());
@@ -62,6 +65,8 @@ export function invisibleAutosendOn(env: Readonly<Record<string, string | undefi
  */
 export function captchaIsInvisibleOnly(facts: CaptchaDomFacts): boolean {
   if (facts.visibleChallenge !== false) return false;
+  // T-112: a bot-check ref no known vendor claims (Arkose, GeeTest, a custom captcha image) is unproven: hand off.
+  if (facts.refs.some((r) => UNKNOWN_BOT_CHECK_RE.test(r) && !/recaptcha/i.test(r) && captchaVendorOf(r) === null)) return false;
   const vendors = new Set(facts.refs.map(captchaVendorOf).filter((v): v is CaptchaVendor => v !== null));
   if (facts.enterpriseGlobal) vendors.add("recaptcha-enterprise");
   return vendors.size === 1 && vendors.has("recaptcha-enterprise");
