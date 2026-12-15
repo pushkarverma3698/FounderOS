@@ -14,6 +14,7 @@
  */
 
 import { answerSourceOf, type AnswerSource } from "./answer-source.js";
+import { invisibleAutosendOn } from "./captcha-detect.js";
 import type { FormFillAction, ScrapedField, ScrapedFieldKind } from "./form-brain.js";
 
 /** Longest answer the page accepts or offers (the same cap `apply-answers` enforces on a post). */
@@ -81,6 +82,8 @@ export interface FormPlanSummary {
   readonly hasCaptcha: boolean;
   /** The vendor the scraper named ("reCAPTCHA Enterprise", "Cloudflare Turnstile"...); absent when the widget was unnamed. */
   readonly captchaVendor?: string;
+  /** T-94: set when the form's only bot check is an invisible reCAPTCHA Enterprise and the flag let it through. */
+  readonly invisibleBotCheck?: string;
   readonly readyToSubmit: boolean;
   /** Every scraped field in the form's own order (no CAPTCHA widgets), with the value the bot filled when it did. The hand-off panel reads it. */
   readonly formFields?: readonly { readonly label: string; readonly fieldType: string; readonly value?: string }[];
@@ -90,9 +93,13 @@ export function summariseFormPlan(
   actions: readonly FormFillAction[],
   fields: readonly ScrapedField[] = [],
   verifiedSelectors?: ReadonlySet<string>,
+  opts: { readonly invisibleAutosend?: boolean } = {},
 ): FormPlanSummary {
-  const captchaField = fields.find((f) => f.isCaptcha || f.type === "captcha");
-  const hasCaptcha = captchaField !== undefined;
+  const captchaFields = fields.filter((f) => f.isCaptcha || f.type === "captcha");
+  const captchaField = captchaFields[0];
+  // T-94: with the flag on, a form whose every bot-check field is the invisible reCAPTCHA Enterprise is not a hard block.
+  const invisibleOnly = (opts.invisibleAutosend ?? invisibleAutosendOn()) && captchaFields.length > 0 && captchaFields.every((f) => f.invisibleOnly === true);
+  const hasCaptcha = captchaField !== undefined && !invisibleOnly;
   const vendorLabel = captchaField && captchaField.label !== "CAPTCHA" && captchaField.label.trim() !== "" ? captchaField.label : undefined;
   const unanswered: UnansweredQuestion[] = [];
   const filledAnswers: FilledAnswer[] = [];
@@ -128,7 +135,8 @@ export function summariseFormPlan(
     unanswered: orderedUnanswered,
     requiredUnanswered,
     hasCaptcha,
-    ...(vendorLabel ? { captchaVendor: vendorLabel } : {}),
+    ...(vendorLabel && !invisibleOnly ? { captchaVendor: vendorLabel } : {}),
+    ...(invisibleOnly ? { invisibleBotCheck: vendorLabel ?? "reCAPTCHA Enterprise" } : {}),
     readyToSubmit: requiredUnanswered.length === 0 && !hasCaptcha,
     formFields,
   };
