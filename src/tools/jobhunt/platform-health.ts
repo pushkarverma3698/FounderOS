@@ -5,7 +5,7 @@
  *   requested = boards on file, returned = boards fetched OK, errored = boards that failed,
  *   screened  = postings returned by the fetched boards,
  *   seen/undated/stale/off_track/off_market = the cheap filters' drops on this platform's postings (T-93, platform-drops.ts),
- *   error     = "failed 404 x2, 429 x1; dead skipped 12; deferred 3" (null when all three are zero).
+ *   error     = "failed 404 x2, 429 x1; empty 5; dead skipped 12; deferred 3" (null when all three are zero).
  * Read it with:
  *   SELECT feed, requested, returned, errored, screened, error, created_at FROM agents.job_ingest_runs
  *   WHERE feed LIKE 'free-ats-platform:%' ORDER BY created_at DESC LIMIT 10;
@@ -25,6 +25,8 @@ export interface PlatformHealth {
   readonly onFile: number;
   readonly fetched: number;
   readonly failed: number;
+  /** Fetched boards that answered with 0 postings: reachable, so counted as fetched (T-111). */
+  readonly empty: number;
   /** Failed boards by HTTP status ("transport" when no status came back). */
   readonly failedByStatus: Readonly<Record<string, number>>;
   readonly deadSkipped: number;
@@ -51,7 +53,7 @@ export function buildPlatformHealth(
   const by = new Map<string, { -readonly [K in keyof PlatformHealth]: PlatformHealth[K] }>();
   const get = (ats: string) => {
     let p = by.get(ats);
-    if (!p) by.set(ats, (p = { ats, onFile: 0, fetched: 0, failed: 0, failedByStatus: {}, deadSkipped: 0, deferred: 0, postings: 0 }));
+    if (!p) by.set(ats, (p = { ats, onFile: 0, fetched: 0, failed: 0, empty: 0, failedByStatus: {}, deadSkipped: 0, deferred: 0, postings: 0 }));
     return p;
   };
   for (const b of onFile) get(b.ats).onFile++;
@@ -62,6 +64,7 @@ export function buildPlatformHealth(
     if (r.ok) {
       p.fetched++;
       p.postings += r.candidates?.length ?? 0;
+      if (!r.candidates?.length) p.empty++;
     } else {
       p.failed++;
       const k = r.status === undefined ? "transport" : String(r.status);
@@ -75,6 +78,7 @@ export function describePlatformError(p: PlatformHealth): string | null {
   const parts: string[] = [];
   const f = Object.entries(p.failedByStatus).map(([s, n]) => `${s} x${n}`);
   if (f.length) parts.push(`failed ${f.join(", ")}`);
+  if (p.empty) parts.push(`empty ${p.empty}`);
   if (p.deadSkipped) parts.push(`dead skipped ${p.deadSkipped}`);
   if (p.deferred) parts.push(`deferred ${p.deferred}`);
   return parts.length ? parts.join("; ") : null;
@@ -129,7 +133,14 @@ export function platformHealthLines(latest: readonly PlatformRow[]): string[] {
     if (live <= 0) continue;
     const ratio = r.returned / live;
     if (ratio >= PLATFORM_FETCH_TARGET) continue;
-    out.push(`${r.ats}: only ${r.returned} of ${live} boards fetched on the last sweep (${Math.round(ratio * 100)}%), below the 80% target.`);
+    const failed = /failed ([^;]+)/.exec(r.error ?? "");
+    const failedN = failed ? [...failed[1]!.matchAll(/x(\d+)/g)].reduce((n, m) => n + Number(m[1]), 0) : 0;
+    const empty = /empty (\d+)/.exec(r.error ?? "");
+    const notes = [
+      ...(failed ? [`${failedN} failed (${failed[1]!.trim()})`] : []),
+      ...(empty ? [`${empty[1]} of the fetched answered with 0 jobs`] : []),
+    ];
+    out.push(`${r.ats}: only ${r.returned} of ${live} boards fetched on the last sweep (${Math.round(ratio * 100)}%), below the 80% target.${notes.length ? ` ${notes.join("; ")}.` : ""}`);
   }
   return out;
 }

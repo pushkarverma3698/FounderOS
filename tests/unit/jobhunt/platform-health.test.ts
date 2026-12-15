@@ -51,6 +51,26 @@ describe("platform health", () => {
       { ats: "workday", requested: 395, returned: 40, error: null },
       { ats: "lever", requested: 10, returned: 3, error: "failed 500 x7" },
     ]);
-    expect(lines).toEqual(["lever: only 3 of 10 boards fetched on the last sweep (30%), below the 80% target."]);
+    expect(lines).toEqual(["lever: only 3 of 10 boards fetched on the last sweep (30%), below the 80% target. 7 failed (500 x7)."]);
+  });
+
+  it("T-111: an empty reachable board counts as fetched and is counted apart from failures", () => {
+    const h = buildPlatformHealth([b("personio"), b("personio"), b("personio")], [], [
+      { board: b("personio"), ok: true, candidates: [] },
+      { board: b("personio"), ok: true, candidates: [1] },
+      { board: b("personio"), ok: false, status: 429, error: "x" },
+    ], []);
+    expect(h[0]).toMatchObject({ fetched: 2, empty: 1, failed: 1 });
+    expect(describePlatformError(h[0]!)).toBe("failed 429 x1; empty 1");
+  });
+
+  it("T-111: the line says how many failed and why, and how many answered empty", () => {
+    expect(platformHealthLines([
+      { ats: "teamtailor", requested: 141, returned: 1, error: "failed 403 x132; dead skipped 8" },
+      { ats: "personio", requested: 10, returned: 6, error: "failed 429 x2; empty 5; dead skipped 2" },
+    ])).toEqual([
+      "teamtailor: only 1 of 133 boards fetched on the last sweep (1%), below the 80% target. 132 failed (403 x132).",
+      "personio: only 6 of 8 boards fetched on the last sweep (75%), below the 80% target. 2 failed (429 x2); 5 of the fetched answered with 0 jobs.",
+    ]);
   });
 });
