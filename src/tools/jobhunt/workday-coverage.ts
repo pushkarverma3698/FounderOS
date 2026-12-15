@@ -34,7 +34,8 @@ const DAY_MS = 24 * 60 * 60_000;
 const STATE_FILE_NAME = "workday-coverage-state.json";
 const lastFetched = new Map<string, number>();
 let trackingSince: number | null = null;
-let loaded = false;
+/** One shared load per process: concurrent first callers await the same read (T-113). */
+let loading: Promise<void> | null = null;
 
 const stateSchema = z.object({
   version: z.literal(1),
@@ -51,13 +52,16 @@ export function workdayCoverageStatePath(): string {
 export function resetWorkdayCoverage(): void {
   lastFetched.clear();
   trackingSince = null;
-  loaded = false;
+  loading = null;
 }
 
 /** Load the file once per process. A missing or damaged file starts empty, with one warning. Never throws. */
-async function ensureLoaded(now: number): Promise<void> {
-  if (loaded) return;
-  loaded = true;
+function ensureLoaded(now: number): Promise<void> {
+  loading ??= loadState(now);
+  return loading;
+}
+
+async function loadState(now: number): Promise<void> {
   const path = workdayCoverageStatePath();
   try {
     const parsed = stateSchema.parse(JSON.parse(await readFile(path, "utf8")));
