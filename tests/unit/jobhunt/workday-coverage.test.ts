@@ -193,4 +193,14 @@ describe("coverage survives a restart (T-80)", () => {
     await expect(run(keys(0, 3), at(0))).resolves.toMatchObject({ returned: 3 });
     expect(JSON.parse(readFileSync(workdayCoverageStatePath(), "utf8")).since).toBe(at(0).getTime());
   });
+
+  it("a report and a sweep racing on the first call after a restart keep the saved boards (T-113)", async () => {
+    const since = at(-5).getTime();
+    writeFileSync(workdayCoverageStatePath(), JSON.stringify({ version: 1, since, fetched: { a: at(-1).getTime(), b: at(-1).getTime(), c: at(-1).getTime() } }));
+    resetWorkdayCoverage();
+    await Promise.all([workdayTrackingSince(at(0).getTime()), run(["d"], at(0))]);
+    const file = JSON.parse(readFileSync(workdayCoverageStatePath(), "utf8"));
+    expect(Object.keys(file.fetched).sort()).toEqual(["a", "b", "c", "d"]);
+    expect(file.since).toBe(since);
+  });
 });
