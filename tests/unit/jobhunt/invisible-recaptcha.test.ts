@@ -18,6 +18,11 @@ const ENT = "https://www.google.com/recaptcha/enterprise.js?render=6Lc";
 const INVISIBLE_ANCHOR = "https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=x&size=invisible";
 
 describe("captchaIsInvisibleOnly (pure classifier)", () => {
+  it("T-112: an unrecognised bot check beside enterprise (Arkose, GeeTest, a captcha image) is not invisible-only", () => {
+    for (const other of ["https://client-api.arkoselabs.com/v2/api.js", "https://static.geetest.com/v4/gt4.js", "captcha-image ", "https://example.com/js/mtcaptcha.min.js"]) {
+      expect(captchaIsInvisibleOnly({ refs: [ENT, other], enterpriseGlobal: true, visibleChallenge: false })).toBe(false);
+    }
+  });
   it("enterprise.js + badge, no visible challenge: invisible-only", () => {
     expect(captchaIsInvisibleOnly({ refs: [ENT, INVISIBLE_ANCHOR, "grecaptcha-badge"], enterpriseGlobal: true, visibleChallenge: false })).toBe(true);
   });
