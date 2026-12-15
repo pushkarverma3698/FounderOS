@@ -44,6 +44,32 @@ export interface CaptchaDomFacts {
   readonly refs: readonly string[];
   /** `window.grecaptcha.enterprise` exists: the Enterprise loader ran even when its tag is gone. */
   readonly enterpriseGlobal: boolean;
+  /**
+   * A challenge a person would have to solve is on screen (checkbox, image grid, hCaptcha...). Absent or true
+   * means visible: only an explicit `false` lets a form count as invisible-only (T-94).
+   */
+  readonly visibleChallenge?: boolean;
+}
+
+/** A script, frame or widget that looks like a bot check, whatever the vendor (T-112). */
+const UNKNOWN_BOT_CHECK_RE = /captcha|arkoselabs|funcaptcha|geetest|awswaf|perimeterx|px-cdn/i;
+
+/** T-94: JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1|true lets an invisible-only reCAPTCHA Enterprise form auto-send. Default off. */
+export function invisibleAutosendOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return /^(1|true)$/i.test((env.JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA ?? "").trim());
+}
+
+/**
+ * The only bot check is reCAPTCHA Enterprise running invisibly: no other vendor's loader or frame, and the live DOM
+ * showed no visible challenge. Anything unproven is "not invisible-only", so it hands off as before.
+ */
+export function captchaIsInvisibleOnly(facts: CaptchaDomFacts): boolean {
+  if (facts.visibleChallenge !== false) return false;
+  // T-112: a bot-check ref no known vendor claims (Arkose, GeeTest, a custom captcha image) is unproven: hand off.
+  if (facts.refs.some((r) => UNKNOWN_BOT_CHECK_RE.test(r) && !/recaptcha/i.test(r) && captchaVendorOf(r) === null)) return false;
+  const vendors = new Set(facts.refs.map(captchaVendorOf).filter((v): v is CaptchaVendor => v !== null));
+  if (facts.enterpriseGlobal) vendors.add("recaptcha-enterprise");
+  return vendors.size === 1 && vendors.has("recaptcha-enterprise");
 }
 
 export function detectCaptchaVendor(facts: CaptchaDomFacts): CaptchaVendor | null {
@@ -56,10 +82,15 @@ export function detectCaptchaVendor(facts: CaptchaDomFacts): CaptchaVendor | nul
 
 /** Read the live DOM of the page and name the bot-check vendor on it, or null. */
 export async function probeCaptchaVendor(page: Page): Promise<CaptchaVendor | null> {
+  return (await probeCaptcha(page)).vendor;
+}
+
+/** The vendor and whether it is invisible-only (T-94). */
+export async function probeCaptcha(page: Page): Promise<{ readonly vendor: CaptchaVendor | null; readonly invisibleOnly: boolean }> {
   // A banner can hold the vendor's loader back until the visitor chooses (Nebius, Turnstile): decline it first.
   await dismissCookieBanner(page);
   const first = await readOnce(page);
-  if (first) return first;
+  if (first.vendor) return first;
   // A loader injected by script lands moments after load: look once more before calling the form clean.
   await page.waitForTimeout(LATE_INJECT_MS).catch(() => undefined); // allow-failopen: a closed page just skips the wait.
   return readOnce(page);
@@ -73,13 +104,28 @@ const READ_DOM = `(() => {
   document.querySelectorAll("script[src], iframe[src]").forEach((e) => refs.push(e.getAttribute("src") || ""));
   document.querySelectorAll('[class*="turnstile" i], [class*="captcha" i], [data-sitekey], [id*="captcha" i]')
     .forEach((e) => refs.push((e.getAttribute("class") || "") + " " + e.id));
-  return { refs, enterpriseGlobal: !!(window.grecaptcha && window.grecaptcha.enterprise) };
+  // A reCAPTCHA frame counts as a visible challenge only when a person can see it: invisible mode keeps its bframe
+  // off screen / hidden, and its anchor says size=invisible. A visible widget host (.g-recaptcha without size=invisible) counts too.
+  const shown = (e) => {
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0) return false;
+    for (let n = e; n; n = n.parentElement) {
+      const st = getComputedStyle(n);
+      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const frames = Array.from(document.querySelectorAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i]'));
+  const visibleFrame = frames.some((f) => !/size=invisible/i.test(f.getAttribute("src") || "") && shown(f));
+  const visibleHost = Array.from(document.querySelectorAll(".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i]"))
+    .some((h) => (h.getAttribute("data-size") || "").toLowerCase() !== "invisible" && shown(h));
+  return { refs, enterpriseGlobal: !!(window.grecaptcha && window.grecaptcha.enterprise), visibleChallenge: visibleFrame || visibleHost };
 })()`;
 
-async function readOnce(page: Page): Promise<CaptchaVendor | null> {
+async function readOnce(page: Page): Promise<{ vendor: CaptchaVendor | null; invisibleOnly: boolean }> {
   // allow-failopen: a failed probe (navigation mid-read) leaves the per-field result, which is what we had before.
   const facts = (await page.evaluate(READ_DOM).catch(() => null)) as CaptchaDomFacts | null;
-  return facts ? detectCaptchaVendor(facts) : null;
+  return facts ? { vendor: detectCaptchaVendor(facts), invisibleOnly: captchaIsInvisibleOnly(facts) } : { vendor: null, invisibleOnly: false };
 }
 
 /** A visible challenge widget, its loader, or its token field (Recruitee). Invisible plain reCAPTCHA (size=invisible) is left out: it shows no challenge. */

@@ -88,7 +88,7 @@ export function routeLane(input: LaneInput): LaneVerdict {
   const missing = unfilledEssential(summary);
   if (missing) return { lane: "needs_you", reason: missing };
   const letter = letterQuestions.length > 0 ? `cover letter field present, ${SHADOW_LETTER_NOTE}` : `no cover letter field, ${SHADOW_LETTER_NOTE}`;
-  return { lane: "auto", reason: `${summary.filled} of ${summary.total} fields filled, no required question open, no bot check; ${letter}` };
+  return { lane: "auto", reason: `${summary.filled} of ${summary.total} fields filled, no required question open, ${summary.invisibleBotCheck ? `only an invisible ${summary.invisibleBotCheck} (no visible challenge)` : "no bot check"}; ${letter}` };
 }
 
 /** The slice of a job_applications row the selection rule reads. */

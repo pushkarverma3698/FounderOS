@@ -38,6 +38,8 @@ export interface ScrapedField {
   readonly options?: readonly string[];
   readonly isConsent?: boolean;
   readonly isCaptcha?: boolean;
+  /** T-94: the bot check is reCAPTCHA Enterprise running invisibly, with no visible challenge on the page. */
+  readonly invisibleOnly?: boolean;
   readonly isEligibility?: boolean;
 }
 

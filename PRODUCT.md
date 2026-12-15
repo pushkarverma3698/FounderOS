@@ -27,7 +27,7 @@ Today it reads 0 (tracker T-38, T-72). The weekly target number: founder decides
 - No job-search SaaS built from this repo until the founder re-opens it.
 
 ## Decided defaults
-- Auto-send only when the form has no bot check, every answer has a recorded source, and limits allow: 10 a day, one per company per 30 days, kill switch `/autoapply off` (ADR-018 amendment 2026-11-15; switched on 2026-12-08, tracker T-72).
+- Auto-send only when the form has no bot check, except that a form whose only bot check is an invisible reCAPTCHA Enterprise may auto-send when `JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA` is on (default off; decided 2026-12-15, reversible, tracker T-94); a visible challenge never does. The bot submits through the normal browser flow and never uses a CAPTCHA solver or token service. Every answer must also have a recorded source, and limits must allow: 10 a day, one per company per 30 days, kill switch `/autoapply off` (ADR-018 amendment 2026-11-15; switched on 2026-12-08, tracker T-72).
 - Sponsor gate: a role must match the IND recognised-sponsor register (`docs/JOBHUNT.md` § Screening).
 - Workday ranks low (tracker T-3, answer 2026-12-02).
 - Daily brief: 6 do-today plus 4 stretch, 24 h freshness (`docs/JOBHUNT.md`).
