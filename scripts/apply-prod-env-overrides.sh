@@ -211,7 +211,10 @@ echo "==> Patched .env: AGENT_MODEL=$primary_model, WORKER_AGENT_MODEL=$worker_m
 #   AUTO_APPLY_SEND_RESOLVED=on (T-85): a resolved row goes through the same canAutoSend limits as a direct row.
 #     canAutoSend also refuses a second send to the same employer posting URL within 30 days, whatever company
 #     spelling the row carries (the guard that T-17 lacked). Set to off here to stop sending resolved rows.
-grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|SHADOW_RESOLVE_AGGREGATORS|AUTO_APPLY_SEND_RESOLVED|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP)=' .env > .env.patched || true
+#   JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1 (T-94, decided 2026-12-15 under the founder's "maximum automation"
+#     delegation): a form whose only bot check is an invisible reCAPTCHA Enterprise may auto-send under the same
+#     canAutoSend limits. A visible challenge still hands off; no solver is used. Set to 0 here to stop it.
+grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|SHADOW_RESOLVE_AGGREGATORS|AUTO_APPLY_SEND_RESOLVED|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP|JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA)=' .env > .env.patched || true
 {
   printf '%s\n' 'APIFY_PLAN=free'
   printf '%s\n' 'JOBHUNT_MONTHLY_CAP_USD=2.00'
@@ -222,10 +225,11 @@ grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING
   printf '%s\n' 'AUTO_APPLY_SEND_RESOLVED=on'
   printf '%s\n' 'AUTO_APPLY_PREPARE_PER_RUN=5'
   printf '%s\n' 'AUTO_APPLY_DAILY_CAP=10'
+  printf '%s\n' 'JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1'
 } >> .env.patched
 mv .env.patched .env
 chmod 600 .env
-echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=on"
+echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=on, JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1"
 # AI Studio key — forwarded from a GitHub secret so a PROD_DOTENV re-render can
 # never wipe it. Still required: image-gen/web-search/gap-scanner call
 # generativelanguage.googleapis.com directly with this key (not migrated to
