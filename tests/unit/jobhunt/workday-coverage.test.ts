@@ -3,6 +3,12 @@
  * never counted). Coverage is boards actually fetched out of boards on file.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dataDir = mkdtempSync(join(tmpdir(), "wd-cov-"));
+process.env["FOUNDEROS_DATA_ROOT"] = dataDir;
 
 const rows: Record<string, unknown>[] = [];
 vi.mock("../../../src/db/job-run-queries.js", () => ({ recordIngestRun: async (r: Record<string, unknown>) => void rows.push(r) }));
@@ -25,7 +31,7 @@ const { sweepBoards } = await import("../../../src/tools/jobhunt/free-ats-source
 const { resetWorkdayRotation, finishWorkdaySweep, selectWorkdayBoards, WORKDAY_BACKOFF_MAX_MS } = await import(
   "../../../src/tools/jobhunt/workday-pacing.js"
 );
-const { workdayCoverageLine, recordWorkdayCoverage, resetWorkdayCoverage } = await import("../../../src/tools/jobhunt/workday-coverage.js");
+const { workdayCoverageLine, recordWorkdayCoverage, resetWorkdayCoverage, workdayCoverageStatePath, workdayTrackingSince } = await import("../../../src/tools/jobhunt/workday-coverage.js");
 import type { FreeBoard } from "../../../src/tools/jobhunt/free-boards.js";
 
 const wd = (i: number): FreeBoard => ({ name: `T${i}`, ats: "workday", token: `t${i}/wd5/site${i}`, markets: ["NL"] });
@@ -105,12 +111,14 @@ describe("workday coverage metric", () => {
 
 describe("workdayCoverageLine", () => {
   it("says it in plain words", () => {
-    expect(workdayCoverageLine({ sweeps: 48, fetched: 316, total: 395 })).toBe(
-      "Workday: 316 of 395 boards fetched in the last 24 h (80%) over 48 sweeps.",
+    expect(workdayCoverageLine({ sweeps: 48, fetched: 35, total: 395 })).toBe(
+      "Workday: 35 of 395 boards fetched in the last 24 h over 48 sweeps.",
     );
   });
-  it("flags the low case", () => {
-    expect(workdayCoverageLine({ sweeps: 10, fetched: 12, total: 395 })).toContain("below the 80% target");
+  it("is below target under 35 boards and not at or above 35", () => {
+    expect(workdayCoverageLine({ sweeps: 10, fetched: 34, total: 395 })).toContain("below the 35-board target");
+    expect(workdayCoverageLine({ sweeps: 10, fetched: 35, total: 395 })).not.toContain("below");
+    expect(workdayCoverageLine({ sweeps: 10, fetched: 50, total: 395 })).not.toContain("below");
     expect(workdayCoverageLine({ sweeps: 0, fetched: 0, total: 0 })).toBe("Workday: no sweep recorded in the last 24 h.");
   });
 });
@@ -144,14 +152,55 @@ describe("recordWorkdayCoverage counts distinct boards", () => {
     const row = await run(keys(80, 10), at(25));
     expect(row).toMatchObject({ returned: 50, screened: 10 });
   });
-  it("says at least when the process has been up under 24 h", () => {
-    expect(workdayCoverageLine({ sweeps: 5, fetched: 316, total: 395, uptimeMs: 3 * 3_600_000 })).toBe(
-      "Workday: at least 316 of 395 boards fetched in the last 24 h (80%) over 5 sweeps.",
+  it("says at least when coverage has been tracked under 24 h", () => {
+    expect(workdayCoverageLine({ sweeps: 5, fetched: 36, total: 395, trackedMs: 3 * 3_600_000 })).toBe(
+      "Workday: at least 36 of 395 boards fetched in the last 24 h over 5 sweeps.",
     );
   });
-  it("is plain when the process has been up 24 h or more", () => {
-    expect(workdayCoverageLine({ sweeps: 48, fetched: 316, total: 395, uptimeMs: 24 * 3_600_000 })).toBe(
-      "Workday: 316 of 395 boards fetched in the last 24 h (80%) over 48 sweeps.",
+  it("is plain when coverage has been tracked 24 h or more", () => {
+    expect(workdayCoverageLine({ sweeps: 48, fetched: 36, total: 395, trackedMs: 24 * 3_600_000 })).toBe(
+      "Workday: 36 of 395 boards fetched in the last 24 h over 48 sweeps.",
     );
+  });
+});
+
+describe("coverage survives a restart (T-80)", () => {
+  const keys = (from: number, n: number) => Array.from({ length: n }, (_, i) => `t${from + i}`);
+  const t0 = new Date("2026-12-03T00:00:00Z");
+  const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
+  const run = async (k: string[], now: Date) => {
+    await recordWorkdayCoverage("s", { total: 395, fetched: k.length, fetchedKeys: k }, now);
+    return rows.at(-1);
+  };
+  beforeEach(() => {
+    resetWorkdayCoverage();
+    rows.length = 0;
+    writeFileSync(workdayCoverageStatePath(), "{}"); // damaged: starts empty
+  });
+
+  it("keeps boards fetched in the last 24 h after a restart and drops older ones", async () => {
+    await run(keys(0, 30), at(0));
+    await run(keys(30, 10), at(20));
+    resetWorkdayCoverage(); // restart
+    const row = await run(keys(100, 5), at(25)); // t0..t29 are 25 h old
+    expect(row).toMatchObject({ returned: 15, screened: 5 });
+    expect(await workdayTrackingSince()).toBe(JSON.parse(readFileSync(workdayCoverageStatePath(), "utf8")).since);
+  });
+
+  it("a damaged file starts empty and does not throw", async () => {
+    writeFileSync(workdayCoverageStatePath(), "not json{");
+    resetWorkdayCoverage();
+    await expect(run(keys(0, 3), at(0))).resolves.toMatchObject({ returned: 3 });
+    expect(JSON.parse(readFileSync(workdayCoverageStatePath(), "utf8")).since).toBe(at(0).getTime());
+  });
+
+  it("a report and a sweep racing on the first call after a restart keep the saved boards (T-113)", async () => {
+    const since = at(-5).getTime();
+    writeFileSync(workdayCoverageStatePath(), JSON.stringify({ version: 1, since, fetched: { a: at(-1).getTime(), b: at(-1).getTime(), c: at(-1).getTime() } }));
+    resetWorkdayCoverage();
+    await Promise.all([workdayTrackingSince(at(0).getTime()), run(["d"], at(0))]);
+    const file = JSON.parse(readFileSync(workdayCoverageStatePath(), "utf8"));
+    expect(Object.keys(file.fetched).sort()).toEqual(["a", "b", "c", "d"]);
+    expect(file.since).toBe(since);
   });
 });
