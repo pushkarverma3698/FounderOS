@@ -7,7 +7,9 @@ import {
   FEED_STALE_MS,
   FORGET_MS,
   isAwake,
+  KEYBOARD_VERSION,
   LATER_MS,
+  looksLikeSecret,
   MAX_OPEN_CARDS,
   parseDecisionCallback,
   planCards,
@@ -29,7 +31,7 @@ const card = (id = ID, project = "founderos-jobs"): DecisionCard => ({
   buttons: [{ key: "yes", label: "Yes" }],
 });
 const feed = (over: Partial<DecisionFeed> = {}): DecisionFeed => ({ generatedAt: NOON_IST, readProjects: ["founderos-jobs"], cards: [card()], results: {}, ...over });
-const sent = (over: Partial<SentCard> = {}): SentCard => ({ mid: 7, card: card(), status: "open", at: NOON_IST, ...over });
+const sent = (over: Partial<SentCard> = {}): SentCard => ({ mid: 7, card: card(), status: "open", at: NOON_IST, kb: KEYBOARD_VERSION, ...over });
 const idOf = (n: number): string => `000000000${n}`;
 
 describe("the card", () => {
@@ -42,7 +44,7 @@ describe("the card", () => {
 
   it("always ends with Not now, and every payload round-trips within Telegram's 64 bytes", () => {
     const rows = cardKeyboard(card()).map((r) => r[0]!);
-    expect(rows.map((b) => b.text)).toEqual(["Yes", "Not now"]);
+    expect(rows.map((b) => b.text)).toEqual(["Yes", "My own answer", "Not now"]);
     expect(rows.every((b) => Buffer.byteLength(b.callback_data) <= 64)).toBe(true);
     expect(parseDecisionCallback(rows[0]!.callback_data)).toEqual({ id: ID, key: "yes" });
     expect(parseDecisionCallback("job:1:yes")).toBeNull();
@@ -103,6 +105,21 @@ describe("planCards", () => {
     const state: CardState = { [ID]: sent({ status: "closed" }) };
     expect(planCards(feed({ cards: [], generatedAt: later }), state, later)).toEqual([{ kind: "forget", id: ID }]);
     expect(planCards(feed({ generatedAt: later }), state, later)).toEqual([]);
+  });
+});
+
+describe("T-177: own answers and old buttons", () => {
+  it("re-sends an open card with an older keyboard once, from a fresh feed, by day", () => {
+    const old = sent({ kb: undefined });   // sent before the keyboard changed
+    expect(planCards(feed(), { [ID]: old }, NOON_IST)).toEqual([{ kind: "resend", id: ID, card: card(), oldMid: 7 }]);
+    expect(planCards(feed(), { [ID]: sent() }, NOON_IST)).toEqual([]);
+    expect(planCards(feed(), { [ID]: old }, Date.parse("2026-12-01T18:00:00Z"))).toEqual([]);
+    expect(planCards(feed({ generatedAt: NOON_IST - FEED_STALE_MS - 1 }), { [ID]: old }, NOON_IST)).toEqual([]);
+  });
+
+  it("knows a key or password from an answer", () => {
+    expect(looksLikeSecret("apify_api_Xy12AbCdEfGhIjKlMnOpQrStUv")).toBe(true);
+    expect(looksLikeSecret("Yes, call it jobhunt and ship it on Monday 21 Dec")).toBe(false);
   });
 });
 
