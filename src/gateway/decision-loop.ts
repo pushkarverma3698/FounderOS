@@ -13,7 +13,11 @@ import {
   cardKeyboard,
   cardText,
   DECISION_PREFIX,
+  KEYBOARD_VERSION,
   LATER_KEY,
+  looksLikeSecret,
+  OWN_KEY,
+  ownAnswerPrompt,
   MAX_NOTE_CHARS,
   outcomeText,
   parseDecisionCallback,
@@ -49,6 +53,15 @@ async function edit(api: Api, chatId: string, sent: SentCard, text: string, with
   });
 }
 
+async function removeMessage(api: Api, chatId: string, mid: number): Promise<void> {
+  try {
+    await screenQuiet(() => api.deleteMessage(chatId, mid));
+  } catch (err) {
+    // allow-failopen: Telegram refuses deletes after 48 h; the old copy then stays, its buttons still answer the same card.
+    log.warn({ mid, err: String(err) }, "Old decision card could not be deleted");
+  }
+}
+
 /** One pass over the feed. */
 export function syncCards(api: Api, ownerChatId: string, now: number = Date.now()): Promise<void> {
   return exclusive(async () => {
@@ -65,11 +78,20 @@ export function syncCards(api: Api, ownerChatId: string, now: number = Date.now(
         state = { ...state, [a.id]: a.next };
         writeCards(dir, state);
         await edit(api, ownerChatId, a.next, a.text, a.withButtons);
+      } else if (a.kind === "resend") {
+        // T-177: new buttons on an open card: a fresh copy at the bottom of the chat, the old one removed
+        const msg = await screenQuiet(() =>
+          api.sendMessage(ownerChatId, cardText(a.card), { parse_mode: "HTML", reply_markup: { inline_keyboard: cardKeyboard(a.card) } }),
+        );
+        const { askMid: _ask, ...prev } = state[a.id]!;
+        state = { ...state, [a.id]: { ...prev, mid: msg.message_id, card: a.card, kb: KEYBOARD_VERSION, at: now } };
+        writeCards(dir, state);
+        await removeMessage(api, ownerChatId, a.oldMid);
       } else {
         const msg = await screenQuiet(() =>
           api.sendMessage(ownerChatId, cardText(a.card), { parse_mode: "HTML", reply_markup: { inline_keyboard: cardKeyboard(a.card) } }),
         );
-        state = { ...state, [a.card.id]: { mid: msg.message_id, card: a.card, status: "open", at: now } };
+        state = { ...state, [a.card.id]: { mid: msg.message_id, card: a.card, status: "open", at: now, kb: KEYBOARD_VERSION } };
         writeCards(dir, state);
       }
     }
@@ -118,6 +140,14 @@ export async function handleDecisionCallback(ctx: Context, ownerUserId: string |
         await edit(ctx.api, String(ctx.chat?.id), next, outcomeText(sent.card, "Not now. I will ask again tomorrow."), false);
         return "I will ask again tomorrow.";
       }
+      if (tap.key === OWN_KEY) {
+        const chatId = String(ctx.chat?.id);
+        const msg = await screenQuiet(() =>
+          ctx.api.sendMessage(chatId, ownAnswerPrompt(sent.card), { reply_markup: { force_reply: true, input_field_placeholder: "Your answer" } }),
+        );
+        writeCards(dir, { ...state, [tap.id]: { ...sent, askMid: msg.message_id } });
+        return "Type your answer below.";
+      }
       const button = sent.card.buttons.find((b) => b.key === tap.key);
       if (!button) return "That button is out of date.";
       return (await take(ctx, dir, tap.id, button.key, button.label, now)) ? "Saving." : "Already answered.";
@@ -139,8 +169,13 @@ export async function handleDecisionReply(ctx: Context, text: string, ownerUserI
   if (answer.startsWith("/")) return false;
   try {
     const reply = await exclusive(async () => {
-      const found = Object.entries(readCards(dir)).find(([, s]) => s.mid === mid);
+      const found = Object.entries(readCards(dir)).find(([, s]) => s.mid === mid || s.askMid === mid);
       if (!found) return null;
+      if (looksLikeSecret(answer)) {
+        // T-177: a key typed here would land in taps.jsonl and the tracker (a git repo). Nothing is written; his message goes.
+        await removeMessage(ctx.api, String(ctx.chat?.id), ctx.message!.message_id);
+        return "Not saved, and I deleted your message: it looks like a key or password. Put keys on the server instead (ask Claude for the one-line command), then tap Done on the card.";
+      }
       if (answer.length > MAX_NOTE_CHARS) return `That answer is too long (${answer.length} characters, at most ${MAX_NOTE_CHARS}). Nothing was saved.`;
       return (await take(ctx, dir, found[0], null, answer, now)) ? "" : "That question is already answered. Nothing was saved.";
     });
