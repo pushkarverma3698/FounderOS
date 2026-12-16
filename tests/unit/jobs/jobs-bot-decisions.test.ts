@@ -28,7 +28,7 @@ registerJobsHandlers(
 );
 
 let dir: string;
-let api: { sendMessage: ReturnType<typeof vi.fn>; editMessageText: ReturnType<typeof vi.fn> };
+let api: { sendMessage: ReturnType<typeof vi.fn>; editMessageText: ReturnType<typeof vi.fn>; deleteMessage: ReturnType<typeof vi.fn> };
 const writeFeed = (over: object = {}): void =>
   writeFileSync(join(dir, "feed.json"), JSON.stringify({ generatedAt: NOON_IST, readProjects: ["founderos-jobs"], cards: [CARD], results: {}, ...over }));
 const taps = (): Record<string, unknown>[] =>
@@ -48,7 +48,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "decisions-"));
   process.env["DECISIONS_DIR"] = dir;
   let mid = 100;
-  api = { sendMessage: vi.fn(async () => ({ message_id: ++mid })), editMessageText: vi.fn(async () => true) };
+  api = { sendMessage: vi.fn(async () => ({ message_id: ++mid })), editMessageText: vi.fn(async () => true), deleteMessage: vi.fn(async () => true) };
 });
 afterEach(() => {
   delete process.env["DECISIONS_DIR"];
@@ -64,7 +64,7 @@ describe("decision cards", () => {
     const [chat, text, opts] = api.sendMessage.mock.calls[0]!;
     expect(chat).toBe(String(OWNER));
     expect(text).toContain("May I rename it?");
-    expect(opts).toMatchObject({ parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ callback_data: `dq:${ID}:yes` }], [{ callback_data: `dq:${ID}:later` }]] } });
+    expect(opts).toMatchObject({ parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ callback_data: `dq:${ID}:yes` }], [{ callback_data: `dq:${ID}:own` }], [{ callback_data: `dq:${ID}:later` }]] } });
   });
 
   it("does nothing when the worker has not made the folder or the feed", async () => {
@@ -115,6 +115,44 @@ describe("decision cards", () => {
     await handlers.get("message:text")!(c);
     expect(taps()).toEqual([expect.objectContaining({ cardId: ID, key: null, note: "Call it jobhunt" })]);
     expect(c.reply).not.toHaveBeenCalled();
+  });
+
+  it("My own answer asks him to type it, and the typed reply is the answer (T-177)", async () => {
+    writeFeed();
+    await sync();
+    const c = tapCtx(`dq:${ID}:own`);
+    await tap(c);
+    expect(taps()).toEqual([]);
+    expect(c.answerCallbackQuery).toHaveBeenCalledWith({ text: "Type your answer below." });
+    const [chat, prompt, opts] = api.sendMessage.mock.calls[1]!;
+    expect(chat).toBe(String(OWNER));
+    expect(prompt).toContain("May I rename it?");
+    expect(opts).toMatchObject({ reply_markup: { force_reply: true } });
+    await handlers.get("message:text")!(replyCtx("Call it jobhunt", 102));
+    expect(taps()).toEqual([expect.objectContaining({ cardId: ID, key: null, note: "Call it jobhunt" })]);
+  });
+
+  it("a typed key or password is never saved, and his message is deleted (T-177)", async () => {
+    writeFeed();
+    await sync();
+    const c = replyCtx("apify_api_Xy12AbCdEfGhIjKlMnOpQrStUv", 101);
+    await handlers.get("message:text")!(c);
+    expect(taps()).toEqual([]);
+    expect(api.deleteMessage).toHaveBeenCalledWith(String(OWNER), 41);
+    expect(c.reply).toHaveBeenCalledWith(expect.stringContaining("Not saved"));
+    expect(cards()[ID]!.status).toBe("open");
+  });
+
+  it("an open card sent with the old buttons is sent again with the new ones, and the old copy goes (T-177)", async () => {
+    writeFeed();
+    writeFileSync(join(dir, "cards.json"), JSON.stringify({ [ID]: { mid: 55, card: CARD, status: "open", at: NOON_IST } }));
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+    expect(api.sendMessage.mock.calls[0]![2]).toMatchObject({ reply_markup: { inline_keyboard: [[{ callback_data: `dq:${ID}:yes` }], [{ callback_data: `dq:${ID}:own` }], [{ callback_data: `dq:${ID}:later` }]] } });
+    expect(api.deleteMessage).toHaveBeenCalledWith(String(OWNER), 55);
+    expect(cards()[ID]).toMatchObject({ mid: 101, status: "open", kb: 2 });
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);   // once
   });
 
   it("Not now writes no tap and asks again the next day", async () => {
