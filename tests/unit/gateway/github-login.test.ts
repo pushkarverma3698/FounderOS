@@ -127,6 +127,17 @@ describe("/github status", () => {
     expect(buttons(c.sent[0]!)).toContain('"text":"Sign in claude-agent"');
   });
 
+  it("GitHub not answering is not read as signed out, and a crashed in-process check still answers", async () => {
+    botAccount = acct("founderos", "error", null);
+    const c = mkctx();
+    await run(c);
+    expect(c.sent[0]!.text.split("\n")[1]).toBe("founderos: the check got no answer from GitHub. Send /github again in a minute.");
+    gh.setGithubLoginDepsForTest({ client: { socketPath: helper.path, connectTimeoutMs: 300, replyTimeoutMs: 400 }, probe: async () => Promise.reject(new Error("ENOSPC")) });
+    const d = mkctx();
+    await run(d);
+    expect(d.sent[0]!.text).toBe(`claude-agent: ${LOGIN}, pushes OK\nfounderos: the check got no answer from GitHub. Send /github again in a minute.`);
+  });
+
   it("a missing helper still shows the founderos line, says the helper is not answering, and offers no button", async () => {
     gh.setGithubLoginDepsForTest({ client: { socketPath: "/tmp/definitely-missing-gh.sock", connectTimeoutMs: 300, replyTimeoutMs: 300 }, probe });
     const c = mkctx();

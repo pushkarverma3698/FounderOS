@@ -48,6 +48,7 @@ const EMAIL_FIX = "GitHub refuses pushes: the account email is not verified. Ope
 export function accountLine(a: GithubAccount): string {
   const who = `${esc(a.account)}: `;
   if (a.push === "email_unverified") return who + EMAIL_FIX;
+  if (a.push === "error" && !a.login) return `${who}the check got no answer from GitHub. Send /github again in a minute.`;
   if (!a.tokenOk || !a.login || a.push === "no_token") return `${who}not signed in`;
   const login = esc(a.login);
   switch (a.push) {
@@ -150,7 +151,14 @@ export async function handleGithub(ctx: Context, ownerUserId: string | null): Pr
     await say(ctx, REFUSED_TEXT);
     return;
   }
-  const [st, bot] = await Promise.all([fetchGithubStatus(deps.client), deps.probe(BOT_ACCOUNT)]);
+  const [st, bot] = await Promise.all([
+    fetchGithubStatus(deps.client),
+    deps.probe(BOT_ACCOUNT).catch((err: unknown): GithubAccount => {
+      // allow-failopen: shown to him as "the push check got no answer"; the claude-agent line still goes out.
+      log.warn({ account: BOT_ACCOUNT, err: String(err) }, "In-process GitHub check failed");
+      return { account: BOT_ACCOUNT, login: null, tokenOk: false, push: "error" };
+    }),
+  ]);
   const routine = st.ok ? st.accounts.find((a) => a.account === ROUTINE_ACCOUNT) : undefined;
   if (!routine) log.warn({ account: ROUTINE_ACCOUNT, reason: "not_answering" }, "GitHub status unavailable");
   log.info({ routine: routine?.push ?? "unknown", bot: bot.push }, "GitHub status checked");
