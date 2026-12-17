@@ -246,6 +246,8 @@ export const COMMAND_MENU: readonly MenuCommand[] = [
   // ── System ────────────────────────────────────────────────────────────────
   { command: "login", description: "Sign the server's Claude accounts in again. login main for one account", group: "system" },
   { command: "github", description: "Is GitHub accepting pushes from the server? Sign claude-agent in again", group: "system" },
+  { command: "routines", description: "The server's scheduled routines: pause, resume, or /routines off and on for all", group: "system" },
+  { command: "focus", description: "Give every routine slot to one project for a while: /focus founderos 8h, /focus off", group: "system", example: "/focus founderos 8h" },
   { command: "commands", description: "Every command on one screen", group: "system" },
   { command: "start", description: "What this bot can do", group: "system" },
 ];
