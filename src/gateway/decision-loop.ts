@@ -91,7 +91,7 @@ export function syncCards(api: Api, ownerChatId: string, now: number = Date.now(
         const msg = await screenQuiet(() =>
           api.sendMessage(ownerChatId, cardText(a.card), { parse_mode: "HTML", reply_markup: { inline_keyboard: cardKeyboard(a.card) } }),
         );
-        state = { ...state, [a.card.id]: { mid: msg.message_id, card: a.card, status: "open", at: now, kb: KEYBOARD_VERSION } };
+        state = { ...state, [a.card.id]: { mid: msg.message_id, card: a.card, status: "open", at: now, sentAt: state[a.card.id]?.sentAt ?? now, kb: KEYBOARD_VERSION } };
         writeCards(dir, state);
       }
     }
