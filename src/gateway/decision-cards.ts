@@ -52,6 +52,8 @@ export interface DecisionCard {
   /** What happens with no answer, a full sentence. */
   readonly ifNothing: string;
   readonly buttons: readonly DecisionButton[];
+  /** An outage only he can end, or a release: sent past MAX_OPEN_CARDS and takes no place in it (T-179). */
+  readonly urgent?: boolean;
 }
 
 export interface TapResult {
@@ -155,7 +157,7 @@ export function planCards(feed: DecisionFeed, state: CardState, now: number): Ca
     } else if (gone && (sent.status === "open" || sent.status === "later")) {
       actions.push({ kind: "edit", id, text: outcomeText(sent.card, "Closed: this was settled somewhere else."), withButtons: false, next: { ...sent, status: "closed", at: now } });
     } else if (sent.status === "open") {
-      open += 1;
+      if (!sent.card.urgent) open += 1;
       const current = listed.get(id);
       if ((sent.kb ?? 1) < KEYBOARD_VERSION && current && fresh && isAwake(now)) actions.push({ kind: "resend", id, card: current, oldMid: sent.mid });
     } else if (sent.status === "closed" && gone && now - sent.at > FORGET_MS) {
@@ -165,11 +167,11 @@ export function planCards(feed: DecisionFeed, state: CardState, now: number): Ca
 
   if (!fresh || !isAwake(now)) return actions;
   for (const card of feed.cards) {
-    if (open >= MAX_OPEN_CARDS) break;
+    if (!card.urgent && open >= MAX_OPEN_CARDS) continue;
     const sent = state[card.id];
     const due = !sent || (sent.status === "later" && now - sent.at >= LATER_MS);
     if (!due) continue;
-    open += 1;
+    if (!card.urgent) open += 1;
     actions.push({ kind: "send", card });
   }
   return actions;
