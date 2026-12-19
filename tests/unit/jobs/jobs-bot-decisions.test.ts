@@ -182,6 +182,17 @@ describe("decision cards", () => {
     expect(sentAt()).toBe(NOON_IST);
   });
 
+  it("an urgent card in the feed is sent although five cards are open (T-179)", async () => {
+    const others = Array.from({ length: 6 }, (_, n) => ({ ...CARD, id: `${n}`.repeat(10) }));
+    writeFeed({ cards: others });
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(5);
+    writeFeed({ cards: [{ ...CARD, question: "Pay the bill.", urgent: true }, ...others] });
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(6);
+    expect(api.sendMessage.mock.calls[5]![1]).toContain("Pay the bill.");
+  });
+
   it("says so when the tap cannot be written, and the card stays open", async () => {
     writeFeed();
     await sync();
