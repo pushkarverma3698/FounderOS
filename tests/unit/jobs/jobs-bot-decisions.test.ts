@@ -163,6 +163,25 @@ describe("decision cards", () => {
     expect(cards()[ID]!.status).toBe("later");
   });
 
+  it("sentAt stays the first ask through Not now, the second ask and the close (T-188)", async () => {
+    const sentAt = (): unknown => (cards()[ID] as unknown as { sentAt?: number }).sentAt;
+    const nextDay = NOON_IST + 25 * 3_600_000;
+    writeFeed();
+    await sync();
+    expect(sentAt()).toBe(NOON_IST);
+    const state = JSON.parse(readFileSync(join(dir, "cards.json"), "utf8")) as Record<string, object>;
+    writeFileSync(join(dir, "cards.json"), JSON.stringify({ [ID]: { ...state[ID], status: "later", at: NOON_IST } }));
+    writeFeed({ generatedAt: nextDay });
+    await sync(nextDay);
+    expect(api.sendMessage).toHaveBeenCalledTimes(2);
+    expect(sentAt()).toBe(NOON_IST);
+    await tap(tapCtx(`dq:${ID}:yes`));
+    writeFeed({ generatedAt: nextDay, cards: [], results: { [String(taps()[0]!["tapId"])]: { ok: true, text: "Saved." } } });
+    await sync(nextDay);
+    expect(cards()[ID]!.status).toBe("closed");
+    expect(sentAt()).toBe(NOON_IST);
+  });
+
   it("says so when the tap cannot be written, and the card stays open", async () => {
     writeFeed();
     await sync();

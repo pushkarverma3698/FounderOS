@@ -77,6 +77,8 @@ export interface SentCard {
   readonly status: CardStatus;
   /** When the status last changed, epoch ms. */
   readonly at: number;
+  /** When he was first asked, epoch ms; never changes, so telegram-log can say how long he took. */
+  readonly sentAt?: number;
   readonly tapId?: string;
   readonly answer?: string;
   readonly warned?: boolean;
