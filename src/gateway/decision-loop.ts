@@ -22,7 +22,9 @@ import {
   outcomeText,
   parseDecisionCallback,
   planCards,
+  SHOW_CARDS,
   type CardState,
+  type DecisionCard,
   type SentCard,
 } from "./decision-cards.js";
 import { appendTap, decisionDir, newTapId, readCards, readFeed, writeCards } from "./decision-store.js";
@@ -62,6 +64,30 @@ async function removeMessage(api: Api, chatId: string, mid: number): Promise<voi
   }
 }
 
+/** A fresh copy of a card at the bottom of the chat; the old one is removed. */
+async function moveDown(api: Api, chatId: string, dir: string, state: CardState, id: string, card: DecisionCard, now: number): Promise<CardState> {
+  const msg = await screenQuiet(() =>
+    api.sendMessage(chatId, cardText(card), { parse_mode: "HTML", reply_markup: { inline_keyboard: cardKeyboard(card) } }),
+  );
+  const { askMid: _ask, ...prev } = state[id]!;
+  const next: CardState = { ...state, [id]: { ...prev, status: "open", mid: msg.message_id, card, kb: KEYBOARD_VERSION, at: now } };
+  writeCards(dir, next);
+  await removeMessage(api, chatId, prev.mid);
+  return next;
+}
+
+/** The digest's "Show my cards" button (T-180): every card that waits for him, oldest ask first. */
+function showCards(api: Api, chatId: string, dir: string, now: number): Promise<string> {
+  return exclusive(async () => {
+    let state: CardState = readCards(dir);
+    const waiting = Object.entries(state)
+      .filter(([, s]) => s.status === "open" || s.status === "later")
+      .sort(([, a], [, b]) => (a.sentAt ?? a.at) - (b.sentAt ?? b.at));
+    for (const [id, s] of waiting) state = await moveDown(api, chatId, dir, state, id, s.card, now);
+    return waiting.length ? "Your cards are below." : "Nothing waits for you.";
+  });
+}
+
 /** One pass over the feed. */
 export function syncCards(api: Api, ownerChatId: string, now: number = Date.now()): Promise<void> {
   return exclusive(async () => {
@@ -80,13 +106,7 @@ export function syncCards(api: Api, ownerChatId: string, now: number = Date.now(
         await edit(api, ownerChatId, a.next, a.text, a.withButtons);
       } else if (a.kind === "resend") {
         // T-177: new buttons on an open card: a fresh copy at the bottom of the chat, the old one removed
-        const msg = await screenQuiet(() =>
-          api.sendMessage(ownerChatId, cardText(a.card), { parse_mode: "HTML", reply_markup: { inline_keyboard: cardKeyboard(a.card) } }),
-        );
-        const { askMid: _ask, ...prev } = state[a.id]!;
-        state = { ...state, [a.id]: { ...prev, mid: msg.message_id, card: a.card, kb: KEYBOARD_VERSION, at: now } };
-        writeCards(dir, state);
-        await removeMessage(api, ownerChatId, a.oldMid);
+        state = await moveDown(api, ownerChatId, dir, state, a.id, a.card, now);
       } else {
         const msg = await screenQuiet(() =>
           api.sendMessage(ownerChatId, cardText(a.card), { parse_mode: "HTML", reply_markup: { inline_keyboard: cardKeyboard(a.card) } }),
@@ -121,6 +141,14 @@ export async function handleDecisionCallback(ctx: Context, ownerUserId: string |
   const dir = decisionDir();
   if (!isFounderDm(ctx, ownerUserId)) {
     await ctx.answerCallbackQuery({ text: "Only the founder can answer this." });
+    return true;
+  }
+  if (data === SHOW_CARDS && dir) {
+    const toast = await showCards(ctx.api, String(ctx.chat?.id), dir, now).catch((err: unknown) => {
+      log.error({ err: String(err) }, "Cards could not be shown again");
+      return "Could not show them all. Tap again in a minute.";
+    });
+    await ctx.answerCallbackQuery({ text: toast });
     return true;
   }
   const tap = parseDecisionCallback(data);
