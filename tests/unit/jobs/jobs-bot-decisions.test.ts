@@ -193,6 +193,36 @@ describe("decision cards", () => {
     expect(api.sendMessage.mock.calls[5]![1]).toContain("Pay the bill.");
   });
 
+  it("Show my cards sends every waiting card again, oldest first, and the new copies answer (T-180)", async () => {
+    const other = { ...CARD, id: "b".repeat(10), question: "May I delete it?" };
+    writeFeed();
+    await sync();
+    writeFeed({ cards: [CARD, other] });
+    await sync(NOON_IST + 60_000);
+    await tap(tapCtx(`dq:${ID}:later`));
+    const c = tapCtx("dq:show");
+    await tap(c);
+    expect(c.answerCallbackQuery).toHaveBeenCalledWith({ text: "Your cards are below." });
+    expect(api.sendMessage.mock.calls.slice(2).map((m) => String(m[1]).includes("rename"))).toEqual([true, false]);
+    expect(api.deleteMessage.mock.calls.map((m) => m[1])).toEqual([101, 102]);
+    expect([cards()[ID]!.status, cards()[ID]!.mid, cards()[other.id]!.mid]).toEqual(["open", 103, 104]);
+    await tap(tapCtx(`dq:${ID}:yes`));
+    expect(taps()).toHaveLength(1);
+    const again = tapCtx("dq:show");
+    await tap(again);
+    expect(api.sendMessage).toHaveBeenCalledTimes(5);
+  });
+
+  it("Show my cards says when nothing waits, and works for nobody else (T-180)", async () => {
+    const c = tapCtx("dq:show");
+    await tap(c);
+    expect(c.answerCallbackQuery).toHaveBeenCalledWith({ text: "Nothing waits for you." });
+    writeFeed();
+    await sync();
+    await tap(tapCtx("dq:show", 777, { id: 777, type: "private" }));
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
   it("says so when the tap cannot be written, and the card stays open", async () => {
     writeFeed();
     await sync();
