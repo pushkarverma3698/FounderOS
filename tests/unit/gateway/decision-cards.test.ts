@@ -64,6 +64,17 @@ describe("planCards", () => {
     expect(planCards(feed({ generatedAt: NOON_IST - FEED_STALE_MS - 1 }), {}, NOON_IST)).toEqual([]);
   });
 
+  it("sends an urgent card when the limit is full, wherever it stands, and gives it no place (T-179)", () => {
+    const full = Object.fromEntries(Array.from({ length: MAX_OPEN_CARDS }, (_, n) => [idOf(n), sent({ card: card(idOf(n)) })]));
+    const listed = Array.from({ length: MAX_OPEN_CARDS + 1 }, (_, n) => card(idOf(n)));
+    const urgent = { ...card(idOf(50)), urgent: true };
+    expect(planCards(feed({ cards: [...listed, urgent] }), full, NOON_IST)).toEqual([{ kind: "send", card: urgent }]);
+    const open = { [idOf(50)]: sent({ card: urgent }) };
+    expect(planCards(feed({ cards: [urgent, ...listed] }), open, NOON_IST)).toHaveLength(MAX_OPEN_CARDS);
+    const night = NOON_IST + 14 * 3_600_000;
+    expect(planCards({ ...feed({ cards: [urgent] }), generatedAt: night }, {}, night)).toEqual([]);
+  });
+
   it("keeps at most MAX_OPEN_CARDS open", () => {
     const cards = Array.from({ length: MAX_OPEN_CARDS + 2 }, (_, n) => card(idOf(n)));
     expect(planCards(feed({ cards }), {}, NOON_IST)).toHaveLength(MAX_OPEN_CARDS);
