@@ -32,6 +32,8 @@ const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 export const LATER_KEY = "later";
 /** "My own answer": the bot asks him to type it (a force-reply prompt); the typed text is the answer. */
 export const OWN_KEY = "own";
+/** The digest's button (claude-notify sends it): show every waiting card again. */
+export const SHOW_CARDS = "dq:show";
 /** Bumped when every card's buttons change: open cards sent with an older keyboard are sent again (T-177, 2026-12-16). */
 export const KEYBOARD_VERSION = 2;
 /** A typed answer that looks like a key or password (same rule as decision-bridge's SECRET): never written anywhere. */
