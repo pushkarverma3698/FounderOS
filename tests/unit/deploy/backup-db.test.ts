@@ -35,7 +35,7 @@ describe("backup-db.sh", () => {
     expect(r.status, r.stderr).toBe(0);
     const dumps = readdirSync(backups).filter((f) => f.startsWith("founderos-"));
     expect(dumps).toHaveLength(1);
-    expect(mode(join(backups, dumps[0]))).toBe("600");
+    expect(mode(join(backups, dumps[0] ?? ""))).toBe("600");
     expect(mode(backups)).toBe("700");
   });
 
