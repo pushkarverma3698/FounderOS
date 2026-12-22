@@ -13,8 +13,8 @@ import type { FreeAts, FreeBoard } from "./free-boards.js";
 
 export const MAX_GUESSED_FETCHES = 18;
 // Only ATSes whose own response names the employer: a 200 with a title match is not proof the board is theirs (T-79).
-// Lever and Ashby carry no employer name, so a guessed slug on them is never accepted and never fetched.
-const GUESS_ATS: readonly FreeAts[] = ["workable", "smartrecruiters", "greenhouse", "recruitee"];
+// Lever, Ashby and BambooHR carry no employer name, so a guessed slug on them is never accepted and never fetched.
+const GUESS_ATS: readonly FreeAts[] = ["workable", "smartrecruiters", "greenhouse", "recruitee", "teamtailor", "personio"];
 
 /** Slug guesses, most likely first: the aggregator's own company segment, then the name squashed with and without hyphens. */
 export function slugGuesses(company: string, aggregatorUrl: string | null): string[] {
@@ -22,7 +22,8 @@ export function slugGuesses(company: string, aggregatorUrl: string | null): stri
   const out: string[] = [];
   let seg = "";
   try {
-    seg = /^\/companies\/([a-z0-9-]+)\//i.exec(new URL(aggregatorUrl ?? "").pathname)?.[1]?.toLowerCase() ?? "";
+    // Matches both Himalayas (/companies/<slug>/...) and Arbeitnow (/jobs/companies/<slug>/...).
+    seg = /^\/(?:jobs\/)?companies\/([a-z0-9-]+)\//i.exec(new URL(aggregatorUrl ?? "").pathname)?.[1]?.toLowerCase() ?? "";
   } catch {
     // allow-failopen: no usable aggregator URL only drops one slug guess.
   }
@@ -38,7 +39,9 @@ export async function resolveByNameGuess(
   aggregatorUrl: string | null,
   fetchBoardImpl: BoardFetchLike,
 ): Promise<GuessMatch> {
+  const want = normCompany(company);
   let fetched = 0;
+  if (!want) return { url: null, fetched };
   for (const token of slugGuesses(company, aggregatorUrl)) {
     for (const ats of GUESS_ATS) {
       if (fetched >= MAX_GUESSED_FETCHES) return { url: null, fetched };
@@ -46,7 +49,7 @@ export async function resolveByNameGuess(
       fetched++;
       try {
         const res = await fetchBoardImpl(board);
-        const own = res.ok && res.employer !== undefined && normCompany(res.employer) === normCompany(company);
+        const own = res.ok && res.employer !== undefined && normCompany(res.employer) === want;
         const hit = own ? matchTitle(title, res.candidates ?? []) : null;
         if (hit) return { url: hit.url, board };
       } catch {
