@@ -12,7 +12,7 @@ import type { ScrapedField, ScrapedFieldKind } from "./form-brain.js";
 import { recruiteeNewCandidateUrl } from "./recruitee-reveal.js";
 import { classifyFormUrl, classifyFormTarget, resolveFormTargetUrl, type FormPlatform } from "./form-platform.js";
 import { cssEscapeAttr, idSelector, installEvaluateShim, readComboboxOptions, stampSelector } from "./form-combobox.js";
-import { CAPTCHA_WIDGET, probeCaptcha, VENDOR_LABEL } from "./captcha-detect.js";
+import { CAPTCHA_WIDGET, probeCaptchaDetails, VENDOR_LABEL } from "./captcha-detect.js";
 import { revealSmartRecruitersForm } from "./form-smartrecruiters.js";
 import { revealBambooHrForm } from "./form-personio-bamboohr.js";
 
@@ -385,14 +385,14 @@ export async function scrapePageFields(page: Page, platform: FormPlatform): Prom
 
   // Bot checks the per-field test above cannot see (Recruitee hCaptcha, Greenhouse reCAPTCHA Enterprise, Workable
   // Turnstile): read the live DOM. Reported so the row goes to hand_off; never solved.
-  const { vendor, invisibleOnly } = await probeCaptcha(page);
+  const { vendor, invisibleOnly, visibleChallenge } = await probeCaptchaDetails(page);
   const labelled = vendor ? VENDOR_LABEL[vendor] : "CAPTCHA";
   if (fields.some((f) => f.isCaptcha)) {
-    if (vendor) fields.forEach((f, i) => { if (f.isCaptcha) fields[i] = { ...f, label: labelled, ...(invisibleOnly ? { invisibleOnly } : {}) }; });
+    fields.forEach((f, i) => { if (f.isCaptcha) fields[i] = { ...f, ...(vendor ? { label: labelled } : {}), visibleChallenge, ...(invisibleOnly ? { invisibleOnly } : {}) }; });
   } else {
     // allow-failopen: a failed probe leaves the per-field result, which is what we had before this check.
     const widget = vendor ? 1 : await page.locator(CAPTCHA_WIDGET).count().catch(() => 0);
-    if (widget > 0) fields.push({ selector: CAPTCHA_WIDGET, type: "captcha", label: labelled, required: false, isCaptcha: true, ...(invisibleOnly ? { invisibleOnly } : {}) });
+    if (widget > 0) fields.push({ selector: CAPTCHA_WIDGET, type: "captcha", label: labelled, required: false, isCaptcha: true, visibleChallenge, ...(invisibleOnly ? { invisibleOnly } : {}) });
   }
 
   return fields;
