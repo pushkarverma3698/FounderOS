@@ -21,6 +21,7 @@ vi.mock("../../../src/tools/jobhunt/held-submit.js", async (importOriginal) => {
 });
 
 import { parseApplyProfile } from "../../../src/tools/jobhunt/apply-profile.js";
+import { canLaunchBrowser } from "../../helpers/browser.js";
 import { submitApplicationForm } from "../../../src/tools/jobhunt/form-runner.js";
 
 const FORM_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Acme AI Application</title></head><body>
@@ -67,7 +68,7 @@ describe("submitApplicationForm: error after the click", () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
-  it("returns clicked:true, confirmed:false (not ok:false) when the post-click step throws", async () => {
+  it.skipIf(!canLaunchBrowser)("returns clicked:true, confirmed:false (not ok:false) when the post-click step throws", async () => {
     const parsed = parseApplyProfile(profileJson);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
