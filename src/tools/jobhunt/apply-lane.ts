@@ -73,7 +73,10 @@ export function routeLane(input: LaneInput): LaneVerdict {
   if (summary.hasCaptcha) {
     // The vendor label is in the reason so the Mac worker lease (mac-worker-rules.ts: captcha|bot check|turnstile) still matches.
     const named = summary.captchaVendor ? `Bot check on the form (${summary.captchaVendor})` : "CAPTCHA or reCAPTCHA widget on the form";
-    return { lane: "hand_off", reason: `${named}; a person has to solve it` };
+    const probe = summary.captchaProbe
+      ? ` [vendor=${summary.captchaProbe.vendor}, visibleChallenge=${summary.captchaProbe.visibleChallenge}, flag=${summary.captchaProbe.flagOn ? "on" : "off"}]`
+      : "";
+    return { lane: "hand_off", reason: `${named}; a person has to solve it${probe}` };
   }
   const letterQuestions = summary.requiredUnanswered.filter((q) => LETTER_QUESTION.test(q.label));
   const questions = summary.requiredUnanswered.filter((q) => !LETTER_QUESTION.test(q.label));

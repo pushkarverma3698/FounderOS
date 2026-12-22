@@ -14,7 +14,7 @@
  */
 
 import { answerSourceOf, type AnswerSource } from "./answer-source.js";
-import { invisibleAutosendOn } from "./captcha-detect.js";
+import { captchaVendorSlug, invisibleAutosendOn, type CaptchaVisibility } from "./captcha-detect.js";
 import type { FormFillAction, ScrapedField, ScrapedFieldKind } from "./form-brain.js";
 
 /** Longest answer the page accepts or offers (the same cap `apply-answers` enforces on a post). */
@@ -72,6 +72,13 @@ export function filledAnswerOf(action: FilledAction, fields: readonly ScrapedFie
 
 export type UnansweredQuestion = Extract<FormFillAction, { kind: "ask" }>;
 
+/** T-122: probe facts recorded on a blocked bot-check form so lane reasons split by cause. */
+export interface CaptchaProbeSummary {
+  readonly vendor: string;
+  readonly visibleChallenge: CaptchaVisibility;
+  readonly flagOn: boolean;
+}
+
 export interface FormPlanSummary {
   readonly filled: number;
   readonly total: number;
@@ -82,11 +89,20 @@ export interface FormPlanSummary {
   readonly hasCaptcha: boolean;
   /** The vendor the scraper named ("reCAPTCHA Enterprise", "Cloudflare Turnstile"...); absent when the widget was unnamed. */
   readonly captchaVendor?: string;
+  /** T-122: probe facts behind hasCaptcha (vendor slug, visibleChallenge, and whether the invisible flag was on). */
+  readonly captchaProbe?: CaptchaProbeSummary;
   /** T-94: set when the form's only bot check is an invisible reCAPTCHA Enterprise and the flag let it through. */
   readonly invisibleBotCheck?: string;
   readonly readyToSubmit: boolean;
   /** Every scraped field in the form's own order (no CAPTCHA widgets), with the value the bot filled when it did. The hand-off panel reads it. */
   readonly formFields?: readonly { readonly label: string; readonly fieldType: string; readonly value?: string }[];
+}
+
+function aggregateVisibility(captchaFields: readonly ScrapedField[]): CaptchaVisibility | undefined {
+  if (captchaFields.length === 0) return undefined;
+  if (captchaFields.some((f) => f.visibleChallenge === "true")) return "true";
+  if (captchaFields.every((f) => f.visibleChallenge === "false")) return "false";
+  return captchaFields.some((f) => f.visibleChallenge !== undefined) ? "unknown" : undefined;
 }
 
 export function summariseFormPlan(
@@ -98,9 +114,19 @@ export function summariseFormPlan(
   const captchaFields = fields.filter((f) => f.isCaptcha || f.type === "captcha");
   const captchaField = captchaFields[0];
   // T-94: with the flag on, a form whose every bot-check field is the invisible reCAPTCHA Enterprise is not a hard block.
-  const invisibleOnly = (opts.invisibleAutosend ?? invisibleAutosendOn()) && captchaFields.length > 0 && captchaFields.every((f) => f.invisibleOnly === true);
+  const flagOn = opts.invisibleAutosend ?? invisibleAutosendOn();
+  const invisibleOnly = flagOn && captchaFields.length > 0 && captchaFields.every((f) => f.invisibleOnly === true);
   const hasCaptcha = captchaField !== undefined && !invisibleOnly;
   const vendorLabel = captchaField && captchaField.label !== "CAPTCHA" && captchaField.label.trim() !== "" ? captchaField.label : undefined;
+  const visibleChallenge = aggregateVisibility(captchaFields);
+  const captchaProbe: CaptchaProbeSummary | undefined =
+    hasCaptcha && (vendorLabel !== undefined || visibleChallenge !== undefined)
+      ? {
+          vendor: vendorLabel ? (captchaVendorSlug(vendorLabel) ?? vendorLabel) : "unknown",
+          visibleChallenge: visibleChallenge ?? "unknown",
+          flagOn,
+        }
+      : undefined;
   const unanswered: UnansweredQuestion[] = [];
   const filledAnswers: FilledAnswer[] = [];
 
@@ -136,6 +162,7 @@ export function summariseFormPlan(
     requiredUnanswered,
     hasCaptcha,
     ...(vendorLabel && !invisibleOnly ? { captchaVendor: vendorLabel } : {}),
+    ...(captchaProbe ? { captchaProbe } : {}),
     ...(invisibleOnly ? { invisibleBotCheck: vendorLabel ?? "reCAPTCHA Enterprise" } : {}),
     readyToSubmit: requiredUnanswered.length === 0 && !hasCaptcha,
     formFields,

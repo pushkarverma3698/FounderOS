@@ -24,9 +24,27 @@ export const VENDOR_LABEL: Readonly<Record<CaptchaVendor, string>> = {
   datadome: "DataDome captcha",
 };
 
+export type CaptchaVisibility = "true" | "false" | "unknown";
+
+export interface CaptchaProbeResult {
+  readonly vendor: CaptchaVendor | null;
+  readonly invisibleOnly: boolean;
+  readonly visibleChallenge: CaptchaVisibility;
+}
+
+const VENDOR_BY_LABEL = new Map<string, CaptchaVendor>(
+  (Object.entries(VENDOR_LABEL) as [CaptchaVendor, string][]).map(([slug, label]) => [label, slug]),
+);
+
+/** Reverse-map a VENDOR_LABEL string back to its vendor slug, or null when unnamed / custom. */
+export function captchaVendorSlug(label: string): CaptchaVendor | null {
+  return VENDOR_BY_LABEL.get(label) ?? null;
+}
+
 const VENDOR_PATTERNS: readonly (readonly [CaptchaVendor, RegExp])[] = [
   ["recaptcha-enterprise", /recaptcha\/enterprise/i],
-  ["turnstile", /challenges\.cloudflare\.com|turnstile/i],
+  // "(?<!--)": a BEM layout class such as Greenhouse's "application--turnstile" is not Cloudflare Turnstile (T-122).
+  ["turnstile", /challenges\.cloudflare\.com|(?<!--)turnstile/i],
   ["hcaptcha", /hcaptcha|h-captcha/i],
   ["friendly-captcha", /frc-captcha|friendlycaptcha|friendly-challenge/i],
   // SmartRecruiters apply app: geo.captcha-delivery.com challenge iframe (T-88). Not js.datadome.co/tags.js: that passive tag shows no challenge (T-89).
@@ -85,27 +103,75 @@ export async function probeCaptchaVendor(page: Page): Promise<CaptchaVendor | nu
   return (await probeCaptcha(page)).vendor;
 }
 
-/** The vendor and whether it is invisible-only (T-94). */
-export async function probeCaptcha(page: Page): Promise<{ readonly vendor: CaptchaVendor | null; readonly invisibleOnly: boolean }> {
+/** The vendor, invisible-only verdict, and raw visibility fact from the live DOM (T-94, T-122). */
+export async function probeCaptchaDetails(page: Page): Promise<CaptchaProbeResult> {
   // A banner can hold the vendor's loader back until the visitor chooses (Nebius, Turnstile): decline it first.
   await dismissCookieBanner(page);
-  const first = await readOnce(page);
-  if (first.vendor) return first;
-  // A loader injected by script lands moments after load: look once more before calling the form clean.
+  const first = await readOnceDetails(page);
+  if (first.vendor && first.vendor !== "recaptcha-enterprise") return first;
+  // A loader injected by script — or an enterprise.js widget mounting its size=invisible anchor — lands moments after load.
   await page.waitForTimeout(LATE_INJECT_MS).catch(() => undefined); // allow-failopen: a closed page just skips the wait.
-  return readOnce(page);
+  const second = await readOnceDetails(page);
+  return second.vendor || !first.vendor ? second : first;
 }
 
-const LATE_INJECT_MS = 400;
+/** The vendor and whether it is invisible-only (T-94). */
+export async function probeCaptcha(page: Page): Promise<{ readonly vendor: CaptchaVendor | null; readonly invisibleOnly: boolean }> {
+  const { vendor, invisibleOnly } = await probeCaptchaDetails(page);
+  return { vendor, invisibleOnly };
+}
 
-/** Runs in the page. A string, not a function: this project's TS config has no DOM types. */
-const READ_DOM = `(() => {
+/** Wait between live DOM probes so script-injected loaders and enterprise.js invisible anchors can mount. */
+export const LATE_INJECT_MS = 400;
+
+export interface CaptchaFrameSnapshot {
+  readonly src: string;
+  readonly shown: boolean;
+}
+
+export interface CaptchaHostSnapshot {
+  readonly isRecaptcha: boolean;
+  readonly dataSize: string;
+  readonly hasInvisibleAnchor: boolean;
+  readonly shown: boolean;
+}
+
+export interface CaptchaDomSnapshot {
+  readonly refs: readonly string[];
+  readonly enterpriseGlobal: boolean;
+  readonly frames: readonly CaptchaFrameSnapshot[];
+  readonly hosts: readonly CaptchaHostSnapshot[];
+}
+
+/** True when a captcha host element is an invisible widget (data-size=invisible, or a JS-rendered invisible .g-recaptcha). */
+export function isInvisibleCaptchaHost(host: CaptchaHostSnapshot): boolean {
+  const size = host.dataSize.trim().toLowerCase();
+  if (size === "invisible") return true;
+  return size === "" && host.isRecaptcha && host.hasInvisibleAnchor;
+}
+
+/** Pure visibility classifier over a live-DOM snapshot: true when any non-invisible captcha frame or host is shown. */
+export function hasVisibleCaptchaChallenge(snapshot: Pick<CaptchaDomSnapshot, "frames" | "hosts">): boolean {
+  const visibleFrame = snapshot.frames.some((f) => !/size=invisible/i.test(f.src) && f.shown);
+  const visibleHost = snapshot.hosts.some((h) => !isInvisibleCaptchaHost(h) && h.shown);
+  return visibleFrame || visibleHost;
+}
+
+/** Convert a raw live-DOM snapshot into CaptchaDomFacts for the vendor and invisible-only classifiers. */
+export function domSnapshotToFacts(snapshot: CaptchaDomSnapshot): CaptchaDomFacts {
+  return {
+    refs: snapshot.refs,
+    enterpriseGlobal: snapshot.enterpriseGlobal,
+    visibleChallenge: hasVisibleCaptchaChallenge(snapshot),
+  };
+}
+
+/** Runs in the page to collect raw captcha DOM facts. A string, not a function: this project's TS config has no DOM types. */
+export const CAPTCHA_READ_DOM = `(() => {
   const refs = [];
   document.querySelectorAll("script[src], iframe[src]").forEach((e) => refs.push(e.getAttribute("src") || ""));
   document.querySelectorAll('[class*="turnstile" i], [class*="captcha" i], [data-sitekey], [id*="captcha" i]')
     .forEach((e) => refs.push((e.getAttribute("class") || "") + " " + e.id));
-  // A reCAPTCHA frame counts as a visible challenge only when a person can see it: invisible mode keeps its bframe
-  // off screen / hidden, and its anchor says size=invisible. A visible widget host (.g-recaptcha without size=invisible) counts too.
   const shown = (e) => {
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0) return false;
@@ -115,17 +181,35 @@ const READ_DOM = `(() => {
     }
     return true;
   };
-  const frames = Array.from(document.querySelectorAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i]'));
-  const visibleFrame = frames.some((f) => !/size=invisible/i.test(f.getAttribute("src") || "") && shown(f));
-  const visibleHost = Array.from(document.querySelectorAll(".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i]"))
-    .some((h) => (h.getAttribute("data-size") || "").toLowerCase() !== "invisible" && shown(h));
-  return { refs, enterpriseGlobal: !!(window.grecaptcha && window.grecaptcha.enterprise), visibleChallenge: visibleFrame || visibleHost };
+  const frames = Array.from(document.querySelectorAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i]'))
+    .map((f) => ({ src: f.getAttribute("src") || "", shown: shown(f) }));
+  const hosts = Array.from(document.querySelectorAll(".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i]"))
+    .map((h) => ({
+      isRecaptcha: h.classList.contains("g-recaptcha"),
+      dataSize: (h.getAttribute("data-size") || "").toLowerCase(),
+      hasInvisibleAnchor: !!h.querySelector('iframe[src*="recaptcha" i][src*="size=invisible" i]'),
+      shown: shown(h),
+    }));
+  return { refs, enterpriseGlobal: !!(window.grecaptcha && window.grecaptcha.enterprise), frames, hosts };
 })()`;
 
-async function readOnce(page: Page): Promise<{ vendor: CaptchaVendor | null; invisibleOnly: boolean }> {
+type RawDomRead = CaptchaDomSnapshot | CaptchaDomFacts;
+
+function isDomSnapshot(raw: RawDomRead): raw is CaptchaDomSnapshot {
+  return "frames" in raw && Array.isArray(raw.frames) && "hosts" in raw && Array.isArray(raw.hosts);
+}
+
+function visibilityOf(facts: CaptchaDomFacts | null): CaptchaVisibility {
+  if (!facts || typeof facts.visibleChallenge !== "boolean") return "unknown";
+  return facts.visibleChallenge ? "true" : "false";
+}
+
+async function readOnceDetails(page: Page): Promise<CaptchaProbeResult> {
   // allow-failopen: a failed probe (navigation mid-read) leaves the per-field result, which is what we had before.
-  const facts = (await page.evaluate(READ_DOM).catch(() => null)) as CaptchaDomFacts | null;
-  return facts ? { vendor: detectCaptchaVendor(facts), invisibleOnly: captchaIsInvisibleOnly(facts) } : { vendor: null, invisibleOnly: false };
+  const raw = (await page.evaluate(CAPTCHA_READ_DOM).catch(() => null)) as RawDomRead | null;
+  if (!raw) return { vendor: null, invisibleOnly: false, visibleChallenge: "unknown" };
+  const facts = isDomSnapshot(raw) ? domSnapshotToFacts(raw) : raw;
+  return { vendor: detectCaptchaVendor(facts), invisibleOnly: captchaIsInvisibleOnly(facts), visibleChallenge: visibilityOf(facts) };
 }
 
 /** A visible challenge widget, its loader, or its token field (Recruitee). Invisible plain reCAPTCHA (size=invisible) is left out: it shows no challenge. */

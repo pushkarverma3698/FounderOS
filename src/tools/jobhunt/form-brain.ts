@@ -40,6 +40,8 @@ export interface ScrapedField {
   readonly isCaptcha?: boolean;
   /** T-94: the bot check is reCAPTCHA Enterprise running invisibly, with no visible challenge on the page. */
   readonly invisibleOnly?: boolean;
+  /** T-122: visibility reported by the live DOM captcha probe ("unknown" when unreadable or absent). */
+  readonly visibleChallenge?: "true" | "false" | "unknown";
   readonly isEligibility?: boolean;
 }
 
