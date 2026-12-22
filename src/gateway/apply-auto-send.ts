@@ -19,6 +19,7 @@ import type { JobApplication } from "../db/schema.js";
 import { childLogger } from "../infra/logger.js";
 import { jobsChatId, sendMessageTo, sendPhoto } from "../infra/telegram-send.js";
 import { letterIsRequired } from "../tools/jobhunt/auto-send-rules.js";
+import { LOCK_BUSY_SKIP_DETAIL } from "../tools/jobhunt/shadow-apply-report.js";
 import type { FormPlanSummary } from "../tools/jobhunt/form-filled.js";
 import { getProfile } from "../tools/jobhunt/profile-config.js";
 import { artifactDirForChat, resolveCoverLetter } from "./apply-material.js";
@@ -80,7 +81,7 @@ export async function runAutoSend(
   deps: AutoSendDeps = realAutoSendDeps(),
 ): Promise<AutoSendOutcome> {
   const release = tryLockApply(row.id, Date.now(), "submit");
-  if (!release) return { kind: "skipped", detail: "the row is being filled or sent already" };
+  if (!release) return { kind: "skipped", detail: LOCK_BUSY_SKIP_DETAIL };
   const chatId = deps.chatId();
   try {
     const full = await deps.loadRow(row.id, profileId);
