@@ -71,10 +71,24 @@ const SUBMITTED_ACTION = "job_application_submitted";
 
 export async function loadScoreboardInput(profileId: string, start: Date, end: Date, now: Date): Promise<ScoreboardInput> {
   const db = getDb();
-  const caught = await db
-    .select({ created_at: jobApplications.created_at, apply_lane: jobApplications.apply_lane, apply_lane_at: jobApplications.apply_lane_at })
-    .from(jobApplications)
-    .where(and(eq(jobApplications.profile_id, profileId), gte(jobApplications.created_at, start), lt(jobApplications.created_at, end)));
+  const [caught, routedAutoToday] = await Promise.all([
+    db
+      .select({ created_at: jobApplications.created_at, apply_lane: jobApplications.apply_lane, apply_lane_at: jobApplications.apply_lane_at })
+      .from(jobApplications)
+      .where(and(eq(jobApplications.profile_id, profileId), gte(jobApplications.created_at, start), lt(jobApplications.created_at, end))),
+    // Read by apply_lane_at so auto-send refusals/crashes on rows created on an earlier day are not missed (T-110).
+    db
+      .select({ apply_lane: jobApplications.apply_lane, apply_lane_reason: jobApplications.apply_lane_reason })
+      .from(jobApplications)
+      .where(
+        and(
+          eq(jobApplications.profile_id, profileId),
+          eq(jobApplications.apply_lane, "auto"),
+          gte(jobApplications.apply_lane_at, start),
+          lt(jobApplications.apply_lane_at, end),
+        ),
+      ),
+  ]);
   const logRows = (action: string) =>
     db
       .select({ payload: actionLog.payload })
@@ -104,6 +118,7 @@ export async function loadScoreboardInput(profileId: string, start: Date, end: D
     sendableRates,
     offTrackCheck,
     caught,
+    routedAutoToday,
     waitingLanes: waiting.map((w) => w.apply_lane),
     aggregatorLanes: aggregatorRows.map((r) => r.apply_lane),
     tailorFailures: tailorFailed.map((r) => p(r).reason ?? "unknown"),

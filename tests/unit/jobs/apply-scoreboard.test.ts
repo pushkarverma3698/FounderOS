@@ -131,3 +131,137 @@ describe("tailoring line (T-53)", () => {
     expect(formatScoreboard("", countScoreboard(input)).join("\n")).not.toContain("CV tailoring:");
   });
 });
+
+describe("filled to sent breakdown (T-110)", () => {
+  const filledLost: ScoreboardInput = {
+    caught: [
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "needs_you", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "10 required question(s) unanswered" },
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "needs_you", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "Greenhouse emails a confirmation code" },
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "5 of 5 fields filled; not auto-sent: already applied to this company within 30 days" },
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "5 of 5 fields filled; not auto-sent: /autoapply is off for this profile" },
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "5 of 5 fields filled; not auto-sent: already applied to this company within 30 days" },
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "auto-sent: confirmed" },
+      // Non-auto rows never appear in notAutoSent even if their reason text mentions the marker.
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "hand_off", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "Bot check; not auto-sent: captcha" },
+      { created_at: t("2026-12-14T08:00:00Z"), apply_lane: null, apply_lane_at: null, apply_lane_reason: null },
+    ],
+    waitingLanes: ["needs_you", "needs_you", "hand_off"],
+    attempts: 1,
+    submitted: [{ via: "auto" }],
+    results: [],
+  };
+
+  it("splits filled by auto vs needs_you and groups not auto-sent reasons biggest first", () => {
+    const s = countScoreboard(filledLost);
+    expect(s.filled).toBe(6);
+    expect(s.filledBy).toEqual({ auto: 4, needsYou: 2 });
+    expect(s.notAutoSent).toEqual([
+      { reason: "already applied to this company within 30 days", count: 2 },
+      { reason: "/autoapply is off for this profile", count: 1 },
+    ]);
+  });
+
+  it("prints the filled breakdown and each not auto-sent reason, escaped", () => {
+    const text = formatScoreboard("Pushkar", countScoreboard(filledLost)).join("\n");
+    expect(text).toContain("Filled: 4 auto, 2 needs you");
+    expect(text).toContain("Not auto-sent: 3");
+    expect(text).toContain("• 2 × already applied to this company within 30 days");
+    expect(text).toContain("• 1 × /autoapply is off for this profile");
+    const withHtml = countScoreboard({
+      ...filledLost,
+      caught: [{ created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "x; not auto-sent: <bad> & reason" }],
+    });
+    expect(formatScoreboard("Pushkar", withHtml).join("\n")).toContain("• 1 × &lt;bad&gt; &amp; reason");
+  });
+
+  it("omits both lines when nothing was filled, and omits Not auto-sent when no auto row was refused", () => {
+    const empty = formatScoreboard("Pushkar", countScoreboard({ caught: [], waitingLanes: [], attempts: 0, submitted: [], results: [] })).join("\n");
+    expect(empty).not.toContain("Filled:");
+    expect(empty).not.toContain("Not auto-sent:");
+    const clean = formatScoreboard("Pushkar", countScoreboard(input)).join("\n");
+    expect(clean).toContain("Filled: 1 auto, 1 needs you");
+    expect(clean).not.toContain("Not auto-sent:");
+  });
+
+  it("normalizes blank reasons after the marker to unknown and caps long reasons", () => {
+    const long = "a".repeat(120);
+    const s = countScoreboard({
+      caught: [
+        { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "ok; not auto-sent:   " },
+        { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: `ok; not auto-sent: ${long}` },
+      ],
+      waitingLanes: [],
+      attempts: 0,
+      submitted: [],
+      results: [],
+    });
+    expect(s.notAutoSent.find((r) => r.reason === "unknown")?.count).toBe(1);
+    expect(s.notAutoSent.find((r) => r.reason.endsWith("…"))?.reason.length).toBe(80);
+  });
+
+  it("splits long not auto-sent lists across messages without dropping any reason", () => {
+    const many = {
+      ...countScoreboard(filledLost),
+      notAutoSent: Array.from({ length: 40 }, (_, n) => ({ reason: `refusal reason ${n}`, count: 1 })),
+    };
+    const parts = formatScoreboard("Pushkar", many, 300);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((p) => p.length <= 300)).toBe(true);
+    expect(parts.join("\n")).toContain("refusal reason 39");
+  });
+
+  it("is not empty when caught auto rows were refused before send so the evening batch prints the breakdown", () => {
+    const refusedOnly = countScoreboard({
+      caught: [
+        { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "5 of 5 fields filled; not auto-sent: already applied to this company within 30 days" },
+      ],
+      waitingLanes: [],
+      attempts: 0,
+      submitted: [],
+      results: [],
+    });
+    expect(refusedOnly.notAutoSent).toHaveLength(1);
+    expect(isEmptyScoreboard(refusedOnly)).toBe(false);
+  });
+
+  it("counts refusals and pre-send crashes from routedAutoToday even when the row was created on an earlier day", () => {
+    const crossDay = countScoreboard({
+      caught: [],
+      routedAutoToday: [
+        { apply_lane: "auto", apply_lane_reason: "5 of 5 fields filled; not auto-sent: already applied to this company within 30 days" },
+        { apply_lane: "auto", apply_lane_reason: "5 of 5 fields filled; auto-send failed: db down" },
+        { apply_lane: "auto", apply_lane_reason: "5 of 5 fields filled; auto-send failed:   " },
+        // hand_off failures already report under Failed via job_auto_send_result and must not be double-counted here.
+        { apply_lane: "hand_off", apply_lane_reason: "auto-send failed: Timeout 10000ms exceeded" },
+      ],
+      waitingLanes: [],
+      attempts: 0,
+      submitted: [],
+      results: [],
+    });
+    expect(crossDay.notAutoSent).toEqual([
+      { reason: "already applied to this company within 30 days", count: 1 },
+      { reason: "auto-send failed: db down", count: 1 },
+      { reason: "auto-send failed: unknown", count: 1 },
+    ]);
+    expect(isEmptyScoreboard(crossDay)).toBe(false);
+    const text = formatScoreboard("Pushkar", crossDay).join("\n");
+    expect(text).toContain("Not auto-sent: 3");
+    expect(text).toContain("• 1 × auto-send failed: db down");
+  });
+
+  it("uses routedAutoToday when provided (even when empty) instead of falling back to caught", () => {
+    const s = countScoreboard({
+      caught: [
+        { created_at: t("2026-12-14T08:00:00Z"), apply_lane: "auto", apply_lane_at: t("2026-12-14T09:00:00Z"), apply_lane_reason: "ok; not auto-sent: stale" },
+      ],
+      routedAutoToday: [],
+      waitingLanes: [],
+      attempts: 0,
+      submitted: [],
+      results: [],
+    });
+    expect(s.notAutoSent).toEqual([]);
+    expect(isEmptyScoreboard(s)).toBe(true);
+  });
+});
