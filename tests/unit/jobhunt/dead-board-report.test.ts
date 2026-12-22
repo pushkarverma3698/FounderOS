@@ -64,7 +64,32 @@ describe("dead board weekly report", () => {
     expect(text).not.toContain("greenhouse/acme");
     expect(text).not.toContain("Replace in");
     expect(text).toContain("1 still dead with no replacement");
-    expect(text).toContain("1 dead board already has a live replacement");
+    expect(text).toContain("0 dead boards with a live replacement");
+    expect(text).toContain("1 dead board marked replaced");
+    expect(text).not.toMatch(/drop the dead row/);
+    expect((await loadBoardHealth(root))["ashby:acme"]?.replaced_by).toBe("greenhouse/acme");
+  });
+
+  it("T-125: a marked row is never asked again, and a second run reports 0 newly marked", async () => {
+    const { root, send, run } = await setup(registry, ["ashby:acme"]);
+    await run({});
+    const fetched: string[] = [];
+    await runDeadBoardReport({ registry: () => registry, health: { root, now: () => NOW }, send, staggerMs: 0, fetch: async (x) => (fetched.push(x.token), { ok: false, board: x, error: "HTTP 404", status: 404 }) });
+    expect(fetched).toEqual([]);
+    const second = (send.mock.calls[1] as unknown as [string])[0];
+    expect(second).toContain("0 dead boards with a live replacement");
+    expect(second).not.toContain("marked replaced");
+    const { splitBySkip } = await import("../../../src/tools/jobhunt/board-health.js");
+    expect(splitBySkip([acme], await loadBoardHealth(root), new Date("2027-06-01T00:00:00Z")).skipped).toEqual([acme]);
+  });
+
+  it("T-125: a mark is cleared when its replacement leaves the list, so the row is probed again", async () => {
+    const { root, send, run } = await setup(registry, ["ashby:acme"]);
+    await run({});
+    const fetched: string[] = [];
+    await runDeadBoardReport({ registry: () => [acme, live], health: { root, now: () => NOW }, send, staggerMs: 0, fetch: async (x) => (fetched.push(x.token), { ok: false, board: x, error: "HTTP 404", status: 404 }) });
+    expect(fetched).toEqual(["acme"]);
+    expect((await loadBoardHealth(root))["ashby:acme"]?.replaced_by).toBeUndefined();
   });
 
   it("keeps a replacement-less dead board dead on 404 and counts it", async () => {
@@ -86,7 +111,7 @@ describe("dead board weekly report", () => {
     await run({ "greenhouse:acme": true });
     const text = (send.mock.calls[0] as unknown as [string])[0];
     expect(text).toContain("0 still dead with no replacement");
-    expect(text).toContain("1 dead board already has a live replacement");
+    expect(text).toContain("0 dead boards with a live replacement");
   });
 
   it("sends 150 replacement-less dead boards as ONE message with a count, not a list", async () => {
