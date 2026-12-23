@@ -32,7 +32,8 @@ import { hasNoEmployerLink, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl
 import { prepareApplicationForm } from "./form-runner.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
 import { artifactDirForChat, resolveResumePdf } from "./resume-pdf.js";
-import { AUTO_SEND_FAILED_MARK, AUTO_SENT_PREFIX, urgentShadowRows, formatShadowSummary, type ShadowRoutedRow } from "./shadow-apply-report.js";
+import { AUTO_SEND_FAILED_MARK, AUTO_SENT_PREFIX, LOCK_BUSY_SKIP_DETAIL, urgentShadowRows, formatShadowSummary, type ShadowRoutedRow } from "./shadow-apply-report.js";
+import { NOT_AUTO_SENT_MARKER } from "./apply-scoreboard.js";
 
 /** What this pass reads off a job_applications row (a full JobApplication satisfies it). */
 export type ShadowRow = Pick<JobApplication, "id" | "company" | "title" | "url" | "track"> &
@@ -185,7 +186,7 @@ async function maybeAutoSend(
     );
     if (!decision.ok) {
       log.info({ rowId: row.id, reason: decision.reason }, "Auto-send not allowed for this row");
-      const notSent: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; not auto-sent: ${decision.reason}` };
+      const notSent: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; ${NOT_AUTO_SENT_MARKER} ${decision.reason}` };
       await deps.record(row.id, notSent, deps.now()); // T-57: the row itself says why it was not attempted
       return notSent;
     }
@@ -201,11 +202,24 @@ async function maybeAutoSend(
       await deps.record(row.id, handOff, deps.now());
       return handOff;
     }
-    return { lane: "auto", reason: out.kind === "sent" ? `${AUTO_SENT_PREFIX} ${out.detail}` : `${verdict.reason}; not auto-sent: ${out.detail}` };
+    if (out.kind === "skipped") {
+      // Lock contention means another caller (e.g. Mini App Submit) already owns the row; never stamp it as a refusal.
+      if (out.detail === LOCK_BUSY_SKIP_DETAIL) return verdict;
+      const notSent: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; ${NOT_AUTO_SENT_MARKER} ${out.detail}` };
+      await deps.record(row.id, notSent, deps.now());
+      return notSent;
+    }
+    return { lane: "auto", reason: `${AUTO_SENT_PREFIX} ${out.detail}` };
   } catch (err) {
     // allow-failopen: a failed limit lookup or send crash leaves the row on the auto lane for the founder to send by hand.
-    log.error({ rowId: row.id, err: (err as Error).message }, "Auto-send step failed; nothing further sent for this row");
-    return { lane: "auto", reason: `${verdict.reason}; ${AUTO_SEND_FAILED_MARK} ${(err as Error).message}` };
+    const message = (err as Error).message;
+    log.error({ rowId: row.id, err: message }, "Auto-send step failed; nothing further sent for this row");
+    const failed: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; ${AUTO_SEND_FAILED_MARK} ${message}` };
+    await deps.record(row.id, failed, deps.now()).catch((recordErr: Error) => {
+      // allow-failopen: the crash is already logged and returned; a second DB failure must not abort the pass.
+      log.warn({ rowId: row.id, err: recordErr.message }, "Could not record auto-send crash on the row");
+    });
+    return failed;
   }
 }
 

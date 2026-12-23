@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobApplication } from "../../../src/db/schema.js";
 import type { FormPlanSummary } from "../../../src/tools/jobhunt/form-filled.js";
+import { LOCK_BUSY_SKIP_DETAIL } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 
 vi.mock("../../../src/infra/logger.js", () => ({
   logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }) },
@@ -82,7 +83,7 @@ describe("runAutoSend", () => {
   it("skips a row another run holds the lock on", async () => {
     const release = tryLockApply("r1", Date.now(), "submit");
     const { d } = deps();
-    expect(await runAutoSend(row, "p1", clean, d)).toMatchObject({ kind: "skipped" });
+    expect(await runAutoSend(row, "p1", clean, d)).toEqual({ kind: "skipped", detail: LOCK_BUSY_SKIP_DETAIL });
     expect(d.reserve).not.toHaveBeenCalled();
     release?.();
   });

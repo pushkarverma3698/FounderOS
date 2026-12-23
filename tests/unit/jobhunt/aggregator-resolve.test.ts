@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { matchTitle, normCompany, resolveFromBoards } from "../../../src/tools/jobhunt/aggregator-board-match.js";
+import { slugGuesses } from "../../../src/tools/jobhunt/aggregator-name-guess.js";
 import { resolveAggregatorRow, type ResolveDeps } from "../../../src/tools/jobhunt/aggregator-resolve.js";
 import { resolveEmployerApplyDetailed } from "../../../src/tools/jobhunt/aggregator-apply-url.js";
 import type { FreeBoard } from "../../../src/tools/jobhunt/free-boards.js";
@@ -132,6 +133,86 @@ describe("T-58 aggregator resolve by employer name", () => {
       await resolveAggregatorRow({ company: "Some Long-Name Co", title: "X", url: "https://himalayas.app/companies/other-slug/jobs/x" }, deps({ fetchBoard }));
       expect(fetchBoard.mock.calls.length).toBeLessThanOrEqual(18);
       expect(fetchBoard.mock.calls.length).toBeGreaterThan(0);
+    });
+
+    it("resolves through a guessed teamtailor or personio board and registers it", async () => {
+      for (const [ats, url] of [
+        ["teamtailor", "https://velsera.teamtailor.com/jobs/123-vp-software-engineering"],
+        ["personio", "https://velsera.jobs.personio.com/job/123"],
+      ] as const) {
+        const register = vi.fn(async () => undefined);
+        const r = await resolveAggregatorRow(VEL, deps({
+          register,
+          fetchBoard: async (b) =>
+            b.ats === ats && b.token === "velsera"
+              ? { ok: true, employer: "Velsera", candidates: [job(b, "VP, Software Engineering- Clinical", url)] }
+              : { ok: true, candidates: [] },
+        }));
+        expect(r.url).toBe(url);
+        expect(r.outcome).toMatch(/by name guess/);
+        expect(register).toHaveBeenCalledWith(expect.objectContaining({ ats, token: "velsera" }));
+      }
+    });
+
+    it("rejects a guessed teamtailor or personio board whose employer name mismatches or is absent", async () => {
+      for (const ats of ["teamtailor", "personio"] as const) {
+        const register = vi.fn(async () => undefined);
+        const mismatch = await resolveAggregatorRow(VEL, deps({
+          register,
+          fetchBoard: async (b) =>
+            b.ats === ats
+              ? { ok: true, employer: "Velsera Staffing", candidates: [job(b, "VP, Software Engineering- Clinical", "https://example.com/1")] }
+              : { ok: true, candidates: [] },
+        }));
+        const absent = await resolveAggregatorRow(VEL, deps({
+          register,
+          fetchBoard: async (b) =>
+            b.ats === ats
+              ? { ok: true, candidates: [job(b, "VP, Software Engineering- Clinical", "https://example.com/1")] }
+              : { ok: true, candidates: [] },
+        }));
+        expect(mismatch.url).toBeNull();
+        expect(absent.url).toBeNull();
+        expect(register).not.toHaveBeenCalled();
+      }
+    });
+
+    it("never guesses ATSes whose board response carries no employer name", async () => {
+      const seenAts = new Set<string>();
+      await resolveAggregatorRow(VEL, deps({
+        fetchBoard: async (b) => {
+          seenAts.add(b.ats);
+          return { ok: false };
+        },
+      }));
+      expect(seenAts.has("lever")).toBe(false);
+      expect(seenAts.has("ashby")).toBe(false);
+      expect(seenAts.has("bamboohr")).toBe(false);
+      expect(seenAts.has("teamtailor")).toBe(true);
+      expect(seenAts.has("personio")).toBe(true);
+    });
+
+    it("extracts the company slug from Arbeitnow /jobs/companies/<slug>/ URLs", () => {
+      expect(
+        slugGuesses("Adesso", "https://www.arbeitnow.nl/jobs/companies/adesso-netherlands/senior-data-scientist-utrecht-196103"),
+      ).toEqual(["adesso-netherlands", "adesso"]);
+      expect(
+        slugGuesses("Acme", "https://himalayas.app/companies/acme-hq/jobs/engineer?utm_source=api"),
+      ).toEqual(["acme-hq", "acme"]);
+      expect(slugGuesses("Acme", "https://jobicy.com/jobs/163127-applied-ai-engineer")).toEqual(["acme"]);
+    });
+
+    it("does not match when the company name normalises to empty", async () => {
+      const register = vi.fn(async () => undefined);
+      const r = await resolveAggregatorRow(
+        { company: "Inc.", title: "Engineer", url: "https://himalayas.app/companies/empty-co/jobs/engineer" },
+        deps({
+          register,
+          fetchBoard: async (b) => ({ ok: true, employer: "LLC", candidates: [job(b, "Engineer", "https://example.com/1")] }),
+        }),
+      );
+      expect(r.url).toBeNull();
+      expect(register).not.toHaveBeenCalled();
     });
   });
 });

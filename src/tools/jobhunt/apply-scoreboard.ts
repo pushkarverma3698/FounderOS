@@ -10,15 +10,23 @@
 import { esc } from "./telegram-format.js";
 import { sendableScoreboardLines, type SendableRates } from "./sendable-rate.js";
 import { offTrackScoreboardLine, type OffTrackSummary } from "./off-track-sample.js";
+import { AUTO_SEND_FAILED_MARK } from "./shadow-apply-report.js";
 
 export const TARGET_LINE = "target 35–40 sent/day";
 export const ROUTE_WITHIN_MS = 2 * 60 * 60 * 1000;
 export const SCOREBOARD_MESSAGE_MAX_CHARS = 3500;
+/** Marker shadow-apply.ts writes into `apply_lane_reason` when an `auto` row is refused before send. */
+export const NOT_AUTO_SENT_MARKER = "not auto-sent:";
 const MAX_REASON_CHARS = 80;
 
-export interface CaughtRow {
-  readonly created_at: Date | null;
+export interface AutoLaneReasonRow {
   readonly apply_lane: string | null;
+  /** Stored lane reason (read to group `auto` rows refused or crashed before send, T-110). */
+  readonly apply_lane_reason?: string | null;
+}
+
+export interface CaughtRow extends AutoLaneReasonRow {
+  readonly created_at: Date | null;
   readonly apply_lane_at: Date | null;
 }
 
@@ -27,6 +35,8 @@ export type SubmitVia = "telegram" | "miniapp" | "auto" | "by-hand" | string;
 export interface ScoreboardInput {
   /** Rows first seen today. */
   readonly caught: readonly CaughtRow[];
+  /** `auto` rows whose lane was recorded today (`apply_lane_at` in `[start, end)`), including rows created on an earlier day (T-110). Absent: falls back to `caught`. */
+  readonly routedAutoToday?: readonly AutoLaneReasonRow[];
   /** Lane of every open row still waiting on a person. */
   readonly waitingLanes: readonly (string | null)[];
   /** Auto-send attempt rows written today (the click happened or was about to). */
@@ -55,6 +65,10 @@ export interface Scoreboard {
   readonly caught: number;
   readonly routedWithin2h: number;
   readonly filled: number;
+  /** Breakdown of `filled` (caught rows routed auto or needs_you) so `filled → sent` loss is visible (T-110). */
+  readonly filledBy: { readonly auto: number; readonly needsYou: number };
+  /** `auto` rows routed today whose reason records why auto-send did not run or crashed before send, grouped by reason, biggest first (T-110). */
+  readonly notAutoSent: readonly { readonly reason: string; readonly count: number }[];
   readonly sent: number;
   readonly sentBy: { readonly vps: number; readonly afterClick: number; readonly byHand: number };
   readonly confirmed: number;
@@ -99,8 +113,34 @@ function countTailorFailures(reasons: readonly string[] = []): Scoreboard["tailo
   return [...by].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }
 
+function notAutoSentReasonOf(reason: string): string | null {
+  const notSentIdx = reason.lastIndexOf(NOT_AUTO_SENT_MARKER);
+  const failedIdx = reason.lastIndexOf(AUTO_SEND_FAILED_MARK);
+  if (notSentIdx < 0 && failedIdx < 0) return null;
+  if (failedIdx > notSentIdx) {
+    const clean = reason.slice(failedIdx + AUTO_SEND_FAILED_MARK.length).replace(/\s+/g, " ").trim();
+    const text = clean ? `${AUTO_SEND_FAILED_MARK} ${clean}` : `${AUTO_SEND_FAILED_MARK} unknown`;
+    return text.length > MAX_REASON_CHARS ? `${text.slice(0, MAX_REASON_CHARS - 1)}…` : text;
+  }
+  const clean = reason.slice(notSentIdx + NOT_AUTO_SENT_MARKER.length).replace(/\s+/g, " ").trim();
+  return (clean.length > MAX_REASON_CHARS ? `${clean.slice(0, MAX_REASON_CHARS - 1)}…` : clean) || "unknown";
+}
+
+function countNotAutoSent(rows: readonly AutoLaneReasonRow[]): Scoreboard["notAutoSent"] {
+  const by = new Map<string, number>();
+  for (const r of rows) {
+    if (r.apply_lane !== "auto" || !r.apply_lane_reason) continue;
+    const key = notAutoSentReasonOf(r.apply_lane_reason);
+    if (key === null) continue;
+    by.set(key, (by.get(key) ?? 0) + 1);
+  }
+  return [...by].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
+}
+
 export function countScoreboard(i: ScoreboardInput): Scoreboard {
   const routed = i.caught.filter((r) => r.apply_lane_at && r.created_at && r.apply_lane_at.getTime() - r.created_at.getTime() <= ROUTE_WITHIN_MS);
+  const autoCount = i.caught.filter((r) => r.apply_lane === "auto").length;
+  const needsYouCount = i.caught.filter((r) => r.apply_lane === "needs_you").length;
   const via = (v: string) => i.submitted.filter((s) => s.via === v).length;
   const afterClick = via("telegram") + via("miniapp");
   const byHand = via("by-hand");
@@ -116,7 +156,9 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
   return {
     caught: i.caught.length,
     routedWithin2h: routed.length,
-    filled: i.caught.filter((r) => r.apply_lane === "auto" || r.apply_lane === "needs_you").length,
+    filled: autoCount + needsYouCount,
+    filledBy: { auto: autoCount, needsYou: needsYouCount },
+    notAutoSent: countNotAutoSent(i.routedAutoToday ?? i.caught),
     sent: vps + afterClick + byHand,
     sentBy: { vps, afterClick, byHand },
     confirmed: sends.length,
@@ -137,16 +179,20 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
   };
 }
 
-/** True when nothing was sent, confirmed, self-reported or failed. What waits for him is in the evening digest, so a 0-sent board adds nothing (T-32). */
-export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.selfReported + s.failed.length + s.aggregator.reachedForm + s.aggregator.dropped + s.tailorFailed.length + s.tailored === 0;
+/** True when nothing was sent, confirmed, self-reported, failed, or refused before auto-send. What waits for him is in the evening digest, so a 0-sent board adds nothing (T-32, T-110). */
+export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirmed + s.selfReported + s.failed.length + s.aggregator.reachedForm + s.aggregator.dropped + s.tailorFailed.length + s.tailored + s.notAutoSent.length === 0;
 
 function lines(name: string, s: Scoreboard): string[] {
   const by = [`VPS ${s.sentBy.vps}`, `after your click ${s.sentBy.afterClick}`, ...(s.sentBy.byHand > 0 ? [`by hand ${s.sentBy.byHand}`] : [])].join(", ");
   const out = [
     `<b>Scoreboard${name ? ` (${esc(name)})` : ""}: ${s.sent} sent, ${TARGET_LINE}</b>`,
     `Caught ${s.caught} → routed within 2h ${s.routedWithin2h} → filled ${s.filled} → sent ${s.sent} → confirmed ${s.confirmed}`,
+    ...(s.filled > 0 ? [`Filled: ${s.filledBy.auto} auto, ${s.filledBy.needsYou} needs you`] : []),
     `Sent by: ${by}`,
     `Your clicks: ${s.clicks}`,
+    ...(s.notAutoSent.length > 0
+      ? [`Not auto-sent: ${s.notAutoSent.reduce((n, f) => n + f.count, 0)}`, ...s.notAutoSent.map((f) => `• ${f.count} × ${esc(f.reason)}`)]
+      : []),
     ...(s.selfReported > 0 ? [`You marked applied yourself: ${s.selfReported}`] : []),
     ...(s.codes.auto + s.codes.typed > 0 ? [`Codes: ${s.codes.auto} auto-read, ${s.codes.typed} typed by you`] : []),
     ...(s.aggregator.reachedForm > 0 ? [`Aggregator rows that reached an employer form: ${s.aggregator.reachedForm} (${s.aggregator.filled} filled)`] : []),
