@@ -33,6 +33,7 @@ import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
 import { fetchedKeys } from "./workday-coverage.js";
 import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, rewindWorkdayCursor, workdayTenant } from "./workday-pacing.js";
+import { carriedFirst, recordRateLimited } from "./rate-limit-carry.js";
 import { buildPlatformHealth, type PlatformHealth } from "./platform-health.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
@@ -100,7 +101,7 @@ export const PLATFORM_CONCURRENCY: Readonly<Record<FreeAts, number>> = {
   ashby: BOARD_CONCURRENCY,
   recruitee: 2,
   smartrecruiters: BOARD_CONCURRENCY,
-  workable: BOARD_CONCURRENCY,
+  workable: 2, // T-124: eight in flight drew 429 on 295 of 464 boards
   personio: 3,
   // hosts that all sit behind a handful of Workday datacenters. Four keeps the
   // per-origin burst in the same range as every other platform's single GET.
@@ -121,7 +122,7 @@ export const PLATFORM_CONCURRENCY: Readonly<Record<FreeAts, number>> = {
  */
 export const PLATFORM_STAGGER_MS: Readonly<Record<FreeAts, number>> = {
   greenhouse: 100, lever: 100, ashby: 100, recruitee: 300, smartrecruiters: 100, 
-  workable: 100, personio: 200, workday: 200, teamtailor: 100, bamboohr: 200,
+  workable: 700, personio: 200, workday: 200, teamtailor: 100, bamboohr: 200,
 };
 
 /**
@@ -319,7 +320,7 @@ export async function sweepBoards(
     await Promise.all(
       [...byPlatform].map(([ats, group]) =>
         mapWithConcurrencyLimit(
-          group,
+          carriedFirst(group),
           PLATFORM_CONCURRENCY[ats],
           fetchBoard,
           PLATFORM_STAGGER_MS[ats]
@@ -329,7 +330,7 @@ export async function sweepBoards(
   )
     .flat();
   // Boards a 429 kept Workday from asking are deferred to a later sweep, not failures (#1387).
-  const wdKeys = fetchedKeys(results, "workday");
+  recordRateLimited(results); const wdKeys = fetchedKeys(results, "workday"); // T-124
   const workday = { total: plan.poll.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
   const deferredResults = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG);
   const deferred = deferredResults.length;

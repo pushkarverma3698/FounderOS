@@ -56,6 +56,8 @@ export function formatShadowSummary(rows: readonly ShadowRoutedRow[]): string[] 
 /** Reason text of a row that was auto-sent (with the outcome) or whose auto-send broke. */
 export const AUTO_SENT_PREFIX = "auto-sent:";
 export const AUTO_SEND_FAILED_MARK = "auto-send failed:";
+/** Detail `runAutoSend` (src/gateway/apply-auto-send.ts) returns when another caller already holds the submit lock. */
+export const LOCK_BUSY_SKIP_DETAIL = "the row is being filled or sent already";
 
 /** Rows he hears about right away when the evening digest lists what waits: a send in his name, or one that broke. */
 export function urgentShadowRows(rows: readonly ShadowRoutedRow[]): ShadowRoutedRow[] {

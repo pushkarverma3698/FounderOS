@@ -6,10 +6,12 @@
  * the ones that answer (board-health.ts drops a board's entry on a good answer), and lists the rest
  * with the reason it is dead and, when the registry has one, a replacement: the same company on
  * another ATS whose board is not dead. T-78: a dead board whose replacement is already in the list is not
- * probed or listed; the report is one message with counts only.
+ * probed or listed; the report is one message with counts only. T-125: such a board is marked
+ * `replaced_by` in board-health.json (the CSV row stays, history is kept), so no later sweep or
+ * re-probe asks it again and the report never asks a person to edit the CSV.
  */
 import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
-import { DEAD_BOARD_STREAK, boardKey, loadBoardHealth, recordBoardOutcomes, type BoardHealth, type BoardHealthDeps, type BoardOutcome } from "./board-health.js";
+import { DEAD_BOARD_STREAK, boardKey, loadBoardHealth, recordBoardOutcomes, saveBoardHealth, type BoardHealth, type BoardHealthDeps, type BoardOutcome } from "./board-health.js";
 import type { BoardFetch } from "./free-ats-source.js";
 import type { FreeBoard } from "./free-boards.js";
 import { esc } from "./telegram-format.js";
@@ -25,8 +27,10 @@ export interface DeadBoardLine {
 export interface DeadBoardReport {
   readonly probed: number;
   readonly revived: readonly FreeBoard[];
-  /** Dead boards with a live replacement already in the list (T-78): not probed, not listed. */
+  /** Dead boards with a live replacement already in the list (T-78): not probed, not listed, marked replaced (T-125). */
   readonly superseded: readonly DeadBoardLine[];
+  /** How many of `superseded` were marked in this run (the rest were marked by an earlier one). */
+  readonly newlyReplaced?: number;
   /** Dead boards still dead after the re-probe; `replacement` is set when one revived in this probe. */
   readonly stillDead: readonly DeadBoardLine[];
 }
@@ -63,6 +67,7 @@ export async function runDeadBoardReport(deps: DeadBoardDeps): Promise<DeadBoard
     const replacement = suggestReplacement(board, registry, before);
     return replacement ? [{ board, reason: before[boardKey(board)]?.reason ?? "HTTP 404", since: before[boardKey(board)]?.first_failed_at ?? "", replacement }] : [];
   });
+  const alreadyMarked = new Set(superseded.filter((d) => before[boardKey(d.board)]?.replaced_by).map((d) => boardKey(d.board)));
   const supersededKeys = new Set(superseded.map((d) => boardKey(d.board)));
   const dead = allDead.filter((b) => !supersededKeys.has(boardKey(b)));
   const results = await mapWithConcurrencyLimit(dead, 4, deps.fetch, deps.staggerMs ?? 250);
@@ -79,10 +84,33 @@ export async function runDeadBoardReport(deps: DeadBoardDeps): Promise<DeadBoard
       const replacement = suggestReplacement(board, registry, after);
       return { board, reason: entry?.reason ?? "HTTP 404", since: entry?.first_failed_at ?? "", ...(replacement ? { replacement } : {}) };
     });
-  const report = { probed: dead.length, revived, superseded, stillDead };
+  // Mark every dead board that has a live replacement; unmark a marked board whose replacement is gone (it is probed above).
+  const toMark = [...superseded, ...stillDead.filter((d) => d.replacement)];
+  const newlyReplaced = toMark.filter((d) => !alreadyMarked.has(boardKey(d.board))).length;
+  await markReplaced(deps.health, toMark, allDead.filter((b) => before[boardKey(b)]?.replaced_by && !supersededKeys.has(boardKey(b))));
+  const report = { probed: dead.length, revived, superseded: toMark, newlyReplaced, stillDead };
   // One message: counts only, never a per-board list (149 lines of nothing to do was the T-78 complaint).
   if (allDead.length > 0) await deps.send(formatDeadBoardReport(report));
   return report;
+}
+
+/** Persist `replaced_by` on the marked rows and drop it from `unmark` rows. Never throws: an unwritten mark is retried next week. */
+async function markReplaced(deps: BoardHealthDeps, marks: readonly DeadBoardLine[], unmark: readonly FreeBoard[]): Promise<void> {
+  if (marks.length === 0 && unmark.length === 0) return;
+  try {
+    const current = { ...(await loadBoardHealth(deps.root)) };
+    for (const m of marks) {
+      const e = current[boardKey(m.board)];
+      if (e && m.replacement) current[boardKey(m.board)] = { ...e, replaced_by: m.replacement };
+    }
+    for (const b of unmark) {
+      const e = current[boardKey(b)];
+      if (e) current[boardKey(b)] = Object.fromEntries(Object.entries(e).filter(([k]) => k !== "replaced_by")) as unknown as typeof e;
+    }
+    await saveBoardHealth(deps.root, current);
+  } catch {
+    // allow-failopen: a mark that cannot be written only means the board is listed again next week; the report still goes out.
+  }
 }
 
 /** The report (one short message): counts, revived boards, and how many dead boards have no replacement. */
@@ -91,9 +119,9 @@ export function formatDeadBoardReport(r: DeadBoardReport): string {
   const noReplacement = r.stillDead.filter((d) => !d.replacement).length;
   const lines = [`Dead boards, weekly re-probe: ${r.probed} asked, ${r.revived.length} revived, ${noReplacement} still dead with no replacement.`];
   if (r.revived.length > 0) lines.push(esc(`Revived: ${r.revived.map((b) => `${b.ats}/${b.token}`).join(", ")}`));
-  const n = r.superseded.length + r.stillDead.length - noReplacement;
-  if (n > 0) {
-    lines.push(`${n} dead board${n === 1 ? " already has a live replacement" : "s already have a live replacement"} in free-ats-boards.csv; drop the dead row${n === 1 ? "" : "s"}.`);
-  }
+  // T-125: a dead board with a live replacement is marked replaced by this job, so none is left for a person to drop.
+  lines.push("0 dead boards with a live replacement.");
+  const n = r.newlyReplaced ?? 0;
+  if (n > 0) lines.push(`${n} dead board${n === 1 ? "" : "s"} marked replaced (live replacement in free-ats-boards.csv; rows kept, no longer probed).`);
   return lines.join("\n");
 }

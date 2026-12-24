@@ -102,6 +102,7 @@ export interface BoardHealthEntry {
   readonly first_failed_at: string;
   readonly last_probe_at: string;
   readonly reason?: string;
+  readonly replaced_by?: string; // T-125: live same-company "<ats>/<token>"; row is replaced, never re-probed
 }
 
 /** `"<ats>:<token>"` → its streak. */
@@ -111,7 +112,6 @@ export type BoardHealth = Readonly<Record<string, BoardHealthEntry>>;
 export interface BoardOutcome extends FailureFacts {
   readonly board: BoardRef;
   readonly ok: boolean;
-  /** The HTTP status of a failed poll, when there was one (FailureFacts). Absent for a timeout or a parse error. */
 }
 
 /** Everything the record needs from the outside world, so a test can inject both. */
@@ -140,7 +140,7 @@ export const boardKey = (board: BoardRef): string => `${board.ats}:${board.token
 export function isSkipped(entry: BoardHealthEntry | undefined, now: Date): boolean {
   if (entry === undefined || entry.streak < DEAD_BOARD_STREAK) return false;
   const sinceProbe = now.getTime() - Date.parse(entry.last_probe_at);
-  return sinceProbe >= 0 && sinceProbe < DEAD_BOARD_REPROBE_MS;
+  return entry.replaced_by !== undefined || (sinceProbe >= 0 && sinceProbe < DEAD_BOARD_REPROBE_MS);
 }
 
 /** Which boards this sweep asks and which sit it out. The caller's own objects come back untouched. */
@@ -226,9 +226,9 @@ const entrySchema = z.object({
   first_failed_at: z.string(),
   last_probe_at: z.string(),
   reason: z.string().optional(),
+  replaced_by: z.string().optional(),
 });
 const healthSchema = z.record(z.string(), entrySchema);
-
 /** Warnings this process has already given, so a sweep that runs 48 times a day does not repeat one. */
 const warned = new Set<string>();
 function warnOnce(key: string, fields: Record<string, unknown>, message: string): void {

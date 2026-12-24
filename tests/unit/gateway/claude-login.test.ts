@@ -84,6 +84,8 @@ const statusAccounts = [
 ];
 
 beforeEach(async () => {
+  // the replies compare sign-in dates with today; only Date is faked, the socket timeouts stay real
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T10:00:00Z") });
   logged.length = 0;
   noteFounderText.mockClear();
   codeReply = (req, c) => c.send(String(req["code"]).includes("#") ? { event: "done", loginExpiresAt: "2026-12-23T10:00:00Z", restarted: 2, busy: 0 } : { event: "incomplete" });
@@ -100,6 +102,7 @@ afterEach(async () => {
   delete process.env["CLAUDE_LOGIN_SOCKET"];
   login.setLoginClientOptionsForTest({});
   await helper.stop();
+  vi.useRealTimers();
 });
 
 const run = (name: string, c: ReturnType<typeof mkctx>) => commands.get(name)!(c.value);
