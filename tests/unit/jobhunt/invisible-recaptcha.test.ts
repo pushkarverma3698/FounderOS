@@ -136,6 +136,16 @@ describe("T-122: hand_off reason records probe facts (vendor, visibleChallenge, 
     expect(v.reason).toContain("[vendor=recaptcha-enterprise, visibleChallenge=false, flag=on]");
   });
 
+  it("T-129: a Turnstile row records [vendor=turnstile, visibleChallenge=…, flag=…] and always hands off", () => {
+    for (const vis of ["false", "true"] as const) {
+      const f: ScrapedField = { selector: "#t", type: "captcha", label: VENDOR_LABEL.turnstile, required: false, isCaptcha: true, visibleChallenge: vis };
+      const s = summariseFormPlan([], [f], undefined, { invisibleAutosend: true });
+      const v = routeLane({ kind: "prepared", platform: "workable", summary: { ...s, filled: 3, total: 3, formFields: [] } });
+      expect(v.lane).toBe("hand_off");
+      expect(v.reason).toContain(`[vendor=turnstile, visibleChallenge=${vis}, flag=on]`);
+    }
+  });
+
   it("records visibleChallenge=unknown for an unnamed widget whose probe failed", () => {
     const bare: ScrapedField = { selector: "#x", type: "captcha", label: "CAPTCHA", required: false, isCaptcha: true, visibleChallenge: "unknown" };
     const s = summariseFormPlan([], fields(bare), undefined, { invisibleAutosend: true });
