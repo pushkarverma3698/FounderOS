@@ -3,19 +3,20 @@
  * ==========================================================================
  * The shadow pass tailors rows it routes while it has budget; this sweep catches the rest within the hour, so
  * a CV is ready before he opens the row. A row is queued by its lane and leaves the queue when `ats_json` is
- * written (tailorForRow does that after the one attempt, success or failure), so each row is tailored once.
- * Free model chain only: when it is exhausted the failure is recorded (T-42) and the run goes on to record the
- * rest as failed; there is no paid fallback. Tailoring only makes a CV file; nothing is applied or sent.
+ * written (tailorForRow does that after the one attempt, success or failure), except chain-down failures
+ * (`LLM invocation failed`), which stay retryable for 7 days so an outage drains once the chain recovers (T-128).
+ * Free model chain only: when it is exhausted the failure is recorded (T-42) and the sweep stops; there is no
+ * paid fallback. Tailoring only makes a CV file; nothing is applied or sent.
  */
 
 import { childLogger } from "../../infra/logger.js";
 import { artifactDirForChat } from "./resume-pdf.js";
 import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget, type TailorRow } from "./ats-tailor.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
-import type { AtsRecord } from "./ats-record.js";
+import { CHAIN_DOWN_TAILOR_PREFIX, type AtsRecord } from "./ats-record.js";
 
 /** The note tailorForRow writes when every model in the free chain failed (tailor-cv.ts "LLM invocation failed"). */
-const CHAIN_DOWN = "failed LLM invocation failed";
+const CHAIN_DOWN = CHAIN_DOWN_TAILOR_PREFIX;
 /** Missing or unreadable base CV (T-7: the CV dir may be empty on prod): every further row would fail the same way. */
 const NO_BASE_CV = "failed Failed to load base CV";
 const log = childLogger({ module: "tailor-sweep" });
@@ -42,7 +43,7 @@ export function realTailorSweepDeps(): TailorSweepDeps {
     pending: async (profileId, now, limit) => (await import("../../db/job-apply-lane-queries.js")).listUntailoredLaneRows(profileId, now, limit),
     tailorRow: async (row, profile, budget) => {
       const { jobsChatId } = await import("../../infra/telegram-send.js");
-      return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget);
+      return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget, { retryChainDown: true });
     },
   };
 }

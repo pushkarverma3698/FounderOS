@@ -8,9 +8,12 @@ import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
 import { applyQueueFreshnessSql } from "./job-queries.js";
 import { HELD_RESOLVED_MARK, POSTING_WINDOW_MS } from "../tools/jobhunt/apply-lane.js";
+import { CHAIN_DOWN_TAILOR_NOTE_PREFIX, CHAIN_DOWN_TAILOR_PREFIX } from "../tools/jobhunt/ats-record.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
+/** How far back tailor-sweep retries rows that failed only because the LLM chain was down (T-128). */
+const CHAIN_DOWN_RETRY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const CANDIDATE_LIMIT = 200;
 
 /**
@@ -166,25 +169,43 @@ export async function listQueueLaneRows(profileId: string, now: Date): Promise<J
 
 /**
  * Laned rows still waiting on a person that were never tailored (T-53): lane hand_off or needs_you in the last
- * 24h, `ats_json` still null. `ats_json` is written after the one attempt, so a row leaves this queue for good.
+ * 24h, `ats_json` still null. Also re-picks open rows from the last 7 days across all lanes whose prior attempt
+ * failed only because the LLM chain was down (`LLM invocation failed`, T-128), so an outage backlog drains once
+ * the chain recovers instead of staying stuck on `tailor_status = 'failed'`. Fresh untailored rows run first so
+ * backlog retries never starve today's roles. Applied, skipped, and expired rows are intentionally excluded so we
+ * never spend model calls on closed postings or fabricate `tailor_status = 'tailored'`.
  */
 export async function listUntailoredLaneRows(profileId: string, now: Date, limit: number): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
+  const retryCutoff = new Date(now.getTime() - CHAIN_DOWN_RETRY_WINDOW_MS);
   return getDb()
     .select()
     .from(jobApplications)
     .where(
       and(
         eq(jobApplications.profile_id, profileId),
-        inArray(jobApplications.apply_lane, ["needs_you", "hand_off"]),
-        gte(jobApplications.apply_lane_at, cutoff),
-        isNull(jobApplications.ats_json),
+        or(
+          and(
+            inArray(jobApplications.apply_lane, ["needs_you", "hand_off"]),
+            gte(jobApplications.apply_lane_at, cutoff),
+            isNull(jobApplications.ats_json),
+          ),
+          and(
+            inArray(jobApplications.apply_lane, ["auto", "needs_you", "hand_off"]),
+            gte(jobApplications.apply_lane_at, retryCutoff),
+            or(isNull(jobApplications.tailor_status), eq(jobApplications.tailor_status, "failed")),
+            or(
+              like(jobApplications.ats_json, `%"tailor":"${CHAIN_DOWN_TAILOR_PREFIX}%`),
+              and(isNull(jobApplications.ats_json), like(jobApplications.tailor_note, `${CHAIN_DOWN_TAILOR_NOTE_PREFIX}%`)),
+            ),
+          ),
+        ),
         isNull(jobApplications.applied_at),
         isNull(jobApplications.skipped_at),
         ne(jobApplications.liveness, "expired"),
         sql`length(coalesce(${jobApplications.description}, '')) > 0`,
       ),
     )
-    .orderBy(asc(jobApplications.apply_lane_at))
+    .orderBy(sql`case when ${jobApplications.ats_json} is null then 0 else 1 end`, asc(jobApplications.apply_lane_at))
     .limit(limit);
 }
