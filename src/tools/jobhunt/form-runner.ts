@@ -29,6 +29,7 @@ import {
 
 import { fieldHoldsValue } from "./form-phone.js";
 import { filesFirst, recheckTypedValues, settleOnceAfterUploads } from "./form-fill-guard.js";
+import { checkPreSubmitBotCheck } from "./captcha-detect.js";
 import { dismissCookieBanner } from "./cookie-banner.js";
 import { describeCrashAfterClick, diagnoseDisabledSubmit } from "./form-submit-diagnose.js";
 import { awaitSubmitOutcome, holdForEmailCode, SUBMIT_CONFIRM_TIMEOUT_MS } from "./held-submit.js";
@@ -235,6 +236,7 @@ export interface FormFailureResult {
   readonly ok: false;
   readonly reason: string;
   readonly platform?: FormPlatform | null;
+  readonly clicked?: false;
 }
 
 async function launchHeadlessBrowser() {
@@ -363,6 +365,8 @@ export async function submitApplicationForm(
     }
     const urlBefore = page.url();
     await dismissCookieBanner(page); // its overlay intercepts the click (Nebius 2026-11-16, #1322)
+    const botCheck = await checkPreSubmitBotCheck(page);
+    if (botCheck !== "click") return { ok: false, clicked: false, reason: botCheck, platform: check.platform };
     await button.click({ timeout: 10_000 });
     clicked = true; // a real send may have gone out: later errors are unconfirmed, never failed (T-67)
 
