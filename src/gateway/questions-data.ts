@@ -7,7 +7,9 @@
 import { listNeedsYouReasons, type LaneReasonRow } from "../db/job-apply-lane-queries.js";
 import { applyProfilePathFor, readApplyProfile } from "../tools/jobhunt/apply-profile.js";
 import { loadApplySnapshot } from "../tools/jobhunt/apply-link.js";
-import { lookupLearnedAnswer, readCandidateDossier } from "../tools/jobhunt/candidate-dossier.js";
+import { readCandidateDossier } from "../tools/jobhunt/candidate-dossier.js";
+import { isConsentLabel } from "../tools/jobhunt/form-answer-synonyms.js";
+import { buildFormFillPlan, type ScrapedField, type ScrapedFieldKind } from "../tools/jobhunt/form-brain.js";
 import { collectOpenQuestions, type OpenQuestions, type QuestionSource } from "../tools/jobhunt/open-questions.js";
 
 export const WINDOW_DAYS = 14;
@@ -45,5 +47,13 @@ export async function openQuestionsFor(profileId: string, now: Date, deps: Quest
     readCandidateDossier(profileId),
   ]);
   const profile = read.ok ? read.profile : null;
-  return collectOpenQuestions(sources, (label, options) => profile !== null && lookupLearnedAnswer(label, options, profile, dossier ?? undefined) !== null);
+  return collectOpenQuestions(sources, (label, options, fieldType) => {
+    if (!profile) return false;
+    // A label from a lane reason has no control type: a closed-list Location may not match, so keep it in /questions.
+    if (fieldType === undefined && !options && /\b(?:location|city|where are you (?:based|located))\b/i.test(label)) return false;
+    const type = (fieldType ?? (isConsentLabel(label) ? "checkbox" : "text")) as ScrapedFieldKind;
+    const field: ScrapedField = { selector: "#q", type, label, required: true, ...(options ? { options } : {}) };
+    const [action] = buildFormFillPlan([field], profile, {}, dossier ?? undefined);
+    return action !== undefined && action.kind !== "ask";
+  });
 }
