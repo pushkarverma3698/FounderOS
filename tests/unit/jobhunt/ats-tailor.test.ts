@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { atsGate, buildAtsRecord, formatAtsTag, parseAts } from "../../../src/tools/jobhunt/ats-record.js";
+import { atsGate, buildAtsRecord, CHAIN_DOWN_TAILOR_PREFIX, formatAtsTag, isChainDownAts, parseAts } from "../../../src/tools/jobhunt/ats-record.js";
 import { tailorForRow, tailorPerRunCap, type TailorDeps } from "../../../src/tools/jobhunt/ats-tailor.js";
 import type { JobSearchProfile } from "../../../src/tools/jobhunt/profile-config.js";
 
@@ -88,6 +88,28 @@ describe("tailorForRow", () => {
     const out2 = await tailorForRow(b.deps, row(), profile, "/art", { left: 5 });
     expect(b.tailor).not.toHaveBeenCalled();
     expect(out2?.tailored).toBe(true);
+  });
+
+  it("retries a prior chain-down failure only when retryChainDown is set, and never retries other failures (T-128)", async () => {
+    const chainDown = buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: `${CHAIN_DOWN_TAILOR_PREFIX}: 404 gone` });
+    const otherFail = buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: "failed claim guard: Rust" });
+    expect(isChainDownAts(chainDown)).toBe(true);
+    expect(isChainDownAts(otherFail)).toBe(false);
+    expect(isChainDownAts({ ...chainDown, tailored: true })).toBe(false);
+
+    const noRetry = mkDeps();
+    await tailorForRow(noRetry.deps, row({ ats_json: JSON.stringify(chainDown) }), profile, "/art", { left: 5 });
+    expect(noRetry.tailor).not.toHaveBeenCalled();
+
+    const retryChain = mkDeps();
+    const out = await tailorForRow(retryChain.deps, row({ ats_json: JSON.stringify(chainDown) }), profile, "/art", { left: 5 }, { retryChainDown: true });
+    expect(retryChain.tailor).toHaveBeenCalledTimes(1);
+    expect(out?.tailored).toBe(true);
+
+    const retryOther = mkDeps();
+    const outOther = await tailorForRow(retryOther.deps, row({ ats_json: JSON.stringify(otherFail) }), profile, "/art", { left: 5 }, { retryChainDown: true });
+    expect(retryOther.tailor).not.toHaveBeenCalled();
+    expect(outOther?.tailor).toBe("failed claim guard: Rust");
   });
 
   it("keeps the base CV and records the reason when tailoring fails (reject, model error)", async () => {

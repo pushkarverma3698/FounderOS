@@ -15,7 +15,7 @@ import * as path from "node:path";
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { tailoredCvPath, MIN_DESCRIPTION_CHARS } from "./apply-packet.js";
-import { buildAtsRecord, parseAts, type AtsRecord } from "./ats-record.js";
+import { buildAtsRecord, isChainDownAts, parseAts, type AtsRecord } from "./ats-record.js";
 import { renderCvToPdf } from "./cv-renderer.js";
 import { checkPdfText, extractPdfText } from "./pdf-check.js";
 import { overlapScore } from "./overlap.js";
@@ -136,9 +136,10 @@ export async function tailorForRow(
   profile: JobSearchProfile,
   artifactDir: string,
   budget: TailorBudget,
+  opts: { readonly retryChainDown?: boolean } = {},
 ): Promise<AtsRecord | null> {
   const prior = parseAts(row.ats_json);
-  if (prior) return prior;
+  if (prior && !(opts.retryChainDown && isChainDownAts(prior))) return prior;
   const target = tailoredCvPath(artifactDir, row);
   if (await deps.fileExists(target)) {
     return save(deps, row.id, buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: true, tailor: "kept existing tailored CV" }));
