@@ -267,7 +267,7 @@ const SEMANTIC_RULES: ReadonlyArray<{
 /** Default answers to "how did you hear about us": LinkedIn where the list has it, else the company website. */
 const REFERRAL_DEFAULTS: readonly string[] = ["LinkedIn", "Company website", "Company careers page", "Careers page", "Corporate website"];
 const REFERRAL_ASKS = ["how did you hear", "where did you hear", "how did you find", ...LEARN_ABOUT, "hoe heb je ons gevonden"];
-const isReferralQuestion = (normKey: string): boolean => REFERRAL_ASKS.some((p) => hasPhrase(normKey, p));
+export const isReferralQuestion = (normKey: string): boolean => REFERRAL_ASKS.some((p) => hasPhrase(normKey, p));
 
 /** The last `question_bank` entry for this normalised question: `recordLearnedAnswer` appends the newest. */
 function latestBankEntry(profile: ApplyProfile, normKey: string): { readonly key: string; readonly value: string } | null {
@@ -346,7 +346,12 @@ export function lookupLearnedAnswer(
 
   if (options && options.length > 0) {
     const chosen = matchChoiceOption(rawAnswer, options);
-    return chosen ? { kind: "choose", value: chosen, source } : null;
+    if (chosen) return { kind: "choose", value: chosen, source };
+    if (!explicit && isReferralQuestion(normKey)) {
+      const fallback = REFERRAL_DEFAULTS.map((d) => matchChoiceOption(d, options)).find((o) => o !== null && o !== undefined);
+      if (fallback) return { kind: "choose", value: fallback, source: "dossier/profile rule (referralSourceDefault)" };
+    }
+    return null;
   }
 
   return { kind: "value", value: rawAnswer, source };
