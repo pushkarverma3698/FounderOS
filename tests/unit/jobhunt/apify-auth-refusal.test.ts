@@ -9,7 +9,7 @@ const recordIngestRun = vi.fn();
 vi.mock("../../../src/db/job-run-queries.js", () => ({ recordIngestRun: (...a: unknown[]) => recordIngestRun(...a) }));
 
 import { recordQueryCost } from "../../../src/tools/jobhunt/ingest-ledger.js";
-import { ATS_PRICING, isApifyAuthRefusal, summariseSweepFailures } from "../../../src/tools/jobhunt/cost.js";
+import { ATS_PRICING, isApifyAuthRefusal, isApifyTokenRejected, summariseSweepFailures } from "../../../src/tools/jobhunt/cost.js";
 
 const body = '{"error":{"type":"user-or-token-not-found","message":"User was not found or authentication token is not valid"}}';
 const entry = { sweepId: "s", feed: "ats" as const, pool: "p", track: "t", requested: 10, returned: 0, pricing: ATS_PRICING };
@@ -68,5 +68,13 @@ describe("summariseSweepFailures", () => {
     expect(isApifyAuthRefusal("returned HTTP 4010")).toBe(false);
     expect(isApifyAuthRefusal("returned HTTP 429: x")).toBe(false);
     expect(isApifyAuthRefusal(undefined)).toBe(false);
+  });
+
+  it("identifies a rejected token (401) separately from 403 or other statuses", () => {
+    expect(isApifyTokenRejected(`Apify actor a returned HTTP 401: ${body}`)).toBe(true);
+    expect(isApifyTokenRejected(`Apify actor a returned HTTP 403: ${body}`)).toBe(false);
+    expect(isApifyTokenRejected("returned HTTP 4010")).toBe(false);
+    expect(isApifyTokenRejected("returned HTTP 429: x")).toBe(false);
+    expect(isApifyTokenRejected(undefined)).toBe(false);
   });
 });

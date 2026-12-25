@@ -47,7 +47,7 @@ import {
 } from "./ingest-pools.js";
 import { dedupePostings, screenBatch, INGEST_SOURCE, type IngestLine } from "./ingest-batch.js";
 import { recordQueryCost } from "./ingest-ledger.js";
-import { ATS_PRICING, INDEED_PRICING, estimateQueryCost } from "./cost.js";
+import { ATS_PRICING, INDEED_PRICING, estimateQueryCost, isApifyTokenRejected } from "./cost.js";
 import { startBoardHarvest, collectBoardTokens, flushBoardHarvest, type DiscoveredBoard } from "./board-harvest.js";
 import { checkSweepBudget } from "./spend-gate.js";
 
@@ -200,7 +200,9 @@ export async function runPooledIngest(opts: {
   // bought in `job_ingest_runs` — "we spent $0.13 on frontend and every row was
   // rejected on the level bar" is an actionable sentence, and it is unavailable
   // once the postings have been tipped into a shared array.
+  let apifyTokenRejected = false;
   for (const pool of pools) {
+    if (apifyTokenRejected) break;
     for (const track of tracks) {
       const result = await fetchAtsPostings({
         ...POOL_QUERIES[pool],
@@ -224,6 +226,10 @@ export async function runPooledIngest(opts: {
           pricing: ATS_PRICING,
           error: result.error,
         });
+        if (isApifyTokenRejected(result.error)) {
+          apifyTokenRejected = true;
+          break;
+        }
         continue;
       }
 
@@ -263,7 +269,7 @@ export async function runPooledIngest(opts: {
     }
   }
 
-  if (opts.includeIndeed) {
+  if (opts.includeIndeed && !apifyTokenRejected) {
     for (const country of INDEED_COUNTRIES) {
       const remote = INDEED_REMOTE[country];
       const result = await fetchIndeedPostings({
@@ -284,6 +290,7 @@ export async function runPooledIngest(opts: {
           pricing: INDEED_PRICING,
           error: result.error,
         });
+        if (isApifyTokenRejected(result.error)) break;
         continue;
       }
       if (result.droppedThin > 0) {

@@ -222,6 +222,34 @@ describe("runPooledIngest", () => {
     expect(result.failures).toHaveLength(ATS_QUERIES + TRACK_PRIORITY.length);
   });
 
+  it("stops calling Apify after the first 401 instead of sending 14 rejected requests (T-114)", async () => {
+    mockFetchAts.mockResolvedValue({ ok: false, error: "Apify actor a returned HTTP 401: invalid token" });
+    mockFetchIndeed.mockResolvedValue({ ok: false, error: "Apify actor b returned HTTP 401: invalid token" });
+    const result = await runPooledIngest({ limit: 30, includeIndeed: true });
+    expect(mockFetchAts).toHaveBeenCalledTimes(1);
+    expect(mockFetchIndeed).not.toHaveBeenCalled();
+    expect(result.fetched).toBe(0);
+    expect(result.failures[0]).toContain("HTTP 401");
+    for (const track of TRACK_PRIORITY) {
+      expect(result.failures.some((f) => f.includes(`Track "${track}": 0 postings`))).toBe(true);
+    }
+  });
+
+  it("stops calling remaining Indeed countries after a 401 on the first Indeed call (T-114)", async () => {
+    mockFetchAts.mockResolvedValue({ ok: true, postings: [posting()] });
+    mockFetchIndeed.mockResolvedValue({ ok: false, error: "Apify actor b returned HTTP 401: invalid token" });
+    const result = await runPooledIngest({ limit: 30, includeIndeed: true });
+    expect(mockFetchIndeed).toHaveBeenCalledTimes(1);
+    expect(result.failures.some((f) => f.includes("Indeed") && f.includes("HTTP 401"))).toBe(true);
+  });
+
+  it("still calls the remaining queries after a 403 because permission limits can be per-actor", async () => {
+    mockFetchAts.mockResolvedValue({ ok: false, error: "Apify actor a returned HTTP 403: forbidden" });
+    const result = await runPooledIngest({ limit: 30 });
+    expect(mockFetchAts).toHaveBeenCalledTimes(ATS_QUERIES);
+    expect(result.failures).toHaveLength(ATS_QUERIES + TRACK_PRIORITY.length);
+  });
+
   it("stamps ATS rows with the ATS provenance", async () => {
     await runPooledIngest({ limit: 30 });
     for (const call of mockScreenPosting.mock.calls) {

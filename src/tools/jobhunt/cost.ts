@@ -107,6 +107,11 @@ export function isApifyAuthRefusal(error: string | null | undefined): boolean {
   return !!error && /returned HTTP (401|403)\b/.test(error);
 }
 
+/** True when Apify rejected the token itself (HTTP 401): later calls in the same sweep will also 401. */
+export function isApifyTokenRejected(error: string | null | undefined): boolean {
+  return !!error && /returned HTTP 401\b/.test(error);
+}
+
 /**
  * The failure lines for the founder's alert. Auth refusals collapse into ONE line
  * naming the cause (14 identical raw JSON bodies tell him nothing extra); every
