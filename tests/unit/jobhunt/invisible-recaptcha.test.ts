@@ -253,8 +253,10 @@ describe("T-122: pure host/frame visibility classifier (no browser)", () => {
       if (sel === '[class*="turnstile" i], [class*="captcha" i], [data-sitekey], [id*="captcha" i]') {
         return /turnstile|captcha/i.test(el.getAttribute("class") ?? "") || el.getAttribute("data-sitekey") !== null || /captcha/i.test(el.id);
       }
-      if (sel === 'iframe[src*="recaptcha" i], iframe[title*="recaptcha" i]') {
-        return el.tag === "iframe" && (/recaptcha/i.test(el.getAttribute("src") ?? "") || /recaptcha/i.test(el.getAttribute("title") ?? ""));
+      if (sel === 'iframe[src*="recaptcha" i], iframe[title*="recaptcha" i], iframe[src*="hcaptcha" i], iframe[title*="hcaptcha" i]') {
+        const src = el.getAttribute("src") ?? "";
+        const title = el.getAttribute("title") ?? "";
+        return el.tag === "iframe" && /recaptcha|hcaptcha/i.test(`${src} ${title}`);
       }
       if (sel === ".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i]") {
         return (
