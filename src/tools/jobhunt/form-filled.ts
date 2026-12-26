@@ -14,7 +14,7 @@
  */
 
 import { answerSourceOf, type AnswerSource } from "./answer-source.js";
-import { captchaVendorSlug, invisibleAutosendOn, type CaptchaVisibility } from "./captcha-detect.js";
+import { captchaVendorSlug, invisibleAutosendOn, invisibleHcaptchaAutosendOn, type CaptchaVisibility } from "./captcha-detect.js";
 import type { FormFillAction, ScrapedField, ScrapedFieldKind } from "./form-brain.js";
 
 /** Longest answer the page accepts or offers (the same cap `apply-answers` enforces on a post). */
@@ -109,13 +109,18 @@ export function summariseFormPlan(
   actions: readonly FormFillAction[],
   fields: readonly ScrapedField[] = [],
   verifiedSelectors?: ReadonlySet<string>,
-  opts: { readonly invisibleAutosend?: boolean } = {},
+  opts: { readonly invisibleAutosend?: boolean; readonly invisibleHcaptchaAutosend?: boolean } = {},
 ): FormPlanSummary {
   const captchaFields = fields.filter((f) => f.isCaptcha || f.type === "captcha");
   const captchaField = captchaFields[0];
-  // T-94: with the flag on, a form whose every bot-check field is the invisible reCAPTCHA Enterprise is not a hard block.
-  const flagOn = opts.invisibleAutosend ?? invisibleAutosendOn();
-  const invisibleOnly = flagOn && captchaFields.length > 0 && captchaFields.every((f) => f.invisibleOnly === true);
+  // T-94 / T-116: gate each vendor on its own flag; mixed or unknown vendors never count as invisible-only.
+  const recaptchaFlagOn = opts.invisibleAutosend ?? invisibleAutosendOn();
+  const hcaptchaFlagOn = opts.invisibleHcaptchaAutosend ?? invisibleHcaptchaAutosendOn();
+  const fieldSlugs = captchaFields.map((f) => captchaVendorSlug(f.label));
+  const singleSlug = fieldSlugs.length > 0 && fieldSlugs.every((s) => s !== null && s === fieldSlugs[0]) ? fieldSlugs[0] : null;
+  const flagOn = singleSlug === "hcaptcha" ? hcaptchaFlagOn : recaptchaFlagOn;
+  const vendorAllowed = singleSlug === "recaptcha-enterprise" || singleSlug === "hcaptcha";
+  const invisibleOnly = flagOn && vendorAllowed && captchaFields.every((f) => f.invisibleOnly === true);
   const hasCaptcha = captchaField !== undefined && !invisibleOnly;
   const vendorLabel = captchaField && captchaField.label !== "CAPTCHA" && captchaField.label.trim() !== "" ? captchaField.label : undefined;
   const visibleChallenge = aggregateVisibility(captchaFields);

@@ -32,6 +32,7 @@ function render(boxEnv: string, snapshot: string, extraEnv: Record<string, strin
     env: {
       PATH: `${bin}:${process.env["PATH"] ?? ""}`,
       APP_DIR: dir,
+      SKIP_OPENROUTER_MODEL_CHECK: "1",
       PROD_DOTENV: Buffer.from(snapshot).toString("base64"),
       ...extraEnv,
     },
@@ -100,20 +101,22 @@ describe("apply-prod-env-overrides.sh — on-box provisioning survives a render"
   it("still pins the production model and stable fallbacks", () => {
     const rendered = render("", SNAPSHOT_BASE + "AGENT_MODEL=something-else\n");
     expect(valueOf(rendered, "AGENT_MODEL")).toBe("openrouter:google/gemini-3.8-flash");
-    expect(valueOf(rendered, "AGENT_FALLBACK_MODELS")).toContain("openrouter:nvidia/nemotron-3-super-120b-a12b:free");
+    expect(valueOf(rendered, "AGENT_FALLBACK_MODELS")).toBe(
+      "openrouter:google/gemma-4-31b-it:free,openrouter:z-ai/glm-5.3:free",
+    );
   });
 
-  it("pins the measured worker and per-role pools (docs/sessions/2026-10-04-model-pools.md), replacing stale copies", () => {
+  it("pins the live free worker primary and two distinct free fallbacks (T-128), replacing stale copies", () => {
     const rendered = render(
       "WORKER_AGENT_MODEL=\n",
       SNAPSHOT_BASE + "WORKER_AGENT_MODEL=\nPLANNER_FALLBACK_MODELS=stale\n",
     );
-    expect(valueOf(rendered, "WORKER_AGENT_MODEL")).toBe("openrouter:inclusionai/ling-3.0-flash");
+    expect(valueOf(rendered, "WORKER_AGENT_MODEL")).toBe("openrouter:nvidia/nemotron-3.5-lightning:free");
     expect(valueOf(rendered, "WORKER_FALLBACK_MODELS")).toBe(
-      "openrouter:nvidia/nemotron-3-super-120b-a12b:free",
+      "openrouter:google/gemma-4-31b-it:free,openrouter:z-ai/glm-5.3:free",
     );
     expect(valueOf(rendered, "PLANNER_FALLBACK_MODELS")).toBe(
-      "openrouter:nvidia/nemotron-3-super-120b-a12b:free",
+      "openrouter:google/gemma-4-31b-it:free,openrouter:z-ai/glm-5.3:free",
     );
     for (const k of ["WORKER_AGENT_MODEL", "WORKER_FALLBACK_MODELS", "PLANNER_FALLBACK_MODELS"]) {
       expect(countOf(rendered, k), `${k} has no stale duplicate`).toBe(1);
@@ -137,10 +140,13 @@ describe("apply-prod-env-overrides.sh — on-box provisioning survives a render"
     }
   });
 
-  it("drops the withdrawn minimax slug from the shared fallback chain", () => {
+  it("drops the withdrawn minimax and retired nemotron-3-super slugs from the shared fallback chain", () => {
     const rendered = render("", SNAPSHOT_BASE);
     expect(valueOf(rendered, "AGENT_FALLBACK_MODELS")).not.toContain("minimax");
-    expect(valueOf(rendered, "AGENT_FALLBACK_MODELS")).toContain("openrouter:nvidia/nemotron-3-super-120b-a12b:free");
+    expect(valueOf(rendered, "AGENT_FALLBACK_MODELS")).not.toContain("nemotron-3-super-120b-a12b:free");
+    expect(valueOf(rendered, "AGENT_FALLBACK_MODELS")).toBe(
+      "openrouter:google/gemma-4-31b-it:free,openrouter:z-ai/glm-5.3:free",
+    );
   });
 
   it("pins the judge model, overriding any stale snapshot value", () => {
@@ -231,6 +237,7 @@ describe("apply-prod-env-overrides.sh — apply link defaults (APPLY_LINK_BASE_U
       env: {
         PATH: `${bin}:${process.env["PATH"] ?? ""}`,
         APP_DIR: app,
+        SKIP_OPENROUTER_MODEL_CHECK: "1",
         PROD_DOTENV: Buffer.from(snapshot).toString("base64"),
       },
       encoding: "utf8",
@@ -306,5 +313,24 @@ describe("apply-prod-env-overrides.sh — aggregator resolver (T-35)", () => {
     expect(valueOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe("on");
     expect(valueOf(rendered, "SHADOW_RESOLVE_AGGREGATORS")).toBe("on");
     expect(countOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe(1);
+  });
+});
+
+describe("apply-prod-env-overrides.sh — invisible hCaptcha host scope (T-116)", () => {
+  it("turns JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA on scoped to *.lever.co and *.recruitee.com next to T-94", () => {
+    const rendered = render("", SNAPSHOT_BASE);
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA")).toBe("1");
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA")).toBe("1");
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS")).toBe("*.lever.co,*.recruitee.com");
+  });
+  it("overrides a hand-set flag or wider host list from the box or snapshot", () => {
+    const rendered = render(
+      "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=0\nJOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS=*\n",
+      SNAPSHOT_BASE + "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=0\nJOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS=*.nl\n",
+    );
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA")).toBe("1");
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS")).toBe("*.lever.co,*.recruitee.com");
+    expect(countOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA")).toBe(1);
+    expect(countOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS")).toBe(1);
   });
 });
