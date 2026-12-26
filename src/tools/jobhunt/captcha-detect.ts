@@ -181,6 +181,7 @@ export interface CaptchaFrameSnapshot {
 
 export interface CaptchaHostSnapshot {
   readonly isRecaptcha: boolean;
+  readonly isTurnstile?: boolean;
   readonly dataSize: string;
   readonly hasInvisibleAnchor: boolean;
   readonly shown: boolean;
@@ -207,35 +208,58 @@ export function hasVisibleCaptchaChallenge(snapshot: Pick<CaptchaDomSnapshot, "f
   return visibleFrame || visibleHost;
 }
 
+/**
+ * True when a Turnstile script/ref is present and no Turnstile frame or host was observed, so a closed shadow root
+ * or explicit `turnstile.render('#cf-box')` into a classless container could hide a visible widget (fail closed).
+ */
+function hasUnobservedTurnstile(snapshot: CaptchaDomSnapshot): boolean {
+  if (!snapshot.refs.some((r) => captchaVendorOf(r) === "turnstile")) return false;
+  const hasTurnstileFrame = snapshot.frames.some((f) => /challenges\.cloudflare\.com|turnstile/i.test(f.src));
+  const hasTurnstileHost = snapshot.hosts.some((h) => h.isTurnstile === true);
+  return !hasTurnstileFrame && !hasTurnstileHost;
+}
+
 /** Convert a raw live-DOM snapshot into CaptchaDomFacts for the vendor and invisible-only classifiers. */
 export function domSnapshotToFacts(snapshot: CaptchaDomSnapshot): CaptchaDomFacts {
+  const visible = hasVisibleCaptchaChallenge(snapshot);
+  const visibleChallenge = visible ? true : hasUnobservedTurnstile(snapshot) ? undefined : false;
   return {
     refs: snapshot.refs,
     enterpriseGlobal: snapshot.enterpriseGlobal,
-    visibleChallenge: hasVisibleCaptchaChallenge(snapshot),
+    ...(visibleChallenge === undefined ? {} : { visibleChallenge }),
   };
 }
 
-/** Runs in the page to collect raw captcha DOM facts. A string, not a function: this project's TS config has no DOM types. */
+/** Runs in the page to collect raw captcha DOM facts (piercing open shadow roots). A string, not a function: no DOM types in tsconfig. */
 export const CAPTCHA_READ_DOM = `(() => {
+  const roots = [document];
+  for (let i = 0; i < roots.length; i++) {
+    const els = roots[i].querySelectorAll("*");
+    for (const el of els) {
+      if (el.shadowRoot && !roots.includes(el.shadowRoot)) roots.push(el.shadowRoot);
+    }
+  }
+  const queryAll = (sel) => roots.flatMap((r) => Array.from(r.querySelectorAll(sel)));
   const refs = [];
-  document.querySelectorAll("script[src], iframe[src]").forEach((e) => refs.push(e.getAttribute("src") || ""));
-  document.querySelectorAll('[class*="turnstile" i], [class*="captcha" i], [data-sitekey], [id*="captcha" i]')
+  queryAll("script[src], iframe[src]").forEach((e) => refs.push(e.getAttribute("src") || ""));
+  queryAll('[class*="turnstile" i], [class*="captcha" i], [data-sitekey], [id*="captcha" i]')
     .forEach((e) => refs.push((e.getAttribute("class") || "") + " " + e.id));
   const shown = (e) => {
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0) return false;
-    for (let n = e; n; n = n.parentElement) {
+    for (let n = e; n; n = n.parentElement || (n.getRootNode && n.getRootNode().host) || null) {
+      if (!n.tagName) continue;
       const st = getComputedStyle(n);
       if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0) return false;
     }
     return true;
   };
-  const frames = Array.from(document.querySelectorAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i]'))
+  const frames = queryAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i], iframe[src*="challenges.cloudflare.com" i], iframe[src*="turnstile" i]')
     .map((f) => ({ src: f.getAttribute("src") || "", shown: shown(f) }));
-  const hosts = Array.from(document.querySelectorAll(".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i]"))
+  const hosts = queryAll(".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i], [data-sitekey]")
     .map((h) => ({
       isRecaptcha: h.classList.contains("g-recaptcha"),
+      isTurnstile: h.classList.contains("cf-turnstile") || /(?<!--)turnstile/i.test(h.getAttribute("class") || "") || !!h.querySelector('iframe[src*="challenges.cloudflare.com" i], iframe[src*="turnstile" i]'),
       dataSize: (h.getAttribute("data-size") || "").toLowerCase(),
       hasInvisibleAnchor: !!h.querySelector('iframe[src*="recaptcha" i][src*="size=invisible" i]'),
       shown: shown(h),
