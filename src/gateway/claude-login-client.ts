@@ -13,7 +13,7 @@
 import { openLineChannel as open } from "./socket-lines.js";
 
 export const LOGIN_PROFILES = ["main", "alt", "alt2"] as const;
-export type LoginProfile = (typeof LOGIN_PROFILES)[number];
+export type LoginProfile = string;
 
 export type FailReason =
   | "bad_request"
@@ -21,6 +21,7 @@ export type FailReason =
   | "unavailable"
   | "rejected"
   | "wrong_account"
+  | "verification_required"
   | "expired"
   | "not_saved"
   /** The helper is missing, refused, silent, closed early or sent nonsense. */
@@ -28,6 +29,7 @@ export type FailReason =
 
 export interface AccountStatus {
   readonly profile: string;
+  readonly harness?: string;
   readonly email: string | null;
   readonly loggedIn: boolean;
   readonly loginExpiresAt: string | null;
@@ -35,7 +37,7 @@ export interface AccountStatus {
 
 export type CodeResult =
   | { readonly kind: "incomplete" }
-  | { readonly kind: "done"; readonly loginExpiresAt: string | null; readonly restarted: number; readonly busy: number }
+  | { readonly kind: "done"; readonly loginExpiresAt: string | null; readonly restarted: number; readonly busy: number; readonly harness?: string }
   | { readonly kind: "failed"; readonly reason: FailReason };
 
 export interface LoginAttempt {
@@ -47,7 +49,7 @@ export interface LoginAttempt {
 
 export type StatusResult = { readonly ok: true; readonly accounts: AccountStatus[] } | { readonly ok: false; readonly reason: FailReason };
 export type StartResult =
-  | { readonly ok: true; readonly url: string; readonly email: string; readonly expiresInSec: number; readonly attempt: LoginAttempt }
+  | { readonly ok: true; readonly url: string; readonly email: string; readonly expiresInSec: number; readonly harness?: string; readonly attempt: LoginAttempt }
   | { readonly ok: false; readonly reason: FailReason };
 
 export interface ClientOptions {
@@ -60,7 +62,7 @@ export interface ClientOptions {
 }
 
 const DEFAULTS = { connectTimeoutMs: 5_000, replyTimeoutMs: 30_000, codeTimeoutMs: 90_000 } as const;
-const FAIL_REASONS: ReadonlySet<string> = new Set(["bad_request", "busy", "unavailable", "rejected", "wrong_account", "expired", "not_saved"]);
+const FAIL_REASONS: ReadonlySet<string> = new Set(["bad_request", "busy", "unavailable", "rejected", "wrong_account", "verification_required", "expired", "not_saved"]);
 
 export function loginSocketPath(env: NodeJS.ProcessEnv = process.env): string {
   return env["CLAUDE_LOGIN_SOCKET"]?.trim() || "/run/claude-login.sock";
@@ -77,7 +79,8 @@ function asStatus(v: unknown): AccountStatus | null {
   if (typeof o["profile"] !== "string" || typeof o["loggedIn"] !== "boolean") return null;
   const email = typeof o["email"] === "string" ? o["email"] : null;
   const exp = typeof o["loginExpiresAt"] === "string" && !Number.isNaN(Date.parse(o["loginExpiresAt"]!)) ? (o["loginExpiresAt"] as string) : null;
-  return { profile: o["profile"], email, loggedIn: o["loggedIn"], loginExpiresAt: exp };
+  const harness = typeof o["harness"] === "string" ? o["harness"] : undefined;
+  return harness ? { profile: o["profile"], harness, email, loggedIn: o["loggedIn"], loginExpiresAt: exp } : { profile: o["profile"], email, loggedIn: o["loggedIn"], loginExpiresAt: exp };
 }
 
 export async function fetchAccountStatus(opts: ClientOptions = {}): Promise<StatusResult> {
@@ -112,6 +115,7 @@ export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}
     return { ok: false, reason: "not_answering" };
   }
   const expiresInSec = typeof v["expiresInSec"] === "number" && v["expiresInSec"] > 0 ? v["expiresInSec"] : 600;
+  const harness = typeof v["harness"] === "string" ? v["harness"] : undefined;
   let closed = false;
   const attempt: LoginAttempt = {
     async sendCode(code) {
@@ -126,7 +130,10 @@ export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}
       if (r["event"] === "done") {
         const exp = typeof r["loginExpiresAt"] === "string" ? r["loginExpiresAt"] : null;
         const n = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
-        return { kind: "done", loginExpiresAt: exp, restarted: n(r["restarted"]), busy: n(r["busy"]) };
+        const doneHarness = typeof r["harness"] === "string" ? r["harness"] : harness;
+        return doneHarness
+          ? { kind: "done", loginExpiresAt: exp, restarted: n(r["restarted"]), busy: n(r["busy"]), harness: doneHarness }
+          : { kind: "done", loginExpiresAt: exp, restarted: n(r["restarted"]), busy: n(r["busy"]) };
       }
       return { kind: "failed", reason: "not_answering" };
     },
@@ -135,5 +142,7 @@ export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}
       ch.close();
     },
   };
-  return { ok: true, url: v["url"], email: v["email"], expiresInSec, attempt };
+  return harness
+    ? { ok: true, url: v["url"], email: v["email"], expiresInSec, harness, attempt }
+    : { ok: true, url: v["url"], email: v["email"], expiresInSec, attempt };
 }

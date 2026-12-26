@@ -16,7 +16,6 @@ import { screenQuiet } from "../infra/screen-log.js";
 import { esc } from "../tools/jobhunt/telegram-format.js";
 import { isFounderDm } from "./decision-loop.js";
 import {
-  LOGIN_PROFILES,
   fetchAccountStatus,
   startLogin,
   type AccountStatus,
@@ -33,6 +32,7 @@ export const LOGIN_PREFIX = "cl:";
 /** A pasted code is one token this long or longer while an attempt is open. */
 const MIN_CODE_CHARS = 20;
 const SLACK_MS = 30_000;
+const PROFILE_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 // ── Pure helpers: wording and detection ──────────────────────────────────────────────────────
 
@@ -47,7 +47,7 @@ export function formatLoginDate(iso: string | null): string | null {
   return day && MONTHS[month - 1] ? `${day} ${MONTHS[month - 1]}` : null;
 }
 
-/** https on claude.ai, claude.com or console.anthropic.com (or a subdomain of them), no embedded login. */
+/** https on Claude hosts or accounts.google.com/o/oauth2/ (for Antigravity), no embedded login or custom port. */
 export function isTrustedLoginUrl(raw: string): boolean {
   let u: URL;
   try {
@@ -56,13 +56,16 @@ export function isTrustedLoginUrl(raw: string): boolean {
     return false;
   }
   if (u.protocol !== "https:" || u.username || u.password || u.port) return false;
+  if (u.hostname === "accounts.google.com") return u.pathname.startsWith("/o/oauth2/");
   return ["claude.ai", "claude.com", "console.anthropic.com"].some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
 }
 
-/** True for one token of at least 20 characters, not a /command or a link: the code, while an attempt is open. */
-export function isCodeToken(text: string): boolean {
+/** True for one token of at least 20 characters, not a /command or an unrelated link: the code, while an attempt is open. */
+export function isCodeToken(text: string, harness = "claude"): boolean {
   const t = text.trim();
-  return t.length >= MIN_CODE_CHARS && !/\s/.test(t) && !t.startsWith("/") && !/^https?:\/\//i.test(t);
+  if (t.length < MIN_CODE_CHARS || /\s/.test(t) || t.startsWith("/")) return false;
+  if (/^https?:\/\//i.test(t)) return harness === "agy" && t.toLowerCase().startsWith("https://antigravity.google/oauth-callback");
+  return true;
 }
 
 /** The shape `part#part`, both long: a code even when no attempt is open. */
@@ -72,14 +75,15 @@ export function looksLikeCode(text: string): boolean {
 
 export function parseLoginProfile(arg: string): LoginProfile | null {
   const a = arg.trim().toLowerCase();
-  return (LOGIN_PROFILES as readonly string[]).includes(a) ? (a as LoginProfile) : null;
+  return PROFILE_RE.test(a) ? a : null;
 }
 
 export function statusLine(a: AccountStatus, now: Date = new Date()): string {
   const until = formatLoginDate(a.loginExpiresAt);
   const live = a.loggedIn && !(a.loginExpiresAt !== null && Date.parse(a.loginExpiresAt) <= now.getTime());
   const state = !live ? "ended" : until ? `signed in until ${until}` : "signed in";
-  return `<b>${esc(a.profile)}</b>${a.email ? ` (${esc(a.email)})` : ""}: ${state}`;
+  const tag = a.harness && a.harness !== "claude" ? ` [${esc(a.harness)}]` : "";
+  return `<b>${esc(a.profile)}</b>${tag}${a.email ? ` (${esc(a.email)})` : ""}: ${state}`;
 }
 
 export function failureText(reason: FailReason): string {
@@ -87,11 +91,13 @@ export function failureText(reason: FailReason): string {
     case "busy":
       return "Another sign-in for this account is already running. Wait a minute, then send /login again.";
     case "unavailable":
-      return "Claude did not give a sign-in link. Send /login again in a minute.";
+      return "The provider did not give a sign-in link. Send /login again in a minute.";
     case "rejected":
-      return "Claude refused that code. Send /login for a new link and paste the new code.";
+      return "The provider refused that code. Send /login for a new link and paste the new code.";
     case "wrong_account":
       return "You signed in with a different email than this account uses. Nothing was changed. Send /login and use the email I show.";
+    case "verification_required":
+      return "Google requires account verification for this account before Antigravity can sign in. Verify it in your browser, or use another Google account, then send /login again.";
     case "expired":
       return "The 10 minutes ran out. Send /login to start again.";
     case "not_saved":
@@ -107,9 +113,10 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-export function doneText(r: { loginExpiresAt: string | null; restarted: number; busy: number }): string {
+export function doneText(r: { loginExpiresAt: string | null; restarted: number; busy: number; harness?: string }): string {
   const until = formatLoginDate(r.loginExpiresAt);
   const head = until ? `Signed in until ${until}.` : "Signed in.";
+  if (r.harness && r.harness !== "claude") return head;
   const parts: string[] = [];
   if (r.restarted > 0) parts.push(`${plural(r.restarted, "phone session was", "phone sessions were")} restarted and use the new sign-in.`);
   if (r.busy > 0) parts.push(`${plural(r.busy, "phone session is", "phone sessions are")} in use, so I left ${r.busy === 1 ? "it" : "them"} running. The nightly restart moves ${r.busy === 1 ? "it" : "them"} to the new sign-in.`);
@@ -122,12 +129,13 @@ export const INCOMPLETE_TEXT = "That code looks cut off. Paste the whole code, i
 export const OVER_TEXT = "That sign-in is over. Send /login to start a new one.";
 export const SIGNING_IN_TEXT = "Signing in…";
 export const DELETE_FAILED_TEXT = "I could not delete your message with the code. Delete it yourself.";
-const UNKNOWN_PROFILE_TEXT = `I do not know that account. Use /login ${LOGIN_PROFILES.join(", /login ")}, or just /login.`;
+const UNKNOWN_PROFILE_TEXT = "I do not know that account. Send /login to see the list.";
 
 // ── The one open attempt ─────────────────────────────────────────────────────────────────────
 
 interface Open {
   readonly profile: LoginProfile;
+  readonly harness: string;
   readonly chatId: number;
   readonly attempt: LoginAttempt;
   readonly timer: NodeJS.Timeout;
@@ -177,7 +185,7 @@ async function begin(ctx: Context, profile: LoginProfile): Promise<void> {
   const res = await startLogin(profile, clientOpts);
   if (!res.ok) {
     log.warn({ profile, reason: res.reason }, "Sign-in could not start");
-    await say(ctx, failureText(res.reason));
+    await say(ctx, res.reason === "bad_request" ? UNKNOWN_PROFILE_TEXT : failureText(res.reason));
     return;
   }
   if (!isTrustedLoginUrl(res.url)) {
@@ -191,12 +199,14 @@ async function begin(ctx: Context, profile: LoginProfile): Promise<void> {
     if (current?.attempt === res.attempt) closeLoginAttempt();
   }, res.expiresInSec * 1000 + SLACK_MS);
   timer.unref();
-  const open: Open = { profile, chatId, attempt: res.attempt, timer, working: false };
+  const harness = res.harness ?? "claude";
+  const open: Open = { profile, harness, chatId, attempt: res.attempt, timer, working: false };
   current = open;
   log.info({ profile, event: "link" }, "Sign-in started");
+  const head = res.email ? `Sign in <b>${esc(profile)}</b> with this email: <b>${esc(res.email)}</b>` : `Sign in <b>${esc(profile)}</b>`;
   await say(
     ctx,
-    `Sign in <b>${esc(profile)}</b> with this email: <b>${esc(res.email)}</b>\n\n1. Tap the button and sign in.\n2. Copy the code it shows.\n3. Paste the code here within ${Math.round(res.expiresInSec / 60)} minutes.`,
+    `${head}\n\n1. Tap the button and sign in.\n2. Copy the code it shows.\n3. Paste the code here within ${Math.round(res.expiresInSec / 60)} minutes.`,
     { reply_markup: { inline_keyboard: [[{ text: "Open the sign-in page", url: res.url }]] }, link_preview_options: { is_disabled: true } },
   );
 }
@@ -284,7 +294,7 @@ export async function handleLoginCode(ctx: Context, text: string, ownerUserId: s
     await say(ctx, deleted ? OVER_TEXT : `${OVER_TEXT}\n\n${DELETE_FAILED_TEXT}`);
     return true;
   }
-  if (!isCodeToken(text)) return false;
+  if (!isCodeToken(text, o.harness)) return false;
   const deleted = await deleteCodeMessage(ctx);
   if (o.working) {
     await say(ctx, "Still signing in. Wait for the answer." + (deleted ? "" : `\n\n${DELETE_FAILED_TEXT}`));
