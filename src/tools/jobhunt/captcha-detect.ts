@@ -124,6 +124,56 @@ export async function probeCaptcha(page: Page): Promise<{ readonly vendor: Captc
 /** Wait between live DOM probes so script-injected loaders and enterprise.js invisible anchors can mount. */
 export const LATE_INJECT_MS = 400;
 
+/** Max wall-clock wait for the pre-submit bot-check probe: LATE_INJECT_MS plus 2 s (T-130). */
+export const PRE_SUBMIT_PROBE_TIMEOUT_MS = LATE_INJECT_MS + 2_000;
+
+export type PreSubmitBotCheckVerdict = "click" | string;
+
+/**
+ * Pure pre-submit bot-check gate (T-130): returns "click" only when the probe right before Submit found no
+ * bot-check vendor, or only invisible vendors with visibleChallenge="false". Any visible challenge, unknown
+ * visibility, non-invisible vendor, or probe error returns a hand-off reason naming the vendor.
+ */
+export function preSubmitBotCheckVerdict(probe: CaptchaProbeResult | null | undefined, error?: unknown): PreSubmitBotCheckVerdict {
+  if (error !== undefined || !probe) {
+    const why = error instanceof Error ? error.message : error !== undefined ? String(error) : "probe returned no result";
+    return `refusing to click submit: bot-check probe failed (${why}); hand off (unknown)`;
+  }
+  if (probe.visibleChallenge === "false" && (probe.vendor === null || probe.invisibleOnly)) {
+    return "click";
+  }
+  const label = probe.vendor ? VENDOR_LABEL[probe.vendor] : "unknown bot check";
+  if (probe.visibleChallenge === "true") {
+    return `refusing to click submit: visible ${label} challenge appeared before Submit [vendor=${probe.vendor ?? "unknown"}, visibleChallenge=true]`;
+  }
+  if (probe.visibleChallenge !== "false") {
+    return `refusing to click submit: bot-check visibility is unknown for ${label} before Submit [vendor=${probe.vendor ?? "unknown"}, visibleChallenge=unknown]`;
+  }
+  return `refusing to click submit: ${label} is not invisible-only before Submit [vendor=${probe.vendor}, visibleChallenge=false]`;
+}
+
+/** Run the live-DOM bot-check probe right before Submit, bounded by PRE_SUBMIT_PROBE_TIMEOUT_MS (fail closed). */
+export async function checkPreSubmitBotCheck(
+  page: Page,
+  probe: (page: Page) => Promise<CaptchaProbeResult> = probeCaptchaDetails,
+  timeoutMs: number = PRE_SUBMIT_PROBE_TIMEOUT_MS,
+): Promise<PreSubmitBotCheckVerdict> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      probe(page),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs}ms`)), timeoutMs);
+      }),
+    ]);
+    return preSubmitBotCheckVerdict(result);
+  } catch (err) {
+    return preSubmitBotCheckVerdict(null, err);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export interface CaptchaFrameSnapshot {
   readonly src: string;
   readonly shown: boolean;

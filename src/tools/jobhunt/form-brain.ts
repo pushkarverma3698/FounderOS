@@ -18,7 +18,16 @@ import {
   type CandidateDossier,
 } from "./candidate-dossier.js";
 import { factSheetAction } from "./fact-sheet.js";
-import { experienceBucketAction, noticePeriodAction, SKILL_SCOPED } from "./form-answer-synonyms.js";
+import {
+  AUTHORIZATION_PHRASES,
+  consentAction,
+  experienceBucketAction,
+  isEuCitizenshipOnly,
+  locationChoiceAction,
+  noticePeriodAction,
+  SKILL_SCOPED,
+  SPONSORSHIP_ASK_PHRASES,
+} from "./form-answer-synonyms.js";
 import { chooseSelfIdentification } from "./self-identification.js";
 
 export { summariseFormPlan, type FormPlanSummary, type UnansweredQuestion } from "./form-filled.js";
@@ -116,13 +125,9 @@ export function scoreEligibilityOption(
   const q = normalizeQuestionKey(questionLabel);
   if (!o) return 0;
 
-  const asksIfSponsorshipNeeded =
-    q.includes("require sponsorship") || q.includes("need sponsorship") ||
-    q.includes("require visa") || q.includes("require a visa") || q.includes("need a visa") ||
-    q.includes("sponsorship required");
-  const asksIfAuthorized =
-    q.includes("authorized to work") || q.includes("authorised to work") ||
-    q.includes("right to work") || q.includes("legally eligible") || q.includes("valid work permit");
+  const asksIfAuthorized = AUTHORIZATION_PHRASES.some((p) => q.includes(p));
+  const asksIfSponsorshipNeeded = !q.includes("without") && SPONSORSHIP_ASK_PHRASES.some((p) => q.includes(p));
+  const asksEuCitizen = isEuCitizenshipOnly(q);
 
   const optionSaysNeedsSponsor =
     /need.*sponsor|require.*sponsor|require.*visa|not authorized|no.*work permit|yes.*require.*sponsor/i.test(o);
@@ -132,8 +137,8 @@ export function scoreEligibilityOption(
   if (status === "requires-sponsorship") {
     if (optionSaysNeedsSponsor && !optionSaysAuthorizedNoSponsor) return 0.95;
     if (optionSaysAuthorizedNoSponsor) return 0.05;
-    if (/^(?:yes|ja)$/.test(o)) return asksIfSponsorshipNeeded ? 0.9 : asksIfAuthorized ? 0.1 : 0.3;
-    if (/^(?:no|nee)$/.test(o)) return asksIfAuthorized ? 0.9 : asksIfSponsorshipNeeded ? 0.1 : 0.3;
+    if (/^(?:yes|ja)$/.test(o)) return asksIfSponsorshipNeeded ? 0.9 : asksIfAuthorized || asksEuCitizen ? 0.1 : 0.3;
+    if (/^(?:no|nee)$/.test(o)) return asksIfAuthorized || asksEuCitizen ? 0.9 : asksIfSponsorshipNeeded ? 0.1 : 0.3;
   } else {
     if (optionSaysAuthorizedNoSponsor && !optionSaysNeedsSponsor) return 0.95;
     if (optionSaysNeedsSponsor) return 0.05;
@@ -170,14 +175,23 @@ export function chooseEligibility(
   if (!status || status === "unknown") {
     return askFallback("apply-profile.json has no confirmed work_authorization — never guessed");
   }
+  const q = normalizeQuestionKey(label);
+  const euOnly = isEuCitizenshipOnly(q);
+  // A partner/PR permit holder is authorized-no-sponsorship without EU citizenship: never guess Yes.
+  if (euOnly && status !== "requires-sponsorship") {
+    return askFallback(`work_authorization=${status} does not confirm EU citizenship — never guessed`);
+  }
   if (!field.options || field.options.length === 0) {
-    const q = normalizeQuestionKey(label);
-    if (q.includes("require sponsorship") || q.includes("need sponsorship") || q.includes("require visa") || q.includes("require a visa") || q.includes("need a visa") || q.includes("sponsorship")) {
-      const ans = status === "requires-sponsorship" ? "Yes" : "No";
-      return {
-        selector: field.selector, label, kind: "value", value: ans, confidence: 0.95,
-        why: `work_authorization=${status} answered "${ans}" to sponsorship question`,
-      };
+    const yesNo = (value: "Yes" | "No", topic: string) => ({
+      selector: field.selector, label, kind: "value" as const, value, confidence: 0.95,
+      why: `work_authorization=${status} answered "${value}" to ${topic} question`,
+    });
+    if (YES_NO_QUESTION_START.test(q)) {
+      if (euOnly) return yesNo("No", "EU citizenship");
+      const asksAuth = AUTHORIZATION_PHRASES.some((p) => q.includes(p));
+      const asksSponsor = !q.includes("without") && (SPONSORSHIP_ASK_PHRASES.some((p) => q.includes(p)) || q.includes("sponsorship"));
+      if (asksAuth && !asksSponsor) return yesNo(status === "requires-sponsorship" ? "No" : "Yes", "work authorization");
+      if (asksSponsor && !asksAuth) return yesNo(status === "requires-sponsorship" ? "Yes" : "No", "sponsorship");
     }
     return askFallback("no options to score — free-text legal statement is never typed automatically without an explicit question_bank entry");
   }
@@ -266,24 +280,6 @@ export function buildFormFillPlan(
   for (const field of fields) {
     if (field.isCaptcha || field.type === "captcha") continue;
 
-    if (field.isConsent) {
-      if (profile.answers?.auto_consent === true) {
-        actions.push({
-          selector: field.selector, label: field.label || "Privacy / consent", kind: "choose",
-          fieldType: field.type, option: field.options?.[0] ?? "Yes", confidence: 1,
-          why: "auto_consent enabled in candidate profile",
-        });
-      } else {
-        actions.push({
-          selector: field.selector, label: field.label || "Consent checkbox", kind: "ask",
-          question: field.label || "Accept privacy / data-processing terms?", required: field.required,
-          fieldType: field.type, options: field.options && field.options.length > 0 ? field.options : ["Yes, accept"],
-          why: "consent and terms checkboxes require confirmation unless auto_consent is true",
-        });
-      }
-      continue;
-    }
-
     const selfId = chooseSelfIdentification(field, profile);
     if (selfId) {
       actions.push(selfId);
@@ -299,7 +295,7 @@ export function buildFormFillPlan(
       continue;
     }
 
-    if (isEligibilityField(field)) {
+    if (isEligibilityField(field) || isEuCitizenshipOnly(normalizeQuestionKey(field.label))) {
       const explicitTextAnswer =
         field.type === "text" || field.type === "textarea" ? explicitAnswerFor(field.label, profile, dossier) : null;
       if (explicitTextAnswer) {
@@ -310,6 +306,12 @@ export function buildFormFillPlan(
       } else {
         actions.push(chooseEligibility(field, profile, dossier));
       }
+      continue;
+    }
+
+    const consent = consentAction(field, profile, explicitAnswerFor(field.label, profile, dossier));
+    if (consent) {
+      actions.push(consent);
       continue;
     }
 
@@ -350,7 +352,10 @@ export function buildFormFillPlan(
     }
 
     const bucket = isChoiceType && !explicitAnswerFor(field.label, profile, dossier)
-      ? factSheetAction(field, profile) ?? noticePeriodAction(field, profile) ?? experienceBucketAction(field, profile, labelMatches(field.label, "yearsExperience"))
+      ? locationChoiceAction(field, profile, labelMatches(field.label, "location")) ??
+        factSheetAction(field, profile) ??
+        noticePeriodAction(field, profile) ??
+        experienceBucketAction(field, profile, labelMatches(field.label, "yearsExperience"))
       : null;
     if (bucket) {
       actions.push(bucket);
