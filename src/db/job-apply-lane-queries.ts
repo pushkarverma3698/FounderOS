@@ -7,7 +7,8 @@ import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
 import { applyQueueFreshnessSql } from "./job-queries.js";
-import { HELD_RESOLVED_MARK, POSTING_WINDOW_MS } from "../tools/jobhunt/apply-lane.js";
+import { HELD_RESOLVED_MARK, POSTING_WINDOW_MS, RECHECKED_MARK, type BotCheckReopen } from "../tools/jobhunt/apply-lane.js";
+import { MAC_ROW_WINDOW_MS } from "../tools/jobhunt/mac-worker-rules.js";
 import { CHAIN_DOWN_TAILOR_NOTE_PREFIX, CHAIN_DOWN_TAILOR_PREFIX } from "../tools/jobhunt/ats-record.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
@@ -19,9 +20,23 @@ const CANDIDATE_LIMIT = 200;
 /**
  * Coarse SQL cut of the shadow-apply pool: posted within 7 days (T-51), no lane yet, best fit first then oldest. It drops rows with a flag or reject gate here, so rows
  * that can never be routed do not fill the limit and starve the ones that can. `isShadowCandidate` is the exact rule applied on top. */
-export async function listLaneCandidates(profileId: string, now: Date, includeHeld = false): Promise<JobApplication[]> {
+export async function listLaneCandidates(profileId: string, now: Date, includeHeld = false, botChecks: BotCheckReopen | false = false): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
+  // T-103: a pre-flag bot-check hand_off row is re-opened once; never one the Mac/Claude lane touched (result, attempt or live lease).
+  const botCheckReopen = and(
+    eq(jobApplications.apply_lane, "hand_off"),
+    or(...(botChecks && botChecks.hcaptcha ? [like(jobApplications.apply_lane_reason, "%hCaptcha%")] : []), ...(botChecks && botChecks.recaptcha ? [like(jobApplications.apply_lane_reason, "%reCAPTCHA Enterprise%")] : [])),
+    not(like(jobApplications.apply_lane_reason, `%${RECHECKED_MARK}%`)),
+    isNull(jobApplications.mac_result),
+    eq(jobApplications.mac_attempts, 0),
+    or(isNull(jobApplications.mac_lease_until), lt(jobApplications.mac_lease_until, now)),
+    lt(jobApplications.apply_lane_at, new Date(now.getTime() - MAC_ROW_WINDOW_MS)),
+  );
+  const reopen = [
+    ...(includeHeld ? [and(eq(jobApplications.apply_lane, "auto"), like(jobApplications.apply_lane_reason, `%; ${HELD_RESOLVED_MARK}`))] : []),
+    ...(botChecks && (botChecks.hcaptcha || botChecks.recaptcha) ? [botCheckReopen] : []),
+  ];
   const anchor = sql`coalesce(${jobApplications.posted_at}, ${jobApplications.created_at})`;
   return getDb()
     .select()
@@ -32,12 +47,7 @@ export async function listLaneCandidates(profileId: string, now: Date, includeHe
         // Binds the cutoff as an ISO string: postgres.js throws on a raw Date in `sql` (T-66; same as 44c2fd7d).
         applyQueueFreshnessSql(postedCutoff),
         // T-87: with the resolved-send flag on, auto rows held for it are candidates again; nothing else that has a lane is.
-        includeHeld
-          ? or(
-              isNull(jobApplications.apply_lane),
-              and(eq(jobApplications.apply_lane, "auto"), like(jobApplications.apply_lane_reason, `%; ${HELD_RESOLVED_MARK}`)),
-            )
-          : isNull(jobApplications.apply_lane),
+        reopen.length > 0 ? or(isNull(jobApplications.apply_lane), ...reopen) : isNull(jobApplications.apply_lane),
         isNotNull(jobApplications.gate_json),
         not(like(jobApplications.gate_json, '%"status":"flag"%')),
         not(like(jobApplications.gate_json, '%"status":"reject"%')),
@@ -59,8 +69,24 @@ export async function claimLaneRow(id: string, now: Date): Promise<boolean> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   const claimed = await getDb()
     .update(jobApplications)
-    .set({ apply_lane_at: now })
-    .where(and(eq(jobApplications.id, id), or(isNull(jobApplications.apply_lane_at), lt(jobApplications.apply_lane_at, cutoff))))
+    // T-103: a re-opened bot-check hand_off row leaves the lane at claim (so the Mac lease query cannot match it while the
+    // form is filled) and carries the once-only mark; the claim fails if the Mac lane touched the row since it was read.
+    .set({
+      apply_lane_at: now,
+      apply_lane: sql`case when ${jobApplications.apply_lane} = 'hand_off' then null else ${jobApplications.apply_lane} end`,
+      apply_lane_reason: sql`case when ${jobApplications.apply_lane} = 'hand_off' then coalesce(${jobApplications.apply_lane_reason}, '') || ${`; ${RECHECKED_MARK}`} else ${jobApplications.apply_lane_reason} end`,
+    })
+    .where(
+      and(
+        eq(jobApplications.id, id),
+        or(isNull(jobApplications.apply_lane_at), lt(jobApplications.apply_lane_at, cutoff)),
+        or(
+          isNull(jobApplications.apply_lane),
+          ne(jobApplications.apply_lane, "hand_off"),
+          and(isNull(jobApplications.mac_result), eq(jobApplications.mac_attempts, 0), or(isNull(jobApplications.mac_lease_until), lt(jobApplications.mac_lease_until, now))),
+        ),
+      ),
+    )
     .returning({ id: jobApplications.id });
   return claimed.length > 0;
 }
