@@ -71,23 +71,96 @@ export interface CaptchaDomFacts {
 
 /** A script, frame or widget that looks like a bot check, whatever the vendor (T-112). */
 const UNKNOWN_BOT_CHECK_RE = /captcha|arkoselabs|funcaptcha|geetest|awswaf|perimeterx|px-cdn/i;
+/** Strip Recruitee's own hCaptcha wrapper id so UNKNOWN_BOT_CHECK_RE does not reject Recruitee forms (T-116). */
+const RECRUITEE_HCAPTCHA_SLOT_RE = /\binput-captchatoken(?:-[a-z0-9-]+)?\b/gi;
+
+/** T-116: default host allowlist when JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS is unset. */
+export const DEFAULT_INVISIBLE_HCAPTCHA_HOSTS: readonly string[] = ["*.lever.co", "*.recruitee.com"];
+
+export interface InvisibleOnlyOptions {
+  /** T-116: treat hCaptcha with visibleChallenge=false as invisible-only when the flag is on (default off). */
+  readonly hcaptchaAutosend?: boolean;
+  /** T-116: optional page URL used to enforce the host scope (*.lever.co, *.recruitee.com). */
+  readonly url?: string;
+  /** T-116: env override for host allowlist checks when `url` is supplied. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}
 
 /** T-94: JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1|true lets an invisible-only reCAPTCHA Enterprise form auto-send. Default off. */
 export function invisibleAutosendOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return /^(1|true)$/i.test((env.JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA ?? "").trim());
 }
 
+/** T-116: JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1|true lets an invisible-only hCaptcha form auto-send on allowed hosts. Default off. */
+export function invisibleHcaptchaAutosendOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return /^(1|true)$/i.test((env.JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA ?? "").trim());
+}
+
+function parseHostPatterns(raw: string | undefined): readonly string[] {
+  const source = raw === undefined ? DEFAULT_INVISIBLE_HCAPTCHA_HOSTS.join(",") : raw;
+  return source
+    .split(",")
+    .map((p) => p.trim().toLowerCase().replace(/\.$/, ""))
+    .filter(Boolean);
+}
+
+/** T-116: true when `url` is an http(s) URL whose hostname matches the allowed hCaptcha auto-send host patterns. */
+export function isHcaptchaAutosendHostAllowed(
+  url: string | null | undefined,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  let host: string;
+  try {
+    const parsed = new URL((url ?? "").trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return false;
+  }
+  if (!host) return false;
+  return parseHostPatterns(env.JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS).some((pattern) => {
+    if (pattern.startsWith("*.")) {
+      const base = pattern.slice(2);
+      if (!base || !base.includes(".")) return false;
+      return host.length > base.length + 1 && host.endsWith(`.${base}`);
+    }
+    return host === pattern;
+  });
+}
+
+/** T-116: true when both the hCaptcha invisible auto-send flag is on and `url` is on an allowed host. */
+export function invisibleHcaptchaAllowedFor(
+  url: string | null | undefined,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return invisibleHcaptchaAutosendOn(env) && isHcaptchaAutosendHostAllowed(url, env);
+}
+
 /**
- * The only bot check is reCAPTCHA Enterprise running invisibly: no other vendor's loader or frame, and the live DOM
- * showed no visible challenge. Anything unproven is "not invisible-only", so it hands off as before.
+ * The only bot check is reCAPTCHA Enterprise running invisibly — or hCaptcha with no visible challenge when
+ * `opts.hcaptchaAutosend` is true (T-116) — with no other vendor's loader or frame. Anything unproven hands off.
  */
-export function captchaIsInvisibleOnly(facts: CaptchaDomFacts): boolean {
+export function captchaIsInvisibleOnly(facts: CaptchaDomFacts, opts: InvisibleOnlyOptions = {}): boolean {
   if (facts.visibleChallenge !== false) return false;
   // T-112: a bot-check ref no known vendor claims (Arkose, GeeTest, a custom captcha image) is unproven: hand off.
-  if (facts.refs.some((r) => UNKNOWN_BOT_CHECK_RE.test(r) && !/recaptcha/i.test(r) && captchaVendorOf(r) === null)) return false;
+  if (
+    facts.refs.some(
+      (r) =>
+        UNKNOWN_BOT_CHECK_RE.test(r.replace(RECRUITEE_HCAPTCHA_SLOT_RE, "")) &&
+        !/recaptcha/i.test(r) &&
+        captchaVendorOf(r) === null,
+    )
+  ) {
+    return false;
+  }
   const vendors = new Set(facts.refs.map(captchaVendorOf).filter((v): v is CaptchaVendor => v !== null));
   if (facts.enterpriseGlobal) vendors.add("recaptcha-enterprise");
-  return vendors.size === 1 && vendors.has("recaptcha-enterprise");
+  if (vendors.size !== 1) return false;
+  if (vendors.has("recaptcha-enterprise")) return true;
+  if (vendors.has("hcaptcha") && opts.hcaptchaAutosend === true) {
+    return opts.url === undefined || isHcaptchaAutosendHostAllowed(opts.url, opts.env);
+  }
+  return false;
 }
 
 export function detectCaptchaVendor(facts: CaptchaDomFacts): CaptchaVendor | null {
@@ -123,6 +196,56 @@ export async function probeCaptcha(page: Page): Promise<{ readonly vendor: Captc
 
 /** Wait between live DOM probes so script-injected loaders and enterprise.js invisible anchors can mount. */
 export const LATE_INJECT_MS = 400;
+
+/** Max wall-clock wait for the pre-submit bot-check probe: LATE_INJECT_MS plus 2 s (T-130). */
+export const PRE_SUBMIT_PROBE_TIMEOUT_MS = LATE_INJECT_MS + 2_000;
+
+export type PreSubmitBotCheckVerdict = "click" | string;
+
+/**
+ * Pure pre-submit bot-check gate (T-130): returns "click" only when the probe right before Submit found no
+ * bot-check vendor, or only invisible vendors with visibleChallenge="false". Any visible challenge, unknown
+ * visibility, non-invisible vendor, or probe error returns a hand-off reason naming the vendor.
+ */
+export function preSubmitBotCheckVerdict(probe: CaptchaProbeResult | null | undefined, error?: unknown): PreSubmitBotCheckVerdict {
+  if (error !== undefined || !probe) {
+    const why = error instanceof Error ? error.message : error !== undefined ? String(error) : "probe returned no result";
+    return `refusing to click submit: bot-check probe failed (${why}); hand off (unknown)`;
+  }
+  if (probe.visibleChallenge === "false" && (probe.vendor === null || probe.invisibleOnly)) {
+    return "click";
+  }
+  const label = probe.vendor ? VENDOR_LABEL[probe.vendor] : "unknown bot check";
+  if (probe.visibleChallenge === "true") {
+    return `refusing to click submit: visible ${label} challenge appeared before Submit [vendor=${probe.vendor ?? "unknown"}, visibleChallenge=true]`;
+  }
+  if (probe.visibleChallenge !== "false") {
+    return `refusing to click submit: bot-check visibility is unknown for ${label} before Submit [vendor=${probe.vendor ?? "unknown"}, visibleChallenge=unknown]`;
+  }
+  return `refusing to click submit: ${label} is not invisible-only before Submit [vendor=${probe.vendor}, visibleChallenge=false]`;
+}
+
+/** Run the live-DOM bot-check probe right before Submit, bounded by PRE_SUBMIT_PROBE_TIMEOUT_MS (fail closed). */
+export async function checkPreSubmitBotCheck(
+  page: Page,
+  probe: (page: Page) => Promise<CaptchaProbeResult> = probeCaptchaDetails,
+  timeoutMs: number = PRE_SUBMIT_PROBE_TIMEOUT_MS,
+): Promise<PreSubmitBotCheckVerdict> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      probe(page),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs}ms`)), timeoutMs);
+      }),
+    ]);
+    return preSubmitBotCheckVerdict(result);
+  } catch (err) {
+    return preSubmitBotCheckVerdict(null, err);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
 
 export interface CaptchaFrameSnapshot {
   readonly src: string;
@@ -181,7 +304,7 @@ export const CAPTCHA_READ_DOM = `(() => {
     }
     return true;
   };
-  const frames = Array.from(document.querySelectorAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i]'))
+  const frames = Array.from(document.querySelectorAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i], iframe[src*="hcaptcha" i], iframe[title*="hcaptcha" i]'))
     .map((f) => ({ src: f.getAttribute("src") || "", shown: shown(f) }));
   const hosts = Array.from(document.querySelectorAll(".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i]"))
     .map((h) => ({
@@ -209,7 +332,13 @@ async function readOnceDetails(page: Page): Promise<CaptchaProbeResult> {
   const raw = (await page.evaluate(CAPTCHA_READ_DOM).catch(() => null)) as RawDomRead | null;
   if (!raw) return { vendor: null, invisibleOnly: false, visibleChallenge: "unknown" };
   const facts = isDomSnapshot(raw) ? domSnapshotToFacts(raw) : raw;
-  return { vendor: detectCaptchaVendor(facts), invisibleOnly: captchaIsInvisibleOnly(facts), visibleChallenge: visibilityOf(facts) };
+  const url = typeof page.url === "function" ? page.url() : undefined;
+  const hcaptchaAutosend = url ? invisibleHcaptchaAllowedFor(url) : false;
+  return {
+    vendor: detectCaptchaVendor(facts),
+    invisibleOnly: captchaIsInvisibleOnly(facts, { hcaptchaAutosend }),
+    visibleChallenge: visibilityOf(facts),
+  };
 }
 
 /** A visible challenge widget, its loader, or its token field (Recruitee). Invisible plain reCAPTCHA (size=invisible) is left out: it shows no challenge. */
