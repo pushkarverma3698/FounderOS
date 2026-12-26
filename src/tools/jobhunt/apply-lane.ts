@@ -17,6 +17,8 @@ import type { FormPlatform } from "./form-platform.js";
 import { labelMatches } from "./form-brain.js";
 import { classifyFormUrl } from "./form-platform.js";
 import { parseGates } from "./gates.js";
+import { isHcaptchaAutosendHostAllowed } from "./captcha-detect.js";
+import { MAC_ROW_WINDOW_MS } from "./mac-worker-rules.js";
 
 export type ApplyLane = "auto" | "needs_you" | "hand_off";
 
@@ -110,10 +112,45 @@ export interface LaneCandidateRow {
   readonly apply_lane?: string | null;
   /** Read only to spot a row held for the resolved-send flag (T-87). */
   readonly apply_lane_reason?: string | null;
+  readonly url?: string | null;
+  /** Read only to keep a row the Mac or Claude lane ever touched out of the bot-check reopen (T-103). */
+  readonly mac_result?: string | null;
+  readonly mac_lease_until?: Date | null;
+  readonly mac_attempts?: number | null;
 }
 
 /** Marker the shadow pass appends to an auto row it held because AUTO_APPLY_SEND_RESOLVED was off (T-87). */
 export const HELD_RESOLVED_MARK = "not auto-sent: resolved from an aggregator";
+
+/** Appended to a bot-check hand_off reason once the row was re-opened, so it is re-opened exactly once (T-103). */
+export const RECHECKED_MARK = "rechecked";
+/** Which bot-check hand-offs to re-open: only a vendor whose auto-send flag is on (hCaptcha also needs an allowed host). */
+export interface BotCheckReopen {
+  readonly hcaptcha: boolean;
+  readonly recaptcha: boolean;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}
+
+/**
+ * True when the Mac/Claude lane ever touched the row: any `mac_result` (submitted, unconfirmed, filled...), a live
+ * lease, or a lease attempt. Such a row may already be sent, so it is never re-opened or auto-sent (T-103).
+ */
+export function macTouched(row: Pick<LaneCandidateRow, "mac_result" | "mac_lease_until" | "mac_attempts">, now: Date): boolean {
+  if (row.mac_result) return true;
+  if ((row.mac_attempts ?? 0) > 0) return true;
+  return !!row.mac_lease_until && row.mac_lease_until.getTime() > now.getTime();
+}
+
+/** A pre-flag bot-check hand_off row that is re-opened once: a vendor whose flag is on, never marked, no Mac history, past the Mac window. */
+export function isRecheckableBotCheck(row: LaneCandidateRow, now: Date, scope: BotCheckReopen): boolean {
+  if (row.apply_lane !== "hand_off") return false;
+  const reason = row.apply_lane_reason ?? "";
+  if (reason.includes(RECHECKED_MARK) || macTouched(row, now)) return false;
+  const hc = scope.hcaptcha && /hcaptcha/i.test(reason) && isHcaptchaAutosendHostAllowed(row.url, scope.env);
+  const rc = scope.recaptcha && /recaptcha enterprise/i.test(reason);
+  if (!hc && !rc) return false;
+  return !!row.apply_lane_at && now.getTime() - row.apply_lane_at.getTime() >= MAC_ROW_WINDOW_MS;
+}
 
 /** A claim stamp blocks a second open of the same form for this long. */
 export const LANE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -130,14 +167,15 @@ export function postingAnchor(row: Pick<LaneCandidateRow, "posted_at" | "created
  * legacy: its statuses were never stored, so it is not a yes), posted in the last 7 days, not applied or
  * skipped, not known expired, with no lane yet, and not claimed in the last 24h. Not gated on brief_section.
  */
-export function isShadowCandidate(row: LaneCandidateRow, now: Date, reopenHeld = false): boolean {
+export function isShadowCandidate(row: LaneCandidateRow, now: Date, reopenHeld = false, reopenBotChecks: BotCheckReopen | false = false): boolean {
   const { gates, legacy } = parseGates({ gate_json: row.gate_json });
   if (legacy || gates.length === 0 || gates.some((g) => g.status !== "pass")) return false;
   const anchor = postingAnchor(row);
   if (!anchor || now.getTime() - anchor.getTime() > POSTING_WINDOW_MS) return false;
   // T-87: an auto row held for the resolved-send flag is re-opened once that flag is on; any other laned row never is.
   const heldAuto = reopenHeld && row.apply_lane === "auto" && (row.apply_lane_reason ?? "").endsWith(`; ${HELD_RESOLVED_MARK}`);
-  if (row.apply_lane && !heldAuto) return false;
+  const recheck = !!reopenBotChecks && isRecheckableBotCheck(row, now, reopenBotChecks);
+  if (row.apply_lane && !heldAuto && !recheck) return false;
   if (row.applied_at || row.skipped_at || row.liveness === "expired") return false;
   return !row.apply_lane_at || now.getTime() - row.apply_lane_at.getTime() >= LANE_WINDOW_MS;
 }
@@ -157,9 +195,10 @@ export function selectShadowBatch<R extends LaneCandidateRow & { readonly url: s
   now: Date,
   browserSlots: number,
   reopenHeld = false,
+  reopenBotChecks: BotCheckReopen | false = false,
 ): R[] {
   const oldestFirst = rows
-    .filter((r) => isShadowCandidate(r, now, reopenHeld))
+    .filter((r) => isShadowCandidate(r, now, reopenHeld, reopenBotChecks))
     .sort((a, b) => fitOf(b) - fitOf(a) || (postingAnchor(a)?.getTime() ?? 0) - (postingAnchor(b)?.getTime() ?? 0));
   let slots = Math.max(0, browserSlots);
   return oldestFirst.filter((r) => {
