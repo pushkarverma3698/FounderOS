@@ -315,3 +315,22 @@ describe("apply-prod-env-overrides.sh — aggregator resolver (T-35)", () => {
     expect(countOf(rendered, "AUTO_APPLY_SEND_RESOLVED")).toBe(1);
   });
 });
+
+describe("apply-prod-env-overrides.sh — invisible hCaptcha host scope (T-116)", () => {
+  it("turns JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA on scoped to *.lever.co and *.recruitee.com next to T-94", () => {
+    const rendered = render("", SNAPSHOT_BASE);
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA")).toBe("1");
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA")).toBe("1");
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS")).toBe("*.lever.co,*.recruitee.com");
+  });
+  it("overrides a hand-set flag or wider host list from the box or snapshot", () => {
+    const rendered = render(
+      "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=0\nJOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS=*\n",
+      SNAPSHOT_BASE + "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=0\nJOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS=*.nl\n",
+    );
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA")).toBe("1");
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS")).toBe("*.lever.co,*.recruitee.com");
+    expect(countOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA")).toBe(1);
+    expect(countOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS")).toBe(1);
+  });
+});
