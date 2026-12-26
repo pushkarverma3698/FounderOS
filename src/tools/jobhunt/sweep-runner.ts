@@ -26,6 +26,7 @@ import type { DiscoveredBoard } from "./board-token.js";
 import { initialHeartbeat } from "./sweep-heartbeat.js";
 import { clearLaneHeartbeats, saveLaneHeartbeat } from "../../db/job-heartbeat-queries.js";
 import { summariseSweepFailures } from "./cost.js";
+import { APIFY_BACK_MESSAGE, APIFY_OFF_MESSAGE, recordApifyState } from "./apify-state.js";
 import { clearSweepFailure, recordSweepFailure, sweepFailureDue } from "./sweep-failure-notice.js";
 // The per-candidate half of the free sweep, split out 2026-09-08 for the
 // 400-line budget. `publishSheet` went with it because the free lane is its
@@ -90,6 +91,17 @@ export async function runJobIngestSweep(): Promise<void> {
     includeIndeed: true,
   });
   await logPaidRunCost(result.sweepId, startedAt, result.fetched);
+
+  // T-114: a rejected token is a state. One line when it turns off, one when it is back; never the
+  // daily "nothing was screened" alert for a 401 alone, since the board sweeps still screen.
+  const apifyChange = recordApifyState(result.apifyOff === true);
+  if (apifyChange === "went_off") await sendToJobsChat(APIFY_OFF_MESSAGE);
+  if (apifyChange === "came_back") await sendToJobsChat(APIFY_BACK_MESSAGE);
+  if (result.apifyOff && result.fetched === 0 && result.failures.length === 0) {
+    log.warn({ sweepId: result.sweepId }, "Apify off: token rejected; no Apify postings today");
+    clearSweepFailure();
+    return;
+  }
 
   if (result.fetched === 0 && result.failures.length > 0) {
     log.warn({ failures: result.failures }, "Daily job ingest failed on every source");

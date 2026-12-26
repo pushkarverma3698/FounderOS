@@ -18,7 +18,8 @@ import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRow
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
-import { HELD_RESOLVED_MARK, routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
+import { invisibleAutosendOn, invisibleHcaptchaAutosendOn } from "./captcha-detect.js";
+import { HELD_RESOLVED_MARK, RECHECKED_MARK, macTouched, type BotCheckReopen, routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
 import { autoSendEnvOn, envDefaultOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
 import type { FormPlanSummary } from "./form-filled.js";
 import { applyProfilePathFor, readApplyProfile, type ApplyProfile } from "./apply-profile.js";
@@ -58,7 +59,7 @@ export interface ShadowDeps {
   readonly loadProfile: (profileId: string) => Promise<ApplyProfile | null>;
   readonly loadDossier: (profileId: string) => Promise<CandidateDossier | undefined>;
   readonly resumeFor: (row: ShadowRow, profile: JobSearchProfile, applyProfile: ApplyProfile) => Promise<string | undefined>;
-  readonly candidates: (profileId: string, now: Date, includeHeld?: boolean) => Promise<readonly ShadowRow[]>;
+  readonly candidates: (profileId: string, now: Date, includeHeld?: boolean, botChecks?: BotCheckReopen | false) => Promise<readonly ShadowRow[]>;
   readonly claim: (id: string, now: Date) => Promise<boolean>;
   readonly record: (id: string, verdict: LaneVerdict, now: Date) => Promise<void>;
   /** Undo a claim on a row that was never recorded, so the next pass can retry it. Absent: the claim stays until its 24h window ends. */
@@ -176,6 +177,7 @@ async function maybeAutoSend(
 ): Promise<LaneVerdict> {
   const auto = deps.autoSend;
   if (!auto || verdict.lane !== "auto" || !autoSendEnvOn(env)) return verdict;
+  if (macTouched(row, deps.now())) return verdict; // T-103: the Mac/Claude lane may already have sent it
   try {
     const now = deps.now();
     const decision = canAutoSend(
@@ -263,6 +265,10 @@ async function employerRow(deps: ShadowDeps, row: ShadowRow): Promise<{ readonly
   return { row: { ...row, url: next }, outcome };
 }
 
+function markRechecked(v: LaneVerdict, on = true): LaneVerdict {
+  return on && v.lane === "hand_off" && !v.reason.includes(RECHECKED_MARK) ? { ...v, reason: `${v.reason}; ${RECHECKED_MARK}` } : v;
+}
+
 /** One shadow pass over every profile. Never submits, never throws for one bad row. */
 export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: NodeJS.ProcessEnv = process.env): Promise<ShadowOutcome> {
   const cap = shadowPerRunCap(env);
@@ -285,12 +291,17 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const fromAggregator = new Set<string>();
     // T-87: rows held while the resolved-send flag was off are re-opened once it is on.
     const reopenHeld = resolveOn && resolvedAutoSendOn(env);
+    // T-103: pre-flag hCaptcha / reCAPTCHA Enterprise hand-offs are re-opened once, only while an invisible-send flag is on.
+    const hcaptchaOn = invisibleHcaptchaAutosendOn(env);
+    const recaptchaOn = invisibleAutosendOn(env);
+    const reopenBotChecks: BotCheckReopen | false = hcaptchaOn || recaptchaOn ? { hcaptcha: hcaptchaOn, recaptcha: recaptchaOn, env } : false;
     const rescreened = resolveOn && deps.rescreenLocation ? await deps.rescreenLocation(profile, now) : [];
     const batch = selectShadowBatch(
-      [...(await deps.candidates(profile.id, now, reopenHeld)), ...rescreened],
+      [...(await deps.candidates(profile.id, now, reopenHeld, reopenBotChecks)), ...rescreened],
       now,
       cap - opened,
       reopenHeld,
+      reopenBotChecks,
     );
     // Direct rows open a browser for sure; reserve their slots before any aggregator row resolves into one.
     const directSlots = batch.filter((c) => (!resolveOn || !isAggregatorUrl(c.url)) && classifyFormUrl(c.url ?? "").supported).length;
@@ -334,6 +345,8 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
         }
       }
     }
+    // The claim nulls a re-opened row's lane in the DB, so the in-memory copy still says hand_off here.
+    const reopenedBotCheck = new Set(rows.filter((r) => r.apply_lane === "hand_off").map((r) => r.id));
     for (const row of rows) {
       const needsBrowser = classifyFormUrl(row.url ?? "").supported;
       if (!claimed.has(row.id) && !(await deps.claim(row.id, deps.now()))) continue;
@@ -346,8 +359,10 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
         blockSend && tailored.verdict.lane === "auto"
           ? { lane: "auto", reason: `${tailored.verdict.reason}; ${HELD_RESOLVED_MARK}` }
           : tailored.verdict;
-      await deps.record(row.id, routedVerdict, deps.now());
-      const verdict = input.kind === "prepared" && !blockSend ? await maybeAutoSend(deps, env, row, profile.id, routedVerdict, input.summary) : routedVerdict;
+      // T-103: every hand_off written for a re-opened row (also an auto-send failure) keeps the once-only mark.
+      const rowDeps: ShadowDeps = reopenedBotCheck.has(row.id) ? { ...deps, record: (id, v, at) => deps.record(id, markRechecked(v), at) } : deps;
+      await rowDeps.record(row.id, routedVerdict, deps.now());
+      const verdict = input.kind === "prepared" && !blockSend ? await maybeAutoSend(rowDeps, env, row, profile.id, markRechecked(routedVerdict, reopenedBotCheck.has(row.id)), input.summary) : markRechecked(routedVerdict, reopenedBotCheck.has(row.id));
       routed.push({ company: row.company, title: row.title, profileId: profile.id, lane: verdict.lane, reason: verdict.reason, ...(ats ? { ats } : {}) });
     }
   }
