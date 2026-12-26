@@ -10,6 +10,7 @@ import { AGGREGATOR_DROPPED_ACTION, AGGREGATOR_RESOLVED_ACTION, TAILOR_FAILED_AC
 import { TAILOR_DONE_ACTION } from "./job-tailor-outcome.js";
 import { actionLog, aiCallCosts, jobApplications } from "./schema.js";
 import { OFF_TRACK_SAMPLE_ACTION, type OffTrackSummary } from "../tools/jobhunt/off-track-sample.js";
+import { isApifyOff } from "../tools/jobhunt/apify-state.js";
 import type { ScoreboardInput } from "../tools/jobhunt/apply-scoreboard.js";
 import { childLogger } from "../infra/logger.js";
 import { EMPTY_RATES, SENDABLE_WINDOW_DAYS, computeSendableRates, type SendableRates } from "../tools/jobhunt/sendable-rate.js";
@@ -117,6 +118,7 @@ export async function loadScoreboardInput(profileId: string, start: Date, end: D
   return {
     sendableRates,
     offTrackCheck,
+    apifyOff: isApifyOff(),
     caught,
     routedAutoToday,
     waitingLanes: waiting.map((w) => w.apply_lane),

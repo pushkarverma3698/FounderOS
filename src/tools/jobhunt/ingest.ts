@@ -47,7 +47,7 @@ import {
 } from "./ingest-pools.js";
 import { dedupePostings, screenBatch, INGEST_SOURCE, type IngestLine } from "./ingest-batch.js";
 import { recordQueryCost } from "./ingest-ledger.js";
-import { ATS_PRICING, INDEED_PRICING, estimateQueryCost } from "./cost.js";
+import { ATS_PRICING, INDEED_PRICING, estimateQueryCost, isApifyAuthRefusal } from "./cost.js";
 import { startBoardHarvest, collectBoardTokens, flushBoardHarvest, type DiscoveredBoard } from "./board-harvest.js";
 import { checkSweepBudget } from "./spend-gate.js";
 
@@ -90,7 +90,9 @@ export interface PooledIngest {
   /** Groups this sweep's rows in `job_ingest_runs`, so a day's cost is one query. */
   readonly sweepId: string;
   readonly newBoards: readonly DiscoveredBoard[]; // new registry rows — see board-harvest.ts
+  readonly apifyOff?: boolean; // token refused: the sweep stopped after one call (T-114)
 }
+export const APIFY_OFF_NOTE = "Apify off: token rejected";
 
 /**
  * Sweep every source pool, then screen everything they returned.
@@ -180,6 +182,8 @@ export async function runPooledIngest(opts: {
     number
   >;
 
+  // T-114: the first 401/403 is the token check; later calls would be refused too, so stop.
+  let apifyOff = false;
   const harvest = startBoardHarvest(sweepId); // see board-harvest.ts
   // EVERY TRACK GETS ITS OWN QUERY AND ITS OWN BUDGET.
   //
@@ -202,6 +206,7 @@ export async function runPooledIngest(opts: {
   // once the postings have been tipped into a shared array.
   for (const pool of pools) {
     for (const track of tracks) {
+      if (apifyOff) break;
       const result = await fetchAtsPostings({
         ...POOL_QUERIES[pool],
         titles: profile.tracks[track]?.titles ?? TRACK_TITLES[track] ?? [],
@@ -210,7 +215,7 @@ export async function runPooledIngest(opts: {
       });
 
       if (!result.ok) {
-        failures.push(`ATS pool "${pool}" / ${track}: ${result.error}`);
+        if (!isApifyAuthRefusal(result.error)) failures.push(`ATS pool "${pool}" / ${track}: ${result.error}`);
         // Billed a start regardless of what came back — recorded, or the cost of
         // a broken day would read as cheaper than a working one. Exception: a
         // 401/403 starts no run, and recordQueryCost records that as $0.
@@ -224,6 +229,7 @@ export async function runPooledIngest(opts: {
           pricing: ATS_PRICING,
           error: result.error,
         });
+        if (isApifyAuthRefusal(result.error)) apifyOff = true;
         continue;
       }
 
@@ -263,8 +269,9 @@ export async function runPooledIngest(opts: {
     }
   }
 
-  if (opts.includeIndeed) {
+  if (opts.includeIndeed && !apifyOff) {
     for (const country of INDEED_COUNTRIES) {
+      if (apifyOff) break;
       const remote = INDEED_REMOTE[country];
       const result = await fetchIndeedPostings({
         country,
@@ -273,7 +280,7 @@ export async function runPooledIngest(opts: {
         maxAgeDays: INDEED_MAX_AGE_DAYS,
       });
       if (!result.ok) {
-        failures.push(`Indeed ${country}: ${result.error}`);
+        if (!isApifyAuthRefusal(result.error)) failures.push(`Indeed ${country}: ${result.error}`);
         await recordQueryCost({
           sweepId,
           feed: "indeed",
@@ -284,6 +291,7 @@ export async function runPooledIngest(opts: {
           pricing: INDEED_PRICING,
           error: result.error,
         });
+        if (isApifyAuthRefusal(result.error)) apifyOff = true;
         continue;
       }
       if (result.droppedThin > 0) {
@@ -347,8 +355,9 @@ export async function runPooledIngest(opts: {
 
   // A track that fetched nothing is reported. Zero rows for frontend used to be
   // indistinguishable from never having asked for frontend.
+  if (apifyOff) notes.push(APIFY_OFF_NOTE);
   for (const track of tracks) {
-    if (perTrack[track] === 0) {
+    if (!apifyOff && perTrack[track] === 0) {
       failures.push(`Track "${track}": 0 postings across all ${pools.length} pools.`);
     }
   }
@@ -384,5 +393,5 @@ export async function runPooledIngest(opts: {
     },
     "Pooled job ingest complete",
   );
-  return { fetched, fresh, lines, failures, notes, perTrack, sweepId, newBoards };
+  return { fetched, fresh, lines, failures, notes, perTrack, sweepId, newBoards, ...(apifyOff ? { apifyOff } : {}) };
 }
