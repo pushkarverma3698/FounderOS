@@ -74,6 +74,8 @@ function tiedSite(page: Page, company: string): string | null {
 }
 
 const ROLE_WORD = /\b(engineer|developer|researcher|scientist|ml|ai|software|data|backend|back-end|full.?stack|front.?end|platform|devops|sre|founding|solutions?)\b/i;
+/** A link that is not under a jobs path must say what the role is, so a nav or blog link with "AI" or "data" in it is never a role. */
+const STRONG_ROLE = /\b(engineer|developer|researcher|scientist|devops|sre)\b/i;
 const JOB_PATH = /\/(jobs?|careers?|positions?|openings?|vacancies|roles?)\/[^/]+/i;
 const ATS_NOISE = /\((?:opens? in a new (?:tab|window))\)/gi;
 const titleCase = (slug: string): string => slug.split("-").filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
@@ -85,7 +87,7 @@ export function roleTitle(rawText: string, href: string): string {
   const slugWords = slug.split("-").filter(Boolean);
   const lead = text.split(" ").slice(0, slugWords.length);
   if (slugWords.length >= 2 && lead.length === slugWords.length && lead.every((w, i) => norm(w) === norm(slugWords[i]!))) return lead.join(" ");
-  const cut = text.split(/\s[–—|]\s/)[0]!.trim();
+  const cut = text.split(/\s[–—|]\s/)[0]!.replace(/\s+Remote\b.*$/i, "").trim();
   if (cut.length >= 4 && cut.length <= 60 && ROLE_WORD.test(cut) && !/^remote\b/i.test(cut)) return cut;
   return slugWords.length >= 2 && !/^\d+$/.test(slug) ? titleCase(slug) : cut.slice(0, 60);
 }
@@ -96,7 +98,8 @@ function roleLinks(page: Page, onCareersPage: boolean): Role[] {
   for (const l of page.links) {
     if (!checkUrl(l.href) || (!onCareersPage && !JOB_PATH.test(new URL(l.href).pathname))) continue;
     const title = roleTitle(l.text, l.href);
-    if (title.length > 3 && ROLE_WORD.test(title)) out.push({ title, url: l.href });
+    const underJobs = JOB_PATH.test(new URL(l.href).pathname);
+    if (title.length > 3 && (underJobs ? ROLE_WORD : STRONG_ROLE).test(title)) out.push({ title, url: l.href });
   }
   return out;
 }

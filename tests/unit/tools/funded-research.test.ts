@@ -133,13 +133,19 @@ describe("names, roles and refused pages", () => {
     <a href="/jobs/runtime-and-performance-engineer/">Runtime and Performance Engineer Make it fast</a>
     <a href="/jobs/office-manager/">Office Manager</a>
     <a href="/jobs/101">Remote (US Timezones) – Full-time (opens in a new tab)</a>
+    <a href="/jobs/applied-ai-engineer">Applied AI Engineer Remote (US Timezones)</a>
     <a href="/jobs/102">Backend Engineer – Full-time (opens in a new tab)</a>`;
   it("lists plain /jobs/ links with a sane title cut from the URL slug, and strips tab and contract junk", async () => {
     const f = fetcher({ ...PAGES, "https://zentrio.example/careers": careersPage });
     const titles = (await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).roles.map((r) => r.title);
-    expect(titles).toEqual(["ML Researcher", "Mobile Engineer Android", "Runtime and Performance Engineer", "Backend Engineer"]);
+    expect(titles).toEqual(["ML Researcher", "Mobile Engineer Android", "Runtime and Performance Engineer", "Applied AI Engineer", "Backend Engineer"]);
   });
 
+  it("nav and blog links that merely contain AI, data or platform are not roles", async () => {
+    const page = `<a href="/platform">Platform overview</a><a href="/blog/ministral-3">Ministral 3 3B Mistral AI</a><a href="/shadow-ai">Shadow AI</a><a href="/jobs/ml-researcher/">ML Researcher</a>`;
+    const f = fetcher({ ...PAGES, "https://zentrio.example/careers": page });
+    expect((await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).roles.map((r) => r.title)).toEqual(["ML Researcher"]);
+  });
   it("a refused home page reads 'could not be read', is not complete, and keeps nothing invented", async () => {
     const f = fetcher({ ...PAGES, "https://zentrio.example/": "refused" });
     const brief = await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW);

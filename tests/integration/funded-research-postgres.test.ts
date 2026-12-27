@@ -9,7 +9,7 @@ import pg from "pg";
 import { eq } from "drizzle-orm";
 import { closeDatabaseConnections, getDb } from "../../src/db/client.js";
 import { fundedStartups } from "../../src/db/funded-startups-schema.js";
-import { realResearchStore, RESEARCH_CLAIM_TTL_MS } from "../../src/db/funded-research-queries.js";
+import { MAX_RESEARCH_ATTEMPTS, RETRY_GAP_MS, realResearchStore, RESEARCH_CLAIM_TTL_MS } from "../../src/db/funded-research-queries.js";
 
 async function reachable(): Promise<boolean> {
   const url = process.env["DATABASE_URL"];
@@ -52,5 +52,32 @@ describe.skipIf(!live)("funded research storage (real Postgres)", () => {
     expect(await store.setOutreach(id, "replied", now)).toBe(true);
     expect((await store.getRow(id))?.outreach_status).toBe("replied");
     expect(await store.setOutreach("00000000-0000-4000-8000-000000000000", "sent", now)).toBe(false);
+  });
+
+  it("counts attempts, and retryCandidates honours the gap, the cap, the 7-day window and the stored brief", async () => {
+    const store = realResearchStore();
+    const now = new Date();
+    const make = async (n: number, sentAgoMs: number) => (await getDb().insert(fundedStartups).values({
+      company: COMPANY, company_key: "t135researchprobeco", announced_at: now, article_url: `https://a.example/retry-${n}-${Date.now()}`, article_title: "t", source: "s", verdict: "job_target", reason: "r", sent_at: new Date(now.getTime() - sentAgoMs),
+    }).returning())[0]!.id;
+    const day = 24 * 3_600_000;
+    const old = await make(1, day);
+    const fresh = await make(2, day);
+    const capped = await make(3, day);
+    const stale = await make(4, 9 * day);
+    const never = await make(5, day);
+    const gone = new Date(now.getTime() - RETRY_GAP_MS - 60_000);
+    for (const id of [old, capped, stale]) { await store.claim(id, gone); await store.release(id); }
+    await store.claim(fresh, now); await store.release(fresh);
+    for (let i = 1; i < MAX_RESEARCH_ATTEMPTS; i += 1) { await store.claim(capped, new Date(gone.getTime() + i)); await store.release(capped); }
+    expect((await store.getRow(capped))?.research_attempts).toBe(MAX_RESEARCH_ATTEMPTS);
+    const ids = await store.retryCandidates(now, 10);
+    expect(ids).toContain(old);
+    expect(ids).not.toContain(fresh); // tried a moment ago
+    expect(ids).not.toContain(capped); // out of attempts
+    expect(ids).not.toContain(stale); // sent more than 7 days ago
+    expect(ids).not.toContain(never); // never attempted: today's digest handles it
+    await store.save(old, { complete: true }, now);
+    expect(await store.retryCandidates(now, 10)).not.toContain(old);
   });
 });
