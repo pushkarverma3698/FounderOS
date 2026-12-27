@@ -127,7 +127,7 @@ describe("runFundedDigestJob exports", () => {
   it("a rejecting export never throws and never sends another message", async () => {
     const send = vi.fn(async () => undefined);
     const exportFile = vi.fn(async () => { throw new Error("boom"); });
-    await expect(runFundedDigestJob(base({ exportFile, send }))).resolves.toMatchObject({ kind: "empty" });
+    await expect(runFundedDigestJob(base({ exportFile, send }))).resolves.toMatchObject({ kind: "failure" });
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
