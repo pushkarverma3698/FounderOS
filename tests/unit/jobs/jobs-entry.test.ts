@@ -49,6 +49,7 @@ describe("scheduler", () => {
       "follow-up",
       "pipeline-digest",
       "funding-grower",
+      "funded-startups-digest",
       "import-boards-reminder",
       "paid-sweep",
       "apply-evening-batch",
@@ -59,7 +60,7 @@ describe("scheduler", () => {
       "mac-offline-alert",
       "findings",
     ]);
-    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "20 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "0 10 1 * *", "30 18 * * *", "0 19 * * *", "35 9 * * *", "15 10 * * 1", "0 3 2 * *", "20 */4 * * *", "*/30 * * * *", "30 9 * * *"]);
+    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "20 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "10 8 * * *", "0 10 1 * *", "30 18 * * *", "0 19 * * *", "35 9 * * *", "15 10 * * 1", "0 3 2 * *", "20 */4 * * *", "*/30 * * * *", "30 9 * * *"]);
     expect(registered.at(-1)?.tz).toBeTruthy(); // findings run in the founder's timezone
   });
 });

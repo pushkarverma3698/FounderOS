@@ -1842,6 +1842,9 @@ export * from "./conversation-turns-schema.js";
 // job_digest_state (0044). Own file for the same reason; re-exported so the parity test sees it.
 export * from "./job-digest-schema.js";
 
+// funded_startups + funded_articles_seen (0052, T-132). Own file for the same reason; re-exported so the parity test sees them.
+export * from "./funded-startups-schema.js";
+
 // journey_runs (0046). Own file for the same reason; re-exported so the parity test sees it.
 export * from "./journey-runs-schema.js";
 
