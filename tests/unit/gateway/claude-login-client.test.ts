@@ -78,7 +78,7 @@ describe("startLogin", () => {
     r.attempt.close();
   });
 
-  it.each(["bad_request", "busy", "unavailable", "rejected", "wrong_account", "expired", "not_saved"] as const)("passes the failure %s through", async (reason) => {
+  it.each(["bad_request", "busy", "unavailable", "rejected", "wrong_account", "verification_required", "expired", "not_saved"] as const)("passes the failure %s through", async (reason) => {
     helper = await startFakeHelper((req, c) => {
       if (req["op"] === "login") c.send(LINK);
       else c.send({ event: "failed", reason });

@@ -12,6 +12,7 @@ import { sendableScoreboardLines, type SendableRates } from "./sendable-rate.js"
 import { offTrackScoreboardLine, type OffTrackSummary } from "./off-track-sample.js";
 import { AUTO_SEND_FAILED_MARK } from "./shadow-apply-report.js";
 
+export const APIFY_OFF_SCOREBOARD_LINE = "Apify sources: off (token rejected)";
 export const TARGET_LINE = "target 35–40 sent/day";
 export const ROUTE_WITHIN_MS = 2 * 60 * 60 * 1000;
 export const SCOREBOARD_MESSAGE_MAX_CHARS = 3500;
@@ -59,6 +60,8 @@ export interface ScoreboardInput {
   readonly sendableRates?: SendableRates;
   /** Newest off-track title check of the last 7 days (T-63). Absent: not printed. */
   readonly offTrackCheck?: OffTrackSummary | null;
+  /** True while the Apify token is rejected (T-114). Absent: not printed. */
+  readonly apifyOff?: boolean;
 }
 
 export interface Scoreboard {
@@ -91,6 +94,8 @@ export interface Scoreboard {
   readonly sendableLines: readonly string[];
   /** The track-filter check line, or null when no sweep was measured this week (T-63). */
   readonly offTrackLine: string | null;
+  /** True while the Apify token is rejected (T-114). */
+  readonly apifyOff: boolean;
 }
 
 const reasonOf = (result: string, detail: string): string => {
@@ -172,6 +177,7 @@ export function countScoreboard(i: ScoreboardInput): Scoreboard {
     tailorCostUsd: i.tailorCostUsd ?? null,
     sendableLines: i.sendableRates ? sendableScoreboardLines(i.sendableRates) : [],
     offTrackLine: offTrackScoreboardLine(i.offTrackCheck ?? null),
+    apifyOff: i.apifyOff === true,
     waiting: {
       needsYou: i.waitingLanes.filter((l) => l === "needs_you").length,
       handOff: i.waitingLanes.filter((l) => l === "hand_off").length,
@@ -203,6 +209,7 @@ function lines(name: string, s: Scoreboard): string[] {
       : []),
     ...(s.sendableLines.length > 0 ? [`Sendable by platform (last 30 days): ${s.sendableLines.map(esc).join("; ")}`] : []),
     ...(s.offTrackLine ? [esc(s.offTrackLine)] : []),
+    ...(s.apifyOff ? [APIFY_OFF_SCOREBOARD_LINE] : []),
     `Waiting: needs you ${s.waiting.needsYou}, hand-off ${s.waiting.handOff}`,
   ];
   if (s.failed.length === 0) out.push("Failed: 0");

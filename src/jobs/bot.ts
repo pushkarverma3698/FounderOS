@@ -23,7 +23,7 @@ import { injectSenderProfile, parseSenderProfiles } from "../gateway/jobhunt-sen
 import { handleJobCallback } from "../gateway/jobhunt-callbacks.js";
 import { handleReplied, handleRejected } from "../gateway/live-application-commands.js";
 import { handleProfile } from "../gateway/profile-commands.js";
-import { closeLoginAttempt, handleLogin, handleLoginCallback, handleLoginCode } from "../gateway/claude-login.js";
+import { closeLoginAttempt, handleAccount, handleLogin, handleLoginCallback, handleLoginCode } from "../gateway/claude-login.js";
 import { closeGithubLoginAttempt, handleGithub, handleGithubCallback } from "../gateway/github-login.js";
 import { handleFocus, handleRoutineSwitchCallback, handleRoutines } from "../gateway/routine-switch.js";
 import { handleDecisionCallback, handleDecisionReply, startDecisionLoop, stopDecisionLoop } from "../gateway/decision-loop.js";
@@ -132,6 +132,7 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
 
   // The founder's own sign-in command: no wife_ twin, and handleLogin refuses everyone but him in his DM.
   bot.command("login", (ctx: Context) => handleLogin(ctx, access.ownerUserId));
+  bot.command("account", (ctx: Context) => handleAccount(ctx, access.ownerUserId));
   // Same owner rule: is GitHub accepting pushes from the server, and sign claude-agent in again.
   bot.command("github", (ctx: Context) => handleGithub(ctx, access.ownerUserId));
   // Same owner rule: list the server's scheduled routines, switch them off and on, focus them on one project.

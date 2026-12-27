@@ -13,7 +13,7 @@
 import { openLineChannel as open } from "./socket-lines.js";
 
 export const LOGIN_PROFILES = ["main", "alt", "alt2"] as const;
-export type LoginProfile = (typeof LOGIN_PROFILES)[number];
+export type LoginProfile = string;
 
 export type FailReason =
   | "bad_request"
@@ -21,6 +21,9 @@ export type FailReason =
   | "unavailable"
   | "rejected"
   | "wrong_account"
+  | "verification_required"
+  | "already_exists"
+  | "needs_provision"
   | "expired"
   | "not_saved"
   /** The helper is missing, refused, silent, closed early or sent nonsense. */
@@ -28,6 +31,7 @@ export type FailReason =
 
 export interface AccountStatus {
   readonly profile: string;
+  readonly harness?: string;
   readonly email: string | null;
   readonly loggedIn: boolean;
   readonly loginExpiresAt: string | null;
@@ -35,19 +39,28 @@ export interface AccountStatus {
 
 export type CodeResult =
   | { readonly kind: "incomplete" }
-  | { readonly kind: "done"; readonly loginExpiresAt: string | null; readonly restarted: number; readonly busy: number }
+  | { readonly kind: "done"; readonly loginExpiresAt: string | null; readonly restarted: number; readonly busy: number; readonly harness?: string }
   | { readonly kind: "failed"; readonly reason: FailReason };
 
 export interface LoginAttempt {
-  /** Send the pasted code and wait for the helper's answer. `incomplete` leaves the attempt open. */
-  sendCode(code: string): Promise<CodeResult>;
+  /** Send the pasted code (or API key when op="key") and wait for the helper's answer. `incomplete` leaves the attempt open. */
+  sendCode(code: string, op?: "code" | "key"): Promise<CodeResult>;
   /** Cancel (or finish with) the attempt: the helper kills the login when the connection closes. */
   close(): void;
 }
 
 export type StatusResult = { readonly ok: true; readonly accounts: AccountStatus[] } | { readonly ok: false; readonly reason: FailReason };
 export type StartResult =
-  | { readonly ok: true; readonly url: string; readonly email: string; readonly expiresInSec: number; readonly attempt: LoginAttempt }
+  | {
+      readonly ok: true;
+      readonly mode?: "code" | "key";
+      readonly profile?: string;
+      readonly url: string;
+      readonly email: string;
+      readonly expiresInSec: number;
+      readonly harness?: string;
+      readonly attempt: LoginAttempt;
+    }
   | { readonly ok: false; readonly reason: FailReason };
 
 export interface ClientOptions {
@@ -60,7 +73,18 @@ export interface ClientOptions {
 }
 
 const DEFAULTS = { connectTimeoutMs: 5_000, replyTimeoutMs: 30_000, codeTimeoutMs: 90_000 } as const;
-const FAIL_REASONS: ReadonlySet<string> = new Set(["bad_request", "busy", "unavailable", "rejected", "wrong_account", "expired", "not_saved"]);
+const FAIL_REASONS: ReadonlySet<string> = new Set([
+  "bad_request",
+  "busy",
+  "unavailable",
+  "rejected",
+  "wrong_account",
+  "verification_required",
+  "already_exists",
+  "needs_provision",
+  "expired",
+  "not_saved",
+]);
 
 export function loginSocketPath(env: NodeJS.ProcessEnv = process.env): string {
   return env["CLAUDE_LOGIN_SOCKET"]?.trim() || "/run/claude-login.sock";
@@ -77,7 +101,8 @@ function asStatus(v: unknown): AccountStatus | null {
   if (typeof o["profile"] !== "string" || typeof o["loggedIn"] !== "boolean") return null;
   const email = typeof o["email"] === "string" ? o["email"] : null;
   const exp = typeof o["loginExpiresAt"] === "string" && !Number.isNaN(Date.parse(o["loginExpiresAt"]!)) ? (o["loginExpiresAt"] as string) : null;
-  return { profile: o["profile"], email, loggedIn: o["loggedIn"], loginExpiresAt: exp };
+  const harness = typeof o["harness"] === "string" ? o["harness"] : undefined;
+  return harness ? { profile: o["profile"], harness, email, loggedIn: o["loggedIn"], loginExpiresAt: exp } : { profile: o["profile"], email, loggedIn: o["loggedIn"], loginExpiresAt: exp };
 }
 
 export async function fetchAccountStatus(opts: ClientOptions = {}): Promise<StatusResult> {
@@ -95,29 +120,32 @@ export async function fetchAccountStatus(opts: ClientOptions = {}): Promise<Stat
   }
 }
 
-/** Start a login for `profile`. On success the connection stays open until `attempt.close()`. */
-export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}): Promise<StartResult> {
+async function startFlow(req: Record<string, unknown>, opts: ClientOptions = {}): Promise<StartResult> {
   const o = { ...DEFAULTS, ...opts };
   const ch = await open(o.socketPath ?? loginSocketPath(), o.connectTimeoutMs);
   if (!ch) return { ok: false, reason: "not_answering" };
-  ch.send({ op: "login", profile });
+  ch.send(req);
   const line = await ch.next(o.replyTimeoutMs);
   if (line.kind === "msg" && line.value["event"] === "failed") {
     ch.close();
     return { ok: false, reason: failReason(line.value) };
   }
   const v = line.kind === "msg" ? line.value : null;
-  if (!v || v["event"] !== "link" || typeof v["url"] !== "string" || typeof v["email"] !== "string") {
+  const isLink = v !== null && v["event"] === "link" && typeof v["url"] === "string" && typeof v["email"] === "string";
+  const isKey = v !== null && v["event"] === "key_prompt";
+  if (!v || (!isLink && !isKey)) {
     ch.close();
     return { ok: false, reason: "not_answering" };
   }
   const expiresInSec = typeof v["expiresInSec"] === "number" && v["expiresInSec"] > 0 ? v["expiresInSec"] : 600;
+  const harness = typeof v["harness"] === "string" ? v["harness"] : undefined;
+  const resolvedProfile = typeof v["profile"] === "string" ? v["profile"] : undefined;
   let closed = false;
   const attempt: LoginAttempt = {
-    async sendCode(code) {
+    async sendCode(code, op = "code") {
       if (closed) return { kind: "failed", reason: "not_answering" };
       // The helper may have said "expired" and hung up already: that answer is queued, and `next` returns it.
-      ch.send({ op: "code", code });
+      ch.send(op === "key" ? { op: "key", key: code } : { op: "code", code });
       const reply = await ch.next(o.codeTimeoutMs);
       if (reply.kind !== "msg") return { kind: "failed", reason: "not_answering" };
       const r = reply.value;
@@ -126,7 +154,10 @@ export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}
       if (r["event"] === "done") {
         const exp = typeof r["loginExpiresAt"] === "string" ? r["loginExpiresAt"] : null;
         const n = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
-        return { kind: "done", loginExpiresAt: exp, restarted: n(r["restarted"]), busy: n(r["busy"]) };
+        const doneHarness = typeof r["harness"] === "string" ? r["harness"] : harness;
+        return doneHarness
+          ? { kind: "done", loginExpiresAt: exp, restarted: n(r["restarted"]), busy: n(r["busy"]), harness: doneHarness }
+          : { kind: "done", loginExpiresAt: exp, restarted: n(r["restarted"]), busy: n(r["busy"]) };
       }
       return { kind: "failed", reason: "not_answering" };
     },
@@ -135,5 +166,24 @@ export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}
       ch.close();
     },
   };
-  return { ok: true, url: v["url"], email: v["email"], expiresInSec, attempt };
+  return {
+    ok: true,
+    ...(isKey ? { mode: "key" as const } : {}),
+    ...(resolvedProfile ? { profile: resolvedProfile } : {}),
+    url: isLink ? (v["url"] as string) : "",
+    email: isLink ? (v["email"] as string) : "",
+    expiresInSec,
+    ...(harness ? { harness } : {}),
+    attempt,
+  };
+}
+
+/** Start a login for `profile`. On success the connection stays open until `attempt.close()`. */
+export async function startLogin(profile: LoginProfile, opts: ClientOptions = {}): Promise<StartResult> {
+  return startFlow({ op: "login", profile }, opts);
+}
+
+/** Provision and sign in a new backup account for `harness` (claude, agy, deepseek). */
+export async function startAddAccount(harness: string, profile?: string, opts: ClientOptions = {}): Promise<StartResult> {
+  return startFlow(profile ? { op: "add", harness, profile } : { op: "add", harness }, opts);
 }

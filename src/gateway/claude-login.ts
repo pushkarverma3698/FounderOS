@@ -16,8 +16,8 @@ import { screenQuiet } from "../infra/screen-log.js";
 import { esc } from "../tools/jobhunt/telegram-format.js";
 import { isFounderDm } from "./decision-loop.js";
 import {
-  LOGIN_PROFILES,
   fetchAccountStatus,
+  startAddAccount,
   startLogin,
   type AccountStatus,
   type ClientOptions,
@@ -25,14 +25,19 @@ import {
   type FailReason,
   type LoginAttempt,
   type LoginProfile,
+  type StartResult,
 } from "./claude-login-client.js";
 
 const log = childLogger({ module: "gateway:claude-login" });
 
 export const LOGIN_PREFIX = "cl:";
+export const ACCOUNT_PREFIX = "ac:";
+const ADD_HARNESSES = ["claude", "agy", "deepseek"] as const;
 /** A pasted code is one token this long or longer while an attempt is open. */
 const MIN_CODE_CHARS = 20;
+const MIN_KEY_CHARS = 8;
 const SLACK_MS = 30_000;
+const PROFILE_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 // ── Pure helpers: wording and detection ──────────────────────────────────────────────────────
 
@@ -47,7 +52,7 @@ export function formatLoginDate(iso: string | null): string | null {
   return day && MONTHS[month - 1] ? `${day} ${MONTHS[month - 1]}` : null;
 }
 
-/** https on claude.ai, claude.com or console.anthropic.com (or a subdomain of them), no embedded login. */
+/** https on Claude hosts or accounts.google.com/o/oauth2/ (for Antigravity), no embedded login or custom port. */
 export function isTrustedLoginUrl(raw: string): boolean {
   let u: URL;
   try {
@@ -56,13 +61,16 @@ export function isTrustedLoginUrl(raw: string): boolean {
     return false;
   }
   if (u.protocol !== "https:" || u.username || u.password || u.port) return false;
+  if (u.hostname === "accounts.google.com") return u.pathname.startsWith("/o/oauth2/");
   return ["claude.ai", "claude.com", "console.anthropic.com"].some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
 }
 
-/** True for one token of at least 20 characters, not a /command or a link: the code, while an attempt is open. */
-export function isCodeToken(text: string): boolean {
+/** True for one token of at least 20 characters, not a /command or an unrelated link: the code, while an attempt is open. */
+export function isCodeToken(text: string, harness = "claude"): boolean {
   const t = text.trim();
-  return t.length >= MIN_CODE_CHARS && !/\s/.test(t) && !t.startsWith("/") && !/^https?:\/\//i.test(t);
+  if (t.length < MIN_CODE_CHARS || /\s/.test(t) || t.startsWith("/")) return false;
+  if (/^https?:\/\//i.test(t)) return harness === "agy" && t.toLowerCase().startsWith("https://antigravity.google/oauth-callback");
+  return true;
 }
 
 /** The shape `part#part`, both long: a code even when no attempt is open. */
@@ -72,14 +80,15 @@ export function looksLikeCode(text: string): boolean {
 
 export function parseLoginProfile(arg: string): LoginProfile | null {
   const a = arg.trim().toLowerCase();
-  return (LOGIN_PROFILES as readonly string[]).includes(a) ? (a as LoginProfile) : null;
+  return PROFILE_RE.test(a) ? a : null;
 }
 
 export function statusLine(a: AccountStatus, now: Date = new Date()): string {
   const until = formatLoginDate(a.loginExpiresAt);
   const live = a.loggedIn && !(a.loginExpiresAt !== null && Date.parse(a.loginExpiresAt) <= now.getTime());
   const state = !live ? "ended" : until ? `signed in until ${until}` : "signed in";
-  return `<b>${esc(a.profile)}</b>${a.email ? ` (${esc(a.email)})` : ""}: ${state}`;
+  const tag = a.harness && a.harness !== "claude" ? ` [${esc(a.harness)}]` : "";
+  return `<b>${esc(a.profile)}</b>${tag}${a.email ? ` (${esc(a.email)})` : ""}: ${state}`;
 }
 
 export function failureText(reason: FailReason): string {
@@ -87,11 +96,17 @@ export function failureText(reason: FailReason): string {
     case "busy":
       return "Another sign-in for this account is already running. Wait a minute, then send /login again.";
     case "unavailable":
-      return "Claude did not give a sign-in link. Send /login again in a minute.";
+      return "The provider did not give a sign-in link. Send /login again in a minute.";
     case "rejected":
-      return "Claude refused that code. Send /login for a new link and paste the new code.";
+      return "The provider refused that code. Send /login for a new link and paste the new code.";
     case "wrong_account":
       return "You signed in with a different email than this account uses. Nothing was changed. Send /login and use the email I show.";
+    case "verification_required":
+      return "Google requires account verification for this account before Antigravity can sign in. Verify it in your browser, or use another Google account, then send /login again.";
+    case "already_exists":
+      return "That account is already signed in. Send /login to re-sign it in, or pick a new name.";
+    case "needs_provision":
+      return "That Antigravity user is not set up on the server yet. Run agent-agy-provision on the server, then try again.";
     case "expired":
       return "The 10 minutes ran out. Send /login to start again.";
     case "not_saved":
@@ -107,9 +122,10 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-export function doneText(r: { loginExpiresAt: string | null; restarted: number; busy: number }): string {
+export function doneText(r: { loginExpiresAt: string | null; restarted: number; busy: number; harness?: string }): string {
   const until = formatLoginDate(r.loginExpiresAt);
   const head = until ? `Signed in until ${until}.` : "Signed in.";
+  if (r.harness && r.harness !== "claude") return head;
   const parts: string[] = [];
   if (r.restarted > 0) parts.push(`${plural(r.restarted, "phone session was", "phone sessions were")} restarted and use the new sign-in.`);
   if (r.busy > 0) parts.push(`${plural(r.busy, "phone session is", "phone sessions are")} in use, so I left ${r.busy === 1 ? "it" : "them"} running. The nightly restart moves ${r.busy === 1 ? "it" : "them"} to the new sign-in.`);
@@ -122,12 +138,14 @@ export const INCOMPLETE_TEXT = "That code looks cut off. Paste the whole code, i
 export const OVER_TEXT = "That sign-in is over. Send /login to start a new one.";
 export const SIGNING_IN_TEXT = "Signing in…";
 export const DELETE_FAILED_TEXT = "I could not delete your message with the code. Delete it yourself.";
-const UNKNOWN_PROFILE_TEXT = `I do not know that account. Use /login ${LOGIN_PROFILES.join(", /login ")}, or just /login.`;
+const UNKNOWN_PROFILE_TEXT = "I do not know that account. Send /login to see the list.";
 
 // ── The one open attempt ─────────────────────────────────────────────────────────────────────
 
 interface Open {
   readonly profile: LoginProfile;
+  readonly harness: string;
+  readonly mode: "code" | "key";
   readonly chatId: number;
   readonly attempt: LoginAttempt;
   readonly timer: NodeJS.Timeout;
@@ -172,15 +190,16 @@ async function deleteCodeMessage(ctx: Context): Promise<boolean> {
 
 // ── /login ───────────────────────────────────────────────────────────────────────────────────
 
-async function begin(ctx: Context, profile: LoginProfile): Promise<void> {
-  closeLoginAttempt();
-  const res = await startLogin(profile, clientOpts);
+async function activateFlow(ctx: Context, fallbackProfile: string, res: StartResult): Promise<void> {
   if (!res.ok) {
-    log.warn({ profile, reason: res.reason }, "Sign-in could not start");
-    await say(ctx, failureText(res.reason));
+    log.warn({ profile: fallbackProfile, reason: res.reason }, "Sign-in could not start");
+    await say(ctx, res.reason === "bad_request" ? UNKNOWN_PROFILE_TEXT : failureText(res.reason));
     return;
   }
-  if (!isTrustedLoginUrl(res.url)) {
+  const profile = res.profile || fallbackProfile;
+  const harness = res.harness ?? "claude";
+  const mode = res.mode ?? "code";
+  if (mode === "code" && !isTrustedLoginUrl(res.url)) {
     res.attempt.close();
     log.warn({ profile, reason: "untrusted_link" }, "Sign-in link refused");
     await say(ctx, failureText("unavailable"));
@@ -191,14 +210,58 @@ async function begin(ctx: Context, profile: LoginProfile): Promise<void> {
     if (current?.attempt === res.attempt) closeLoginAttempt();
   }, res.expiresInSec * 1000 + SLACK_MS);
   timer.unref();
-  const open: Open = { profile, chatId, attempt: res.attempt, timer, working: false };
+  const open: Open = { profile, harness, mode, chatId, attempt: res.attempt, timer, working: false };
   current = open;
+  if (mode === "key") {
+    log.info({ profile, event: "key_prompt" }, "API key sign-in started");
+    await say(
+      ctx,
+      `Add <b>${esc(profile)}</b> [${esc(harness)}]\n\nPaste the API key here within ${Math.round(res.expiresInSec / 60)} minutes. I will delete your message immediately.`,
+    );
+    return;
+  }
   log.info({ profile, event: "link" }, "Sign-in started");
+  const head = res.email ? `Sign in <b>${esc(profile)}</b> with this email: <b>${esc(res.email)}</b>` : `Sign in <b>${esc(profile)}</b>`;
   await say(
     ctx,
-    `Sign in <b>${esc(profile)}</b> with this email: <b>${esc(res.email)}</b>\n\n1. Tap the button and sign in.\n2. Copy the code it shows.\n3. Paste the code here within ${Math.round(res.expiresInSec / 60)} minutes.`,
+    `${head}\n\n1. Tap the button and sign in.\n2. Copy the code it shows.\n3. Paste the code here within ${Math.round(res.expiresInSec / 60)} minutes.`,
     { reply_markup: { inline_keyboard: [[{ text: "Open the sign-in page", url: res.url }]] }, link_preview_options: { is_disabled: true } },
   );
+}
+
+async function begin(ctx: Context, profile: LoginProfile): Promise<void> {
+  closeLoginAttempt();
+  const res = await startLogin(profile, clientOpts);
+  await activateFlow(ctx, profile, res);
+}
+
+async function beginAdd(ctx: Context, harness: string, name?: string): Promise<void> {
+  if (!(ADD_HARNESSES as readonly string[]).includes(harness) || (name && !PROFILE_RE.test(name))) {
+    await say(ctx, "Use /account add claude|agy|deepseek [name], or just /account.");
+    return;
+  }
+  closeLoginAttempt();
+  const res = await startAddAccount(harness, name, clientOpts);
+  await activateFlow(ctx, name || harness, res);
+}
+
+export async function handleAccount(ctx: Context, ownerUserId: string | null): Promise<void> {
+  if (!isFounderDm(ctx, ownerUserId)) {
+    await say(ctx, REFUSED_TEXT);
+    return;
+  }
+  const parts = (ctx.message?.text ?? "").trim().split(/\s+/).slice(1).map((s) => s.toLowerCase());
+  if (parts[0] === "add" && parts[1]) {
+    await beginAdd(ctx, parts[1], parts[2]);
+    return;
+  }
+  if (parts[0] && (ADD_HARNESSES as readonly string[]).includes(parts[0])) {
+    await beginAdd(ctx, parts[0], parts[1]);
+    return;
+  }
+  await say(ctx, "Which backup account do you want to add?", {
+    reply_markup: { inline_keyboard: ADD_HARNESSES.map((h) => [{ text: `Add ${h} account`, callback_data: `${ACCOUNT_PREFIX}${h}` }]) },
+  });
 }
 
 export async function handleLogin(ctx: Context, ownerUserId: string | null): Promise<void> {
@@ -232,9 +295,21 @@ export async function handleLogin(ctx: Context, ownerUserId: string | null): Pro
 /** False when the payload is not ours, so the next callback handler gets it. */
 export async function handleLoginCallback(ctx: Context, ownerUserId: string | null): Promise<boolean> {
   const data = ctx.callbackQuery?.data ?? "";
-  if (!data.startsWith(LOGIN_PREFIX)) return false;
+  const isLogin = data.startsWith(LOGIN_PREFIX);
+  const isAdd = data.startsWith(ACCOUNT_PREFIX);
+  if (!isLogin && !isAdd) return false;
   if (!isFounderDm(ctx, ownerUserId)) {
     await ctx.answerCallbackQuery({ text: "Only the founder can sign in, in the private chat." });
+    return true;
+  }
+  if (isAdd) {
+    const harness = data.slice(ACCOUNT_PREFIX.length).trim().toLowerCase();
+    if (!(ADD_HARNESSES as readonly string[]).includes(harness)) {
+      await ctx.answerCallbackQuery({ text: "That button is out of date." });
+      return true;
+    }
+    await ctx.answerCallbackQuery({ text: "Starting…" });
+    await beginAdd(ctx, harness);
     return true;
   }
   const profile = parseLoginProfile(data.slice(LOGIN_PREFIX.length));
@@ -284,7 +359,12 @@ export async function handleLoginCode(ctx: Context, text: string, ownerUserId: s
     await say(ctx, deleted ? OVER_TEXT : `${OVER_TEXT}\n\n${DELETE_FAILED_TEXT}`);
     return true;
   }
-  if (!isCodeToken(text)) return false;
+  if (o.mode === "key") {
+    const t = text.trim();
+    if (t.length < MIN_KEY_CHARS || /\s/.test(t) || t.startsWith("/")) return false;
+  } else if (!isCodeToken(text, o.harness)) {
+    return false;
+  }
   const deleted = await deleteCodeMessage(ctx);
   if (o.working) {
     await say(ctx, "Still signing in. Wait for the answer." + (deleted ? "" : `\n\n${DELETE_FAILED_TEXT}`));
@@ -294,7 +374,7 @@ export async function handleLoginCode(ctx: Context, text: string, ownerUserId: s
   await say(ctx, SIGNING_IN_TEXT);
   let result: CodeResult;
   try {
-    result = await o.attempt.sendCode(text.trim());
+    result = await o.attempt.sendCode(text.trim(), o.mode);
   } catch (err) {
     // allow-failopen: reported to him as "not answering"; the attempt is closed just below.
     log.warn({ profile: o.profile, err: String(err) }, "Sending the code failed");

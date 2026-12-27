@@ -132,11 +132,91 @@ describe("/login", () => {
     expect(helper.conns).toHaveLength(1); // no status call
   });
 
-  it("answers an unknown account word without touching the helper", async () => {
-    const c = mkctx({ text: "/login nope" });
-    await run("login", c);
-    expect(c.sent[0]!.text).toMatch(/do not know that account/);
+  it("answers an invalid account syntax without touching the helper, and an unknown profile when the helper refuses", async () => {
+    const bad = mkctx({ text: "/login bad!name" });
+    await run("login", bad);
+    expect(bad.sent[0]!.text).toMatch(/do not know that account/);
     expect(helper.conns).toHaveLength(0);
+
+    await helper.stop();
+    helper = await startFakeHelper((_r, c) => c.send({ event: "failed", reason: "bad_request" }));
+    process.env["CLAUDE_LOGIN_SOCKET"] = helper.path;
+    const unknown = mkctx({ text: "/login nope" });
+    await run("login", unknown);
+    expect(unknown.sent[0]!.text).toMatch(/do not know that account/);
+  });
+
+  it("supports agy accounts with Google OAuth URL, empty email, callback URL code, and no phone-session text", async () => {
+    await helper.stop();
+    const agyUrl = "https://accounts.google.com/o/oauth2/auth?client_id=123&state=AGYSTATE";
+    const cbCode = "https://antigravity.google/oauth-callback?code=4/0Abco6UmSECRET&state=AGYSTATE";
+    const seen: unknown[] = [];
+    helper = await startFakeHelper((req, c) => {
+      seen.push(req);
+      if (req["op"] === "status") {
+        c.send({ event: "status", accounts: [{ profile: "agy-2", harness: "agy", email: null, loggedIn: false, loginExpiresAt: null }] });
+      } else if (req["op"] === "login") {
+        c.send({ event: "link", url: agyUrl, email: "", harness: "agy", expiresInSec: 600 });
+      } else {
+        c.send({ event: "done", loginExpiresAt: null, restarted: 0, busy: 0, harness: "agy" });
+      }
+    });
+    process.env["CLAUDE_LOGIN_SOCKET"] = helper.path;
+
+    const list = mkctx({ text: "/login" });
+    await run("login", list);
+    expect(list.sent[0]!.text).toContain("<b>agy-2</b> [agy]: ended");
+    expect(JSON.stringify(list.sent[0]!.opts)).toContain('"callback_data":"cl:agy-2"');
+
+    const start = mkctx({ text: "/login agy-2" });
+    await run("login", start);
+    expect(start.sent[0]!.text).toContain("Sign in <b>agy-2</b>\n");
+    expect(start.sent[0]!.text).not.toContain("with this email:");
+    expect(JSON.stringify(start.sent[0]!.opts)).toContain(agyUrl);
+
+    const paste = mkctx({ text: cbCode });
+    await text(paste);
+    expect(paste.deleteMessage).toHaveBeenCalledOnce();
+    expect(paste.sent.at(-1)!.text).toBe("Signed in.");
+    expect(seen).toContainEqual({ op: "code", code: cbCode });
+  });
+
+  it("/account lists provider buttons, adds a deepseek key account with auto-delete and zero logging, and refuses non-founder", async () => {
+    const refused = mkctx({ chat: { id: GROUP, type: "group" }, from: OWNER, text: "/account" });
+    await run("account", refused);
+    expect(refused.sent[0]!.text).toBe(login.REFUSED_TEXT);
+
+    const menu = mkctx({ text: "/account" });
+    await run("account", menu);
+    const kb = JSON.stringify(menu.sent[0]!.opts);
+    expect(kb).toContain('"callback_data":"ac:claude"');
+    expect(kb).toContain('"callback_data":"ac:agy"');
+    expect(kb).toContain('"callback_data":"ac:deepseek"');
+
+    await helper.stop();
+    const seen: unknown[] = [];
+    helper = await startFakeHelper((req, c) => {
+      seen.push(req);
+      if (req["op"] === "add") {
+        c.send({ event: "key_prompt", profile: "deepseek-1", harness: "deepseek", expiresInSec: 600 });
+      } else {
+        c.send({ event: "done", loginExpiresAt: null, restarted: 0, busy: 0, harness: "deepseek", profile: "deepseek-1" });
+      }
+    });
+    process.env["CLAUDE_LOGIN_SOCKET"] = helper.path;
+
+    const add = mkctx({ data: "ac:deepseek" });
+    await tap(add);
+    expect(add.sent[0]!.text).toContain("Add <b>deepseek-1</b> [deepseek]");
+    expect(add.sent[0]!.text).toContain("Paste the API key");
+
+    const apiKey = "sk-deepseek-SUPERSECRETKEY999";
+    const paste = mkctx({ text: apiKey });
+    await text(paste);
+    expect(paste.deleteMessage).toHaveBeenCalledOnce();
+    expect(paste.sent.at(-1)!.text).toBe("Signed in.");
+    expect(seen).toEqual([{ op: "add", harness: "deepseek" }, { op: "key", key: apiKey }]);
+    expect(JSON.stringify(logged)).not.toContain(apiKey);
   });
 
   it("a tap on the list button starts the attempt", async () => {
@@ -231,7 +311,7 @@ describe("pasting the code", () => {
   });
 
   it("every failure reason has its own wording, in plain words", () => {
-    const reasons = ["bad_request", "busy", "unavailable", "rejected", "wrong_account", "expired", "not_saved", "not_answering"] as const;
+    const reasons = ["bad_request", "busy", "unavailable", "rejected", "wrong_account", "verification_required", "already_exists", "needs_provision", "expired", "not_saved", "not_answering"] as const;
     const texts = reasons.map((r) => login.failureText(r));
     expect(new Set(texts).size).toBe(reasons.length);
     for (const t of texts) expect(t).not.toMatch(/socket|profile|oauth/i);
@@ -399,6 +479,8 @@ describe("pure helpers", () => {
     expect(login.isTrustedLoginUrl("https://claude.ai/oauth/authorize?x=1")).toBe(true);
     expect(login.isTrustedLoginUrl("https://claude.com/cai/oauth/authorize")).toBe(true);
     expect(login.isTrustedLoginUrl("https://console.anthropic.com/oauth")).toBe(true);
+    expect(login.isTrustedLoginUrl("https://accounts.google.com/o/oauth2/auth?client_id=1")).toBe(true);
+    expect(login.isTrustedLoginUrl("https://accounts.google.com/ServiceLogin")).toBe(false);
     expect(login.isTrustedLoginUrl("https://anthropic.com/x")).toBe(false);
     expect(login.isTrustedLoginUrl("https://claude.ai@evil.test/")).toBe(false);
     expect(login.isTrustedLoginUrl("not a url")).toBe(false);

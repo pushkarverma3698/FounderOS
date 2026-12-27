@@ -70,6 +70,8 @@ function matchesSelectorPart(el: FakeEl, rawPart: string): boolean {
   if (part === "[data-sitekey]") return el.getAttribute("data-sitekey") !== null;
   if (part === '[id*="captcha" i]') return /captcha/i.test(el.id);
   if (part === 'iframe[src*="recaptcha" i]') return el.tag === "iframe" && /recaptcha/i.test(el.getAttribute("src") ?? "");
+  if (part === 'iframe[src*="hcaptcha" i]') return el.tag === "iframe" && /hcaptcha/i.test(el.getAttribute("src") ?? "");
+  if (part === 'iframe[title*="hcaptcha" i]') return el.tag === "iframe" && /hcaptcha/i.test(el.getAttribute("title") ?? "");
   if (part === 'iframe[title*="recaptcha" i]') return el.tag === "iframe" && /recaptcha/i.test(el.getAttribute("title") ?? "");
   if (part === 'iframe[src*="challenges.cloudflare.com" i]') {
     return el.tag === "iframe" && /challenges\.cloudflare\.com/i.test(el.getAttribute("src") ?? "");
