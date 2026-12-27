@@ -13,7 +13,7 @@
  */
 
 import { normaliseCompanyName } from "./sponsor-match.js";
-import { criterionOn, FULL_TIME_HOURS_PER_YEAR, type SalaryCriterion } from "./criteria.js";
+import { criterionOn, lastCriteriaDay, FULL_TIME_HOURS_PER_YEAR, type SalaryCriterion } from "./criteria.js";
 import { extractLanguage, type SalaryFacts } from "./extract.js";
 import { gateProfile, type PermitBasis } from "./permit-routes.js";
 
@@ -202,7 +202,7 @@ export function screenSalaryFacts(
           status: "flag",
           evidence:
             `No verified IND salary criterion for ${now.toISOString().slice(0, 10)} — the table in ` +
-            `criteria.ts covers 2026 only and IND revises every 1 January. Re-check ind.nl and add ` +
+            `criteria.ts ends ${lastCriteriaDay()} and IND revises every 1 January. Re-check ind.nl and add ` +
             `the new window before trusting any salary verdict.`,
         }
       : {
