@@ -80,6 +80,8 @@ export const DEFAULT_INVISIBLE_HCAPTCHA_HOSTS: readonly string[] = ["*.lever.co"
 export interface InvisibleOnlyOptions {
   /** T-116: treat hCaptcha with visibleChallenge=false as invisible-only when the flag is on (default off). */
   readonly hcaptchaAutosend?: boolean;
+  /** T-117: treat a SmartRecruiters DataDome form with visibleChallenge=false (no visible iframe/interstitial/403) as invisible-only when on (default off). */
+  readonly datadomeAutosend?: boolean;
   /** T-116: optional page URL used to enforce the host scope (*.lever.co, *.recruitee.com). */
   readonly url?: string;
   /** T-116: env override for host allowlist checks when `url` is supplied. */
@@ -94,6 +96,25 @@ export function invisibleAutosendOn(env: Readonly<Record<string, string | undefi
 /** T-116: JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1|true lets an invisible-only hCaptcha form auto-send on allowed hosts. Default off. */
 export function invisibleHcaptchaAutosendOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return /^(1|true)$/i.test((env.JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA ?? "").trim());
+}
+
+/** T-117: DataDome interstitial path — always hands off even if hidden. */
+const DATADOME_INTERSTITIAL_RE = /captcha-delivery\.com\/interstitial/i;
+/** T-117: JOBHUNT_AUTOSEND_PASSIVE_DATADOME=1|true lets a SmartRecruiters form with a non-visible DataDome iframe auto-send. Default off. */
+export function passiveDatadomeAutosendOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return /^(1|true)$/i.test((env.JOBHUNT_AUTOSEND_PASSIVE_DATADOME ?? "").trim());
+}
+/** T-117: true when `url` is an http(s) URL on smartrecruiters.com or a subdomain. */
+export function isDatadomeAutosendHostAllowed(url: string | null | undefined): boolean {
+  try {
+    const u = new URL((url ?? "").trim());
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    return (u.protocol === "https:" || u.protocol === "http:") && (host === "smartrecruiters.com" || host.endsWith(".smartrecruiters.com"));
+  } catch { return false; }
+}
+/** T-117: true when both JOBHUNT_AUTOSEND_PASSIVE_DATADOME is on and `url` is a SmartRecruiters host. */
+export function passiveDatadomeAllowedFor(url: string | null | undefined, env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return passiveDatadomeAutosendOn(env) && isDatadomeAutosendHostAllowed(url);
 }
 
 function parseHostPatterns(raw: string | undefined): readonly string[] {
@@ -143,14 +164,7 @@ export function invisibleHcaptchaAllowedFor(
 export function captchaIsInvisibleOnly(facts: CaptchaDomFacts, opts: InvisibleOnlyOptions = {}): boolean {
   if (facts.visibleChallenge !== false) return false;
   // T-112: a bot-check ref no known vendor claims (Arkose, GeeTest, a custom captcha image) is unproven: hand off.
-  if (
-    facts.refs.some(
-      (r) =>
-        UNKNOWN_BOT_CHECK_RE.test(r.replace(RECRUITEE_HCAPTCHA_SLOT_RE, "")) &&
-        !/recaptcha/i.test(r) &&
-        captchaVendorOf(r) === null,
-    )
-  ) {
+  if (facts.refs.some((r) => UNKNOWN_BOT_CHECK_RE.test(r.replace(RECRUITEE_HCAPTCHA_SLOT_RE, "")) && !/recaptcha/i.test(r) && captchaVendorOf(r) === null)) {
     return false;
   }
   const vendors = new Set(facts.refs.map(captchaVendorOf).filter((v): v is CaptchaVendor => v !== null));
@@ -159,6 +173,9 @@ export function captchaIsInvisibleOnly(facts: CaptchaDomFacts, opts: InvisibleOn
   if (vendors.has("recaptcha-enterprise")) return true;
   if (vendors.has("hcaptcha") && opts.hcaptchaAutosend === true) {
     return opts.url === undefined || isHcaptchaAutosendHostAllowed(opts.url, opts.env);
+  }
+  if (vendors.has("datadome") && opts.datadomeAutosend === true) {
+    return !facts.refs.some((r) => DATADOME_INTERSTITIAL_RE.test(r)) && (opts.url === undefined || isDatadomeAutosendHostAllowed(opts.url));
   }
   return false;
 }
@@ -181,7 +198,7 @@ export async function probeCaptchaDetails(page: Page): Promise<CaptchaProbeResul
   // A banner can hold the vendor's loader back until the visitor chooses (Nebius, Turnstile): decline it first.
   await dismissCookieBanner(page);
   const first = await readOnceDetails(page);
-  if (first.vendor && first.vendor !== "recaptcha-enterprise") return first;
+  if (first.vendor && first.vendor !== "recaptcha-enterprise" && !(first.vendor === "datadome" && first.visibleChallenge !== "true")) return first;
   // A loader injected by script — or an enterprise.js widget mounting its size=invisible anchor — lands moments after load.
   await page.waitForTimeout(LATE_INJECT_MS).catch(() => undefined); // allow-failopen: a closed page just skips the wait.
   const second = await readOnceDetails(page);
@@ -265,6 +282,8 @@ export interface CaptchaDomSnapshot {
   readonly enterpriseGlobal: boolean;
   readonly frames: readonly CaptchaFrameSnapshot[];
   readonly hosts: readonly CaptchaHostSnapshot[];
+  /** T-117: page text indicates a 403 / block / interstitial page (only consulted when a DataDome ref is present). */
+  readonly interstitial?: boolean;
 }
 
 /** True when a captcha host element is an invisible widget (data-size=invisible, or a JS-rendered invisible .g-recaptcha). */
@@ -294,7 +313,9 @@ function hasUnobservedTurnstile(snapshot: CaptchaDomSnapshot): boolean {
 
 /** Convert a raw live-DOM snapshot into CaptchaDomFacts for the vendor and invisible-only classifiers. */
 export function domSnapshotToFacts(snapshot: CaptchaDomSnapshot): CaptchaDomFacts {
-  const visible = hasVisibleCaptchaChallenge(snapshot);
+  const hasDatadome = snapshot.refs.some((r) => captchaVendorOf(r) === "datadome") || snapshot.frames.some((f) => captchaVendorOf(f.src) === "datadome");
+  const isInterstitial = (snapshot.interstitial === true && hasDatadome) || snapshot.refs.some((r) => DATADOME_INTERSTITIAL_RE.test(r)) || snapshot.frames.some((f) => DATADOME_INTERSTITIAL_RE.test(f.src));
+  const visible = hasVisibleCaptchaChallenge(snapshot) || isInterstitial;
   const visibleChallenge = visible ? true : hasUnobservedTurnstile(snapshot) ? undefined : false;
   return {
     refs: snapshot.refs,
@@ -327,7 +348,7 @@ export const CAPTCHA_READ_DOM = `(() => {
     }
     return true;
   };
-  const frames = queryAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i], iframe[src*="hcaptcha" i], iframe[title*="hcaptcha" i], iframe[src*="challenges.cloudflare.com" i], iframe[src*="turnstile" i]')
+  const frames = queryAll('iframe[src*="recaptcha" i], iframe[title*="recaptcha" i], iframe[src*="hcaptcha" i], iframe[title*="hcaptcha" i], iframe[src*="challenges.cloudflare.com" i], iframe[src*="turnstile" i], iframe[src*="captcha-delivery" i]')
     .map((f) => ({ src: f.getAttribute("src") || "", shown: shown(f) }));
   const hosts = queryAll(".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i], [data-sitekey]")
     .map((h) => ({
@@ -337,7 +358,8 @@ export const CAPTCHA_READ_DOM = `(() => {
       hasInvisibleAnchor: !!h.querySelector('iframe[src*="recaptcha" i][src*="size=invisible" i]'),
       shown: shown(h),
     }));
-  return { refs, enterpriseGlobal: !!(window.grecaptcha && window.grecaptcha.enterprise), frames, hosts };
+  const interstitial = /^\\s*403\\b|403 forbidden|access denied|you have been blocked|verify you are (a )?human|unusual traffic/i.test((document.title || "") + " " + ((document.body && document.body.innerText) || "").slice(0, 600));
+  return { refs, interstitial, enterpriseGlobal: !!(window.grecaptcha && window.grecaptcha.enterprise), frames, hosts };
 })()`;
 
 type RawDomRead = CaptchaDomSnapshot | CaptchaDomFacts;
@@ -357,10 +379,9 @@ async function readOnceDetails(page: Page): Promise<CaptchaProbeResult> {
   if (!raw) return { vendor: null, invisibleOnly: false, visibleChallenge: "unknown" };
   const facts = isDomSnapshot(raw) ? domSnapshotToFacts(raw) : raw;
   const url = typeof page.url === "function" ? page.url() : undefined;
-  const hcaptchaAutosend = url ? invisibleHcaptchaAllowedFor(url) : false;
   return {
     vendor: detectCaptchaVendor(facts),
-    invisibleOnly: captchaIsInvisibleOnly(facts, { hcaptchaAutosend }),
+    invisibleOnly: captchaIsInvisibleOnly(facts, { hcaptchaAutosend: url ? invisibleHcaptchaAllowedFor(url) : false, datadomeAutosend: url ? passiveDatadomeAllowedFor(url) : false }),
     visibleChallenge: visibilityOf(facts),
   };
 }

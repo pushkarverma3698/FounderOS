@@ -334,3 +334,17 @@ describe("apply-prod-env-overrides.sh — invisible hCaptcha host scope (T-116)"
     expect(countOf(rendered, "JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS")).toBe(1);
   });
 });
+
+describe("apply-prod-env-overrides.sh — passive DataDome (T-117)", () => {
+  it("turns JOBHUNT_AUTOSEND_PASSIVE_DATADOME on next to T-116 and overrides a hand-set 0", () => {
+    const rendered = render("", SNAPSHOT_BASE);
+    expect(valueOf(rendered, "JOBHUNT_AUTOSEND_PASSIVE_DATADOME")).toBe("1");
+
+    const overridden = render(
+      "JOBHUNT_AUTOSEND_PASSIVE_DATADOME=0\n",
+      SNAPSHOT_BASE + "JOBHUNT_AUTOSEND_PASSIVE_DATADOME=0\n",
+    );
+    expect(valueOf(overridden, "JOBHUNT_AUTOSEND_PASSIVE_DATADOME")).toBe("1");
+    expect(countOf(overridden, "JOBHUNT_AUTOSEND_PASSIVE_DATADOME")).toBe(1);
+  });
+});

@@ -14,7 +14,7 @@
  */
 
 import { answerSourceOf, type AnswerSource } from "./answer-source.js";
-import { captchaVendorSlug, invisibleAutosendOn, invisibleHcaptchaAutosendOn, type CaptchaVisibility } from "./captcha-detect.js";
+import { captchaVendorSlug, invisibleAutosendOn, invisibleHcaptchaAutosendOn, passiveDatadomeAutosendOn, type CaptchaVisibility } from "./captcha-detect.js";
 import type { FormFillAction, ScrapedField, ScrapedFieldKind } from "./form-brain.js";
 
 /** Longest answer the page accepts or offers (the same cap `apply-answers` enforces on a post). */
@@ -109,17 +109,18 @@ export function summariseFormPlan(
   actions: readonly FormFillAction[],
   fields: readonly ScrapedField[] = [],
   verifiedSelectors?: ReadonlySet<string>,
-  opts: { readonly invisibleAutosend?: boolean; readonly invisibleHcaptchaAutosend?: boolean } = {},
+  opts: { readonly invisibleAutosend?: boolean; readonly invisibleHcaptchaAutosend?: boolean; readonly passiveDatadomeAutosend?: boolean } = {},
 ): FormPlanSummary {
   const captchaFields = fields.filter((f) => f.isCaptcha || f.type === "captcha");
   const captchaField = captchaFields[0];
-  // T-94 / T-116: gate each vendor on its own flag; mixed or unknown vendors never count as invisible-only.
+  // T-94 / T-116 / T-117: gate each vendor on its own flag; mixed or unknown vendors never count as invisible-only.
   const recaptchaFlagOn = opts.invisibleAutosend ?? invisibleAutosendOn();
   const hcaptchaFlagOn = opts.invisibleHcaptchaAutosend ?? invisibleHcaptchaAutosendOn();
+  const datadomeFlagOn = opts.passiveDatadomeAutosend ?? passiveDatadomeAutosendOn();
   const fieldSlugs = captchaFields.map((f) => captchaVendorSlug(f.label));
   const singleSlug = fieldSlugs.length > 0 && fieldSlugs.every((s) => s !== null && s === fieldSlugs[0]) ? fieldSlugs[0] : null;
-  const flagOn = singleSlug === "hcaptcha" ? hcaptchaFlagOn : recaptchaFlagOn;
-  const vendorAllowed = singleSlug === "recaptcha-enterprise" || singleSlug === "hcaptcha";
+  const flagOn = singleSlug === "hcaptcha" ? hcaptchaFlagOn : singleSlug === "datadome" ? datadomeFlagOn : recaptchaFlagOn;
+  const vendorAllowed = singleSlug === "recaptcha-enterprise" || singleSlug === "hcaptcha" || singleSlug === "datadome";
   const invisibleOnly = flagOn && vendorAllowed && captchaFields.every((f) => f.invisibleOnly === true);
   const hasCaptcha = captchaField !== undefined && !invisibleOnly;
   const vendorLabel = captchaField && captchaField.label !== "CAPTCHA" && captchaField.label.trim() !== "" ? captchaField.label : undefined;
