@@ -80,6 +80,15 @@ describe("canAutoSend", () => {
     expect(canAutoSend(row, verdict(), limits(), history({ recent: old }))).toEqual({ ok: true });
     expect(canAutoSend(row, verdict(), limits(), history({ recent: other }))).toEqual({ ok: true });
   });
+  it("keys an aggregator account (Jobgether on Lever) by posting, not by company (T-131)", () => {
+    const sent = "https://jobs.lever.co/jobgether/f1cb2819-5bed-4206-95ea-906e514d26f1";
+    const next = "https://jobs.lever.co/jobgether/4381b922-6825-49c6-b2a3-879879651167";
+    const recent = [{ company: "Jobgether", url: sent, at: new Date(NOW.getTime() - DAY) }];
+    expect(canAutoSend({ company: "Jobgether", url: next }, verdict(), limits(), history({ recent }))).toEqual({ ok: true });
+    expect(canAutoSend({ company: "Jobgether", url: sent }, verdict(), limits(), history({ recent }))).toMatchObject({ ok: false, reason: expect.stringContaining("posting") });
+    // With no posting to key on, the company check still applies.
+    expect(canAutoSend({ company: "Jobgether" }, verdict(), limits(), history({ recent }))).toMatchObject({ ok: false, reason: expect.stringContaining("company") });
+  });
   it("refuses an empty company name", () => {
     expect(canAutoSend({ company: "  " }, verdict(), limits(), history())).toMatchObject({ ok: false });
   });

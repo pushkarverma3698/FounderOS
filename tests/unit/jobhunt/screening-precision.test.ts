@@ -115,8 +115,8 @@ describe("screenSalaryFacts — the verdict-relevance rule", () => {
   });
 
   it("flags rather than asserting when no criterion is verified for the date", () => {
-    // IND revises every 1 January; the table covers 2026 only.
-    const r = screenSalaryFacts(facts({ max: 90_000 }), { now: new Date("2027-03-01T00:00:00Z") });
+    // IND revises every 1 January; the table ends 2027-12-31.
+    const r = screenSalaryFacts(facts({ max: 90_000 }), { now: new Date("2028-03-01T00:00:00Z") });
     expect(r.status).toBe("flag");
     expect(r.evidence).toContain("ind.nl");
   });

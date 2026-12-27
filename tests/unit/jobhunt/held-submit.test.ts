@@ -17,7 +17,7 @@ vi.mock("../../../src/infra/logger.js", () => ({
 }));
 
 const {
-  CODE_HOLD_MS, awaitSubmitOutcome, detectEmailCodePrompt, enterEmailCode, heldCodeInfo, heldRowIdsForTests, holdForEmailCode,
+  CODE_HOLD_MS, awaitSubmitOutcome, detectEmailCodePrompt, enterEmailCode, heldCodeInfo, namesHiddenBotCheck, heldRowIdsForTests, holdForEmailCode,
   onHeldExpired, releaseHeld, setHeldClockForTests,
 } = await import("../../../src/tools/jobhunt/held-submit.js");
 
@@ -130,8 +130,32 @@ describe("held submit", () => {
       await page.click("#b");
       const outcome = await awaitSubmitOutcome(page, page.url(), { message: null }, { watchForCode: false });
       expect(outcome.kind).toBe("unconfirmed");
-      expect(outcome.evidence).toMatch(/hidden bot check \(reCAPTCHA\)/);
+      expect(outcome.evidence).toMatch(/hidden bot check \(reCAPTCHA or hCaptcha\)/);
       expect(outcome.evidence).toMatch(/submit it yourself/i);
+    }, 30_000);
+
+    const FORM = "<form><button id=b type=submit>Submit application</button></form>";
+    const block = "<script>document.querySelector('form').onsubmit = (e) => e.preventDefault();</script>";
+
+    it("names the hidden hCaptcha when a click on a Lever-like page changes nothing (Jobgether, 2026-12-26)", async () => {
+      const page = await open(`${FORM}<div class=h-captcha data-size=invisible></div>${block}`);
+      if (!page) return;
+      await page.click("#b");
+      const outcome = await awaitSubmitOutcome(page, page.url(), { message: null }, { watchForCode: false });
+      expect(outcome.kind).toBe("unconfirmed");
+      expect(namesHiddenBotCheck(outcome.evidence)).toBe(true);
+      expect(outcome.evidence).toMatch(/hCaptcha/);
+    }, 30_000);
+
+    it("names a challenge that opens on the click as the failure", async () => {
+      const page = await open(`${FORM}<script>document.querySelector('form').onsubmit = (e) => { e.preventDefault();
+        document.body.insertAdjacentHTML('beforeend', "<iframe src='https://newassets.hcaptcha.com/captcha/v1/x#frame=challenge' style='width:300px;height:400px'></iframe>"); };</script>`);
+      if (!page) return;
+      await page.click("#b");
+      const outcome = await awaitSubmitOutcome(page, page.url(), { message: null }, { watchForCode: false });
+      expect(outcome.kind).toBe("unconfirmed");
+      expect(outcome.evidence).toMatch(/challenge appeared after the click/i);
+      expect(namesHiddenBotCheck(outcome.evidence)).toBe(true);
     }, 30_000);
   });
 
