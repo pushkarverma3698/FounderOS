@@ -16,6 +16,8 @@ import { normaliseCompanyName } from "./sponsor-match.js";
 
 export const DEFAULT_DAILY_CAP = 10;
 export const COMPANY_COOLDOWN_DAYS = 30;
+/** Normalised company names that are an aggregator's own ATS account, not an employer. */
+const AGGREGATOR_ACCOUNTS: ReadonlySet<string> = new Set(["jobgether"]);
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Matches apply-lane.ts: a cover-letter question is the one required field auto-send fills itself. */
 const LETTER_QUESTION = /cover letter|motivation|motivatie|sollicitatiebrief/i;
@@ -109,6 +111,8 @@ export function canAutoSend(
   }
   const company = normaliseCompanyName(row.company);
   if (company === "") return no("company name is empty, so the 30-day check cannot run");
+  // T-131: an aggregator's account posts for many employers, so only the posting check above can tell its roles apart.
+  if (posting !== null && AGGREGATOR_ACCOUNTS.has(company)) return { ok: true };
   const hit = history.recent.find((r) => r.at.getTime() >= since && normaliseCompanyName(r.company) === company);
   if (hit) return no(`already applied to this company within ${COMPANY_COOLDOWN_DAYS} days`);
   return { ok: true };
