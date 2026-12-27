@@ -74,13 +74,16 @@ const defaultDeps: GrowthDeps = {
   fundedSince: (since) => realFundedStore().rowsSince(since),
 };
 
-/** Keeps finite numbers and the objects holding them; drops every string, array and null. */
+/** The engine's counters are snake_case words. Any other key could be a name or message text, so it is dropped. */
+const COUNTER_KEY = /^[a-z][a-z0-9_]{0,30}$/;
+
+/** Keeps finite numbers under counter keys and the objects holding them; drops every string, array and null. */
 function numbersOnly(v: unknown): unknown {
   if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
   if (v && typeof v === "object" && !Array.isArray(v)) {
     const out: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v)) {
-      const kept = numbersOnly(x);
+      const kept = COUNTER_KEY.test(k) ? numbersOnly(x) : undefined;
       if (kept !== undefined) out[k] = kept;
     }
     return Object.keys(out).length ? out : undefined;
@@ -101,7 +104,7 @@ async function funnel(deps: GrowthDeps): Promise<McpToolResult> {
   const madeMs = typeof made === "string" ? Date.parse(made) : NaN;
   if (!snap || Number.isNaN(madeMs)) return formatError("The LinkedIn snapshot has no readable generated_at.");
   const ageH = Math.max(0, Math.floor((deps.now().getTime() - madeMs) / HOUR_MS));
-  const counts = { funnel_7d: numbersOnly(snap["funnel_7d"]), funnel_30d: numbersOnly(snap["funnel_30d"]) };
+  const counts = { funnel_7d: numbersOnly(snap["funnel_7d"]) ?? "missing", funnel_30d: numbersOnly(snap["funnel_30d"]) ?? "missing" };
   const head = ageH > STALE_HOURS ? `stale: snapshot is ${ageH} h old (over ${STALE_HOURS} h); the daily send may be failing.` : `snapshot is ${ageH} h old.`;
   return formatResult(`${head}\n${JSON.stringify(counts, null, 2)}`);
 }

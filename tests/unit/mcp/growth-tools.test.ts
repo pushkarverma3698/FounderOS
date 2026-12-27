@@ -41,6 +41,12 @@ describe("linkedin_funnel", () => {
     expect(snapshotPath({})).toBe("/opt/founderos-data/linkedin-growth/snapshot/latest.json");
     expect(snapshotPath({ LINKEDIN_SNAPSHOT_DIR: "/x" })).toBe("/x/latest.json");
   });
+  it("drops keys that are text, and says when a window is missing", async () => {
+    const raw = JSON.stringify({ generated_at: "2026-12-27T06:00:00Z", funnel_7d: { "Jane Doe: hi": 4, "Jane": { sent: 1 }, sent: 2 }, funnel_30d: {} });
+    const t = text(await callGrowthTool("linkedin_funnel", {}, deps(raw)));
+    expect(t).not.toContain("Jane");
+    expect(JSON.parse(t.slice(t.indexOf("{")))).toEqual({ funnel_7d: { sent: 2 }, funnel_30d: "missing" });
+  });
   it("ignores other tool names", async () => {
     expect(await callGrowthTool("nope", {}, deps(null))).toBeNull();
   });
