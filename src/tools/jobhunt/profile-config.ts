@@ -192,7 +192,11 @@ export const PUSHKAR_PROFILE: JobSearchProfile = {
       id: "ai",
       name: "AI Engineer",
       titles: ["AI Engineer:*", "AI Developer:*", "Machine Learning Engineer:*", "LLM Engineer:*", "MLOps Engineer:*", "GenAI:*"],
-      classifyTerms: ["ai engineer", "ml engineer", "machine learning engineer", "llm engineer", "genai", "prompt engineer", "ai developer"],
+      classifyTerms: ["ai engineer", "ml engineer", "machine learning engineer", "llm engineer", "genai", "prompt engineer", "ai developer",
+        // T-134: the two families the LinkedIn digest matched that this list missed. classifyTerms only,
+        // never `titles`: titles feed the paid sweep queries and no new billed query is added. Bare
+        // "automation engineer" is NOT a term: test, QA and industrial automation seats carry it.
+        "solutions engineer", "solution engineer", "ai automation engineer", "workflow automation engineer"],
     },
     // Added for T-7. Pass 1 of classifyTrack reads this entry, so these titles stop
     // falling through to the backend generic fallback. Its CV is

@@ -21,8 +21,11 @@ import { extractAll, type ArticleOutcome, type ExtractModel } from "../tools/job
 import { readAllFeeds, selectCandidates, type FeedArticle, type FeedFailure } from "../tools/jobhunt/funded-feeds.js";
 import { emptyDigestLine, failureLine, renderDigest, DIGEST_MAX_ROWS, type DigestRow } from "../tools/jobhunt/funded-digest-format.js";
 import { INSIGHT_DAYS, DEDUPE_WINDOW_DAYS, companyKeyOf, identityOfRound, insightLine, isDuplicateRound, mergeDuplicateRounds, scoreStartup, type RoundIdentity } from "../tools/jobhunt/funded-score.js";
+import { exportFundedStartups, rankRows } from "./funded-export.js";
 import { matchSponsor } from "../tools/jobhunt/sponsor-match.js";
 import { getSponsorIndex } from "../tools/jobhunt/sponsor-registry.js";
+
+export { rankRows };
 
 const log = childLogger({ module: "funded-digest" });
 
@@ -38,6 +41,8 @@ export interface FundedDigestDeps {
   readonly isSponsor: (company: string) => boolean;
   /** Resolves only when Telegram confirmed the message. */
   readonly send: (html: string) => Promise<void>;
+  /** T-136: writes the shared file for the LinkedIn engine. Never throws. Absent in tests that do not cover it. */
+  readonly exportFile?: (now: Date) => Promise<unknown>;
 }
 
 export interface FundedDigestResult {
@@ -62,12 +67,6 @@ function toDigestRow(row: FundedStartupRow): DigestRow {
     company: row.company, round: row.round, amountMillions: numberOrNull(row.amount_millions), currency: row.currency, country: row.country,
     whatItDoes: row.what_it_does, verdict: row.verdict, reason: row.reason, articleUrl: row.article_url, articleTitle: row.article_title,
   };
-}
-
-/** Job targets first, then client leads; newest first inside each. */
-export function rankRows(rows: readonly FundedStartupRow[]): FundedStartupRow[] {
-  const order = { job_target: 0, client_lead: 1, skip: 2 } as const;
-  return [...rows].sort((a, b) => order[a.verdict] - order[b.verdict] || b.announced_at.getTime() - a.announced_at.getTime());
 }
 
 /** Store the new rounds from one run. Returns how many rows were inserted and which articles are now handled. */
@@ -136,6 +135,7 @@ export async function runFundedDigest(deps: FundedDigestDeps): Promise<FundedDig
 
 /** The real dependencies: live feeds, the worker model chain with cost attribution, the DB, the founder's chat. */
 export function realFundedDigestDeps(): FundedDigestDeps {
+  const store = realFundedStore();
   return {
     now: () => new Date(),
     readFeeds: () => readAllFeeds(),
@@ -143,9 +143,10 @@ export function realFundedDigestDeps(): FundedDigestDeps {
       const { invokeWorkerWithFallbacks } = await import("../agents/worker-invoke.js");
       return invokeWorkerWithFallbacks(messages, { attribution: { agent: "jobhunt", stage: "worker" } });
     },
-    store: realFundedStore(),
+    store,
     isSponsor: (company) => sponsorCheck(company),
     send: founderOnlySend,
+    exportFile: (now) => exportFundedStartups((since) => store.rowsSince(since), now),
   };
 }
 
@@ -179,5 +180,8 @@ export async function runFundedDigestJob(deps: FundedDigestDeps = realFundedDige
       log.error({ err: (sendErr as Error).message }, "Funded startups failure line also failed to send"); // allow-failopen: the cron log is the last resort
     }
     return null;
+  } finally {
+    // T-136: whatever happened above (sent, empty, failed, Telegram threw), refresh the shared file. It never throws.
+    await deps.exportFile?.(deps.now()).catch((err: unknown) => log.error({ err: String(err) }, "Funded startups export crashed")); // allow-failopen: the digest outcome matters more than the file
   }
 }

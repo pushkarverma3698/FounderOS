@@ -68,8 +68,8 @@ describe("hub — scope", () => {
     const brain = (await (await connected("brain")).listTools()).tools.map((t) => t.name);
     expect(brain).toEqual(["search_memory", "get_memory", "remember", "save_decision", "save_bug", "recent_memories"]);
     const all = (await (await connected("all")).listTools()).tools.map((t) => t.name);
-    expect(all).toEqual([...brain, "gmail_search", "calendar_events", "list_connected_tools", "call_connected_tool"]);
-    expect(hubTools("all")).toHaveLength(10);
+    expect(all).toEqual([...brain, "gmail_search", "calendar_events", "list_connected_tools", "call_connected_tool", "linkedin_funnel", "funded_startups_list"]);
+    expect(hubTools("all")).toHaveLength(12);
   });
 
   it("enforces scope on calls, not only on the list", async () => {
@@ -359,7 +359,7 @@ describe("hub — stdio entry points", () => {
   }
 
   it("hub.ts serves everything by default and the brain in HUB_SCOPE=brain", async () => {
-    expect(await toolsOf("src/mcp/hub.ts")).toHaveLength(10);
+    expect(await toolsOf("src/mcp/hub.ts")).toHaveLength(12);
     expect(await toolsOf("src/mcp/hub.ts", { HUB_SCOPE: "brain" })).toHaveLength(6);
   }, 60_000);
 
