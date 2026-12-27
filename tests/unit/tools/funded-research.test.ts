@@ -138,7 +138,15 @@ describe("names, roles and refused pages", () => {
   it("lists plain /jobs/ links with a sane title cut from the URL slug, and strips tab and contract junk", async () => {
     const f = fetcher({ ...PAGES, "https://zentrio.example/careers": careersPage });
     const titles = (await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).roles.map((r) => r.title);
-    expect(titles).toEqual(["ML Researcher", "Mobile Engineer Android", "Runtime and Performance Engineer", "Applied AI Engineer", "Backend Engineer"]);
+    expect(titles).toEqual(["Applied AI Engineer", "Backend Engineer", "ML Researcher", "Mobile Engineer Android", "Runtime and Performance Engineer"]);
+  });
+
+  it("lists the roles matching his tracks before other engineering roles", async () => {
+    const page = `<a href="/jobs/ios-engineer">iOS Engineer</a><a href="/jobs/android-engineer">Android Engineer</a><a href="/jobs/ai-engineer">AI Engineer</a>`;
+    const f = fetcher({ ...PAGES, "https://zentrio.example/careers": page });
+    const b = await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW);
+    expect(b.roles[0]!.title).toBe("AI Engineer");
+    expect(b.roles).toHaveLength(3);
   });
 
   it("nav and blog links that merely contain AI, data or platform are not roles", async () => {

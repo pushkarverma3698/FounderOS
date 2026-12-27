@@ -160,7 +160,10 @@ export async function researchCompany(input: ResearchInput, deps: ResearchDeps, 
   if (!article || !home || !(mentions(home.text, input.company) || mentionsSquashed(home.text, input.company))) return { ...empty, unreadable, complete: false };
   const careerUrls = [...new Set(home.links.filter((l) => CAREERS_LINK.test(l.text) || CAREERS_LINK.test(new URL(l.href).pathname)).map((l) => l.href))].filter((u) => sameSite(hostOf(u), hostOf(site!))).slice(0, 2);
   const careers = (await Promise.all(careerUrls.map((u) => read(u)))).filter((p): p is Page => p !== null);
-  const roles = [...new Map([...roleLinks(home, false), ...careers.flatMap((p) => roleLinks(p, true))].map((r) => [r.url, r])).values()].slice(0, 5);
+  // All engineering roles are listed, the ones matching his tracks first.
+  const terms = Object.values(getProfile().tracks).flatMap((t) => t.classifyTerms);
+  const fits = (r: Role): number => (terms.some((t) => mentions(r.title, t)) || GENERIC_ROLE.test(r.title) ? 0 : 1);
+  const roles = [...new Map([...roleLinks(home, false), ...careers.flatMap((p) => roleLinks(p, true))].map((r) => [r.url, r])).values()].sort((x, y) => fits(x) - fits(y)).slice(0, 5);
   const brief: Brief = { ...empty, website: { text: site!, source: article.url }, roles, unreadable, complete: false };
   const pages = [home, ...careers, article];
   let withClaims: Brief = brief;

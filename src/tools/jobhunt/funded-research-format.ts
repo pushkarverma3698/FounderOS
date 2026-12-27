@@ -44,7 +44,7 @@ export function renderBrief(brief: Brief): string {
       `<b>${esc(brief.company)}</b>, researched`,
       claimLine("Website", brief.website, (c) => esc(c.text), NOT_FOUND),
       claimLine("Builds", brief.builds, (c) => `"${esc(c.text)}"`, NOT_FOUND),
-      `Open roles that fit:${rolesWith(roleCount)}`,
+      `Open engineering roles:${rolesWith(roleCount)}`,
       claimLine("Likely need", brief.need, (c) => `"${esc(c.text)}"`, NOT_FOUND),
       claimLine("Right person's role", brief.contact, (c) => esc(c.text), NOT_FOUND),
       brief.draft ? `Draft (${brief.kind === "job" ? "job" : "client work"}):\n<blockquote>${esc(brief.draft)}</blockquote>` : `Draft: ${NOT_FOUND}`,
