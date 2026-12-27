@@ -229,6 +229,7 @@ describe("T-116: hCaptcha iframe visibility in CAPTCHA_READ_DOM (no browser)", (
   }
   interface FakeEl {
     readonly tag: "script" | "iframe" | "div";
+    readonly tagName: string;
     readonly id: string;
     readonly parentElement: FakeEl | null;
     readonly style: { readonly display: string; readonly visibility: string; readonly opacity: string };
@@ -240,6 +241,7 @@ describe("T-116: hCaptcha iframe visibility in CAPTCHA_READ_DOM (no browser)", (
   }
 
   const matches = (el: FakeEl, sel: string): boolean => {
+    if (sel === "*") return true;
     if (sel === "script[src], iframe[src]") return (el.tag === "script" || el.tag === "iframe") && el.getAttribute("src") !== null;
     if (sel === '[class*="turnstile" i], [class*="captcha" i], [data-sitekey], [id*="captcha" i]') {
       return /turnstile|captcha/i.test(el.getAttribute("class") ?? "") || el.getAttribute("data-sitekey") !== null || /captcha/i.test(el.id);
@@ -249,13 +251,17 @@ describe("T-116: hCaptcha iframe visibility in CAPTCHA_READ_DOM (no browser)", (
       const title = el.getAttribute("title") ?? "";
       return el.tag === "iframe" && /recaptcha|hcaptcha/i.test(`${src} ${title}`);
     }
-    if (sel === ".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i]") {
+    if (sel === ".g-recaptcha, .h-captcha, .cf-turnstile, [class*='turnstile' i], [data-sitekey]") {
       return (
         el.classList.contains("g-recaptcha") ||
         el.classList.contains("h-captcha") ||
         el.classList.contains("cf-turnstile") ||
-        /turnstile/i.test(el.getAttribute("class") ?? "")
+        /turnstile/i.test(el.getAttribute("class") ?? "") ||
+        el.getAttribute("data-sitekey") !== null
       );
+    }
+    if (sel === 'iframe[src*="challenges.cloudflare.com" i], iframe[src*="turnstile" i]') {
+      return el.tag === "iframe" && /challenges\.cloudflare\.com|turnstile/i.test(el.getAttribute("src") ?? "");
     }
     if (sel === 'iframe[src*="recaptcha" i][src*="size=invisible" i]') {
       const src = el.getAttribute("src") ?? "";
@@ -286,6 +292,7 @@ describe("T-116: hCaptcha iframe visibility in CAPTCHA_READ_DOM (no browser)", (
       };
       const el: FakeEl = {
         tag: spec.tag,
+        tagName: spec.tag.toUpperCase(),
         id: spec.id ?? "",
         parentElement,
         style,
