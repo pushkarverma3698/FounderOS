@@ -92,7 +92,7 @@ describe("hub-http — server", () => {
     const all = await client(ALL);
     const brain = await client(BRAIN);
     try {
-      expect((await all.listTools()).tools).toHaveLength(10);
+      expect((await all.listTools()).tools).toHaveLength(12);
       const brainTools = (await brain.listTools()).tools.map((t) => t.name);
       expect(brainTools).toHaveLength(6);
       expect(brainTools).not.toContain("gmail_search");
