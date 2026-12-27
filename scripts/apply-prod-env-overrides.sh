@@ -227,7 +227,11 @@ fi
 #   JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1 (T-116, same policy as T-94): a form whose only bot check is hCaptcha
 #     with no visible challenge may auto-send on JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS (*.lever.co,*.recruitee.com)
 #     under the same canAutoSend limits. A visible challenge still hands off; no solver is used. Set to 0 here to stop it.
-grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|SHADOW_RESOLVE_AGGREGATORS|AUTO_APPLY_SEND_RESOLVED|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP|JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA|JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA|JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS)=' .env > .env.patched || true
+#   JOBHUNT_AUTOSEND_PASSIVE_DATADOME=1 (T-117, same policy as T-94/T-116): a SmartRecruiters form whose only bot check
+#     is a non-visible captcha-delivery.com iframe (visibleChallenge=false) may auto-send under the same canAutoSend
+#     limits. A visible iframe, interstitial, 403 block page, or unknown visibility still hands off; no solver, no stealth,
+#     no fingerprint changes. Set to 0 here to stop it.
+grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|SHADOW_RESOLVE_AGGREGATORS|AUTO_APPLY_SEND_RESOLVED|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP|JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA|JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA|JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS|JOBHUNT_AUTOSEND_PASSIVE_DATADOME)=' .env > .env.patched || true
 {
   printf '%s\n' 'APIFY_PLAN=free'
   printf '%s\n' 'JOBHUNT_MONTHLY_CAP_USD=2.00'
@@ -241,10 +245,11 @@ grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING
   printf '%s\n' 'JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1'
   printf '%s\n' 'JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1'
   printf '%s\n' 'JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS=*.lever.co,*.recruitee.com'
+  printf '%s\n' 'JOBHUNT_AUTOSEND_PASSIVE_DATADOME=1'
 } >> .env.patched
 mv .env.patched .env
 chmod 600 .env
-echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=on, JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1, JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1 (*.lever.co,*.recruitee.com)"
+echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=on, JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1, JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1 (*.lever.co,*.recruitee.com), JOBHUNT_AUTOSEND_PASSIVE_DATADOME=1"
 # AI Studio key — forwarded from a GitHub secret so a PROD_DOTENV re-render can
 # never wipe it. Still required: image-gen/web-search/gap-scanner call
 # generativelanguage.googleapis.com directly with this key (not migrated to

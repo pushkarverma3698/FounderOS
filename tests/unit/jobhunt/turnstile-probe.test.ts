@@ -77,6 +77,9 @@ function matchesSelectorPart(el: FakeEl, rawPart: string): boolean {
     return el.tag === "iframe" && /challenges\.cloudflare\.com/i.test(el.getAttribute("src") ?? "");
   }
   if (part === 'iframe[src*="turnstile" i]') return el.tag === "iframe" && /turnstile/i.test(el.getAttribute("src") ?? "");
+  if (part === 'iframe[src*="captcha-delivery" i]') {
+    return el.tag === "iframe" && /captcha-delivery/i.test(el.getAttribute("src") ?? "");
+  }
   if (part === ".g-recaptcha") return el.classList.contains("g-recaptcha");
   if (part === ".h-captcha") return el.classList.contains("h-captcha");
   if (part === ".cf-turnstile") return el.classList.contains("cf-turnstile");
