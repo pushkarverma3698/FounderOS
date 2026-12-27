@@ -9,6 +9,7 @@
  * Markup is a HYPOTHESIS (no saved Greenhouse HTML in the repo): prompt text + empty code input(s) + greyed Submit.
  */
 
+import { probeCaptchaDetails } from "./captcha-detect.js";
 import type { Locator, Page } from "playwright";
 import { childLogger } from "../../infra/logger.js";
 
@@ -22,11 +23,15 @@ const CONFIRM_TEXT = /thank you|application (received|submitted)|we('| ha)ve rec
 
 /** Appended to unconfirmed evidence when the page runs a hidden bot check; the answer page keys its hand-off on it. */
 export const BOT_CHECK_EVIDENCE =
-  "This form runs a hidden bot check (reCAPTCHA) that can silently refuse an automated browser, so it most likely was not sent: submit it yourself from the job link.";
+  "This form runs a hidden bot check (reCAPTCHA or hCaptcha) that can silently refuse an automated browser, so it most likely was not sent: submit it yourself from the job link.";
+
+/** Appended when a challenge is on screen after the click. */
+export const CHALLENGE_EVIDENCE =
+  "A bot check challenge appeared after the click, so it most likely was not sent: submit it yourself from the job link.";
 
 /** True when unconfirmed evidence says a hidden bot check most likely refused the bot's click. */
 export function namesHiddenBotCheck(evidence: string | undefined): boolean {
-  return evidence !== undefined && /hidden bot check/i.test(evidence);
+  return evidence !== undefined && /hidden bot check|bot check challenge appeared/i.test(evidence);
 }
 
 export interface HeldClock {
@@ -199,8 +204,12 @@ export async function awaitSubmitOutcome(
       return { kind: "unconfirmed", evidence: `Form displayed ${errors} validation error(s) after clicking submit${quoted}` };
     }
     const evidence = "Clicked submit; no error appeared, but no confirmation banner or URL change was observed within 12s - check screenshot to verify";
+    // T-131: the auto-send path had no look at the challenge a click can open (the Mac lane and held page do).
+    // allow-failopen: a failed probe only drops the hint; the outcome stays unconfirmed.
+    const probe = await probeCaptchaDetails(page).catch(() => null);
+    if (probe?.visibleChallenge === "true") return { kind: "unconfirmed", evidence: `${evidence}. ${CHALLENGE_EVIDENCE}` };
     const botCheck = await page
-      .locator(".grecaptcha-badge, iframe[src*='recaptcha'], script[src*='recaptcha']")
+      .locator(".grecaptcha-badge, iframe[src*='recaptcha'], script[src*='recaptcha'], .h-captcha, iframe[src*='hcaptcha'], script[src*='hcaptcha']")
       .count()
       // allow-failopen: a failed probe only drops the hint; the outcome stays unconfirmed.
       .catch(() => 0);
