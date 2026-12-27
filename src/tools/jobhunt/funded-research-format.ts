@@ -1,0 +1,61 @@
+/**
+ * FounderOS - the research message and its buttons (T-135)
+ * ========================================================
+ * Pure rendering. Every dynamic string is escaped, every link is checked, and the message is one Telegram message.
+ * Callback data is `fr:<r|s|k|p>:<row uuid>` (under Telegram's 64-byte limit): r researches, s/k/p record sent,
+ * skipped, replied.
+ */
+
+import type { Brief, Claim } from "./funded-research.js";
+import { TELEGRAM_MAX_CHARS, esc, link, truncateAtWord } from "./telegram-format.js";
+
+export type Button = { readonly text: string; readonly callback_data: string };
+export const FUNDED_CALLBACK_PREFIX = "fr:";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACTIONS = { r: "research", s: "sent", k: "skipped", p: "replied" } as const;
+export type FundedAction = (typeof ACTIONS)[keyof typeof ACTIONS];
+
+/** The action and row id in a callback payload, or null for anything else (parsed at the boundary). */
+export function parseFundedCallback(data: string): { action: FundedAction; id: string } | null {
+  const [prefix, key, id, extra] = data.split(":");
+  if (`${prefix}:` !== FUNDED_CALLBACK_PREFIX || extra !== undefined || !key || !(key in ACTIONS) || !id || !UUID.test(id)) return null;
+  return { action: ACTIONS[key as keyof typeof ACTIONS], id: id.toLowerCase() };
+}
+
+/** One Research button per digest row, in digest order. */
+export function digestKeyboard(rows: readonly { readonly id: string; readonly company: string }[]): Button[][] {
+  return rows.map((r, i) => [{ text: `Research ${i + 1}. ${truncateAtWord(r.company, 28)}`, callback_data: `fr:r:${r.id}` }]);
+}
+
+/** One tap records what he did with the draft. */
+export function outreachKeyboard(id: string): Button[][] {
+  return [[{ text: "Sent", callback_data: `fr:s:${id}` }, { text: "Skipped", callback_data: `fr:k:${id}` }, { text: "Replied", callback_data: `fr:p:${id}` }]];
+}
+
+const NOT_FOUND = "not found";
+const claimLine = (label: string, c: Claim | null, show: (c: Claim) => string): string =>
+  `${label}: ${c ? `${show(c)} (${link("source", c.source)})` : NOT_FOUND}`;
+
+export function renderBrief(brief: Brief): string {
+  const rolesWith = (n: number): string => (brief.roles.length ? brief.roles.slice(0, n).map((r) => `\n- ${link(r.title, r.url)}`).join("") + (brief.roles.length > n ? `\n(${brief.roles.length - n} more on the careers page)` : "") : ` ${NOT_FOUND}`);
+  const build = (roleCount: number, keep: number): string => {
+    const blocks = [
+      `<b>${esc(brief.company)}</b>, researched`,
+      claimLine("Website", brief.website, (c) => esc(c.text)),
+      claimLine("Builds", brief.builds, (c) => `"${esc(c.text)}"`),
+      `Open roles that fit:${rolesWith(roleCount)}`,
+      claimLine("Likely need", brief.need, (c) => `"${esc(c.text)}"`),
+      claimLine("Right person's role", brief.contact, (c) => esc(c.text)),
+      brief.draft ? `Draft (${brief.kind === "job" ? "job" : "client work"}):\n<blockquote>${esc(brief.draft)}</blockquote>` : `Draft: ${NOT_FOUND}`,
+      "Nothing was sent. Tap what you did with it.",
+    ];
+    return blocks.slice(0, keep).join("\n\n");
+  };
+  // Blocks are whole HTML units split on blank lines, so dropping trailing ones never cuts a tag. Roles shrink first.
+  const limit = TELEGRAM_MAX_CHARS - 100;
+  for (const [n, keep] of [[5, 8], [2, 8], [0, 8], [0, 7], [0, 6], [0, 5], [0, 4]] as const) {
+    const text = build(n, keep);
+    if (text.length <= limit) return text;
+  }
+  return build(0, 3);
+}

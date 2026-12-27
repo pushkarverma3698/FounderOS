@@ -21,7 +21,9 @@ import { extractAll, type ArticleOutcome, type ExtractModel } from "../tools/job
 import { readAllFeeds, selectCandidates, type FeedArticle, type FeedFailure } from "../tools/jobhunt/funded-feeds.js";
 import { emptyDigestLine, failureLine, renderDigest, DIGEST_MAX_ROWS, type DigestRow } from "../tools/jobhunt/funded-digest-format.js";
 import { INSIGHT_DAYS, DEDUPE_WINDOW_DAYS, companyKeyOf, identityOfRound, insightLine, isDuplicateRound, mergeDuplicateRounds, scoreStartup, type RoundIdentity } from "../tools/jobhunt/funded-score.js";
+import { digestKeyboard, type Button } from "../tools/jobhunt/funded-research-format.js";
 import { exportFundedStartups, rankRows } from "./funded-export.js";
+import { realResearchDeps, runDailyResearch } from "./funded-research-run.js";
 import { matchSponsor } from "../tools/jobhunt/sponsor-match.js";
 import { getSponsorIndex } from "../tools/jobhunt/sponsor-registry.js";
 
@@ -40,9 +42,11 @@ export interface FundedDigestDeps {
   readonly store: FundedStore;
   readonly isSponsor: (company: string) => boolean;
   /** Resolves only when Telegram confirmed the message. */
-  readonly send: (html: string) => Promise<void>;
+  readonly send: (html: string, keyboard?: Button[][]) => Promise<void>;
   /** T-136: writes the shared file for the LinkedIn engine. Never throws. Absent in tests that do not cover it. */
   readonly exportFile?: (now: Date) => Promise<unknown>;
+  /** T-135: researches the top rows after the digest was sent. Never throws. Absent in tests that do not cover it. */
+  readonly research?: (ids: readonly string[]) => Promise<void>;
 }
 
 export interface FundedDigestResult {
@@ -50,6 +54,8 @@ export interface FundedDigestResult {
   readonly text: string;
   readonly sentRows: number;
   readonly newRows: number;
+  /** The rows named in the digest, best first (T-135 researches the top of this list). */
+  readonly sentIds: readonly string[];
 }
 
 function identityOf(row: FundedStartupRow): RoundIdentity {
@@ -123,15 +129,22 @@ export async function runFundedDigest(deps: FundedDigestDeps): Promise<FundedDig
   if (unsent.length === 0) {
     const text = notices.length ? failureLine(notices.join("; ")) : [emptyDigestLine(), partial].filter(Boolean).join(" ");
     await deps.send(text);
-    return { kind: notices.length ? "failure" : "empty", text, sentRows: 0, newRows };
+    return { kind: notices.length ? "failure" : "empty", text, sentRows: 0, newRows, sentIds: [] };
   }
   const insight = insightLine(await deps.store.rowsSince(new Date(now.getTime() - INSIGHT_DAYS * DAY_MS)));
   const dateLabel = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const rendered = renderDigest(unsent.map(toDigestRow), { dateLabel, insight, notice });
-  await deps.send(rendered.text);
-  await deps.store.markSent(unsent.slice(0, rendered.included).map((r) => r.id), deps.now());
-  return { kind: "digest", text: rendered.text, sentRows: rendered.included, newRows };
+  const included = unsent.slice(0, rendered.included);
+  await deps.send(rendered.text, digestKeyboard(included.map((r) => ({ id: r.id, company: r.company }))));
+  await deps.store.markSent(included.map((r) => r.id), deps.now());
+  return { kind: "digest", text: rendered.text, sentRows: rendered.included, newRows, sentIds: included.map((r) => r.id) };
 }
+
+/** The worker model chain with cost attribution, shared by the digest and the research (T-135). */
+export const workerModel: ExtractModel = async (messages) => {
+  const { invokeWorkerWithFallbacks } = await import("../agents/worker-invoke.js");
+  return invokeWorkerWithFallbacks(messages, { attribution: { agent: "jobhunt", stage: "worker" } });
+};
 
 /** The real dependencies: live feeds, the worker model chain with cost attribution, the DB, the founder's chat. */
 export function realFundedDigestDeps(): FundedDigestDeps {
@@ -139,14 +152,12 @@ export function realFundedDigestDeps(): FundedDigestDeps {
   return {
     now: () => new Date(),
     readFeeds: () => readAllFeeds(),
-    model: async (messages) => {
-      const { invokeWorkerWithFallbacks } = await import("../agents/worker-invoke.js");
-      return invokeWorkerWithFallbacks(messages, { attribution: { agent: "jobhunt", stage: "worker" } });
-    },
+    model: workerModel,
     store,
     isSponsor: (company) => sponsorCheck(company),
     send: founderOnlySend,
     exportFile: (now) => exportFundedStartups((since) => store.rowsSince(since), now),
+    research: (ids) => runDailyResearch(ids, realResearchDeps(workerModel), founderOnlySend),
   };
 }
 
@@ -154,8 +165,8 @@ export function realFundedDigestDeps(): FundedDigestDeps {
  * The founder's own chat (TELEGRAM_CHAT_ID), never the family jobs group (sendToJobsChat / JOBHUNT_CHAT_ID) and
  * never the second profile's chat. Link previews off: eight article links would otherwise unfurl one card.
  */
-export async function founderOnlySend(html: string): Promise<void> {
-  await sendMessageTo(env.TELEGRAM_CHAT_ID, html, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+export async function founderOnlySend(html: string, keyboard?: Button[][]): Promise<void> {
+  await sendMessageTo(env.TELEGRAM_CHAT_ID, html, { parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(keyboard?.length ? { reply_markup: { inline_keyboard: keyboard } } : {}) });
 }
 
 function sponsorCheck(company: string): boolean {
@@ -169,8 +180,9 @@ function sponsorCheck(company: string): boolean {
 
 /** The cron entry: never throws. A failure that left the founder with nothing still reaches him as one line. */
 export async function runFundedDigestJob(deps: FundedDigestDeps = realFundedDigestDeps()): Promise<FundedDigestResult | null> {
+  let result: FundedDigestResult | null = null;
   try {
-    return await runFundedDigest(deps);
+    result = await runFundedDigest(deps);
   } catch (err) {
     const cause = (err instanceof Error ? err.message : String(err)).slice(0, 140);
     log.error({ err: cause }, "Funded startups digest failed");
@@ -179,9 +191,13 @@ export async function runFundedDigestJob(deps: FundedDigestDeps = realFundedDige
     } catch (sendErr) {
       log.error({ err: (sendErr as Error).message }, "Funded startups failure line also failed to send"); // allow-failopen: the cron log is the last resort
     }
-    return null;
   } finally {
     // T-136: whatever happened above (sent, empty, failed, Telegram threw), refresh the shared file. It never throws.
     await deps.exportFile?.(deps.now()).catch((err: unknown) => log.error({ err: String(err) }, "Funded startups export crashed")); // allow-failopen: the digest outcome matters more than the file
   }
+  // T-135: only after the digest is out, and only for a digest that was sent. A failure here is logged and goes nowhere else.
+  if (result?.kind === "digest" && deps.research) {
+    await deps.research(result.sentIds).catch((err: unknown) => log.error({ err: String(err) }, "Funded startups research crashed")); // allow-failopen: the digest already reached him
+  }
+  return result;
 }

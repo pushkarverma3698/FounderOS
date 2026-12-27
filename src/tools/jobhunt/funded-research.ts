@@ -39,6 +39,9 @@ const GENERIC_ROLE = /\b(software|backend|back-end|full.?stack|front.?end|ai|ml|
 
 function hostOf(url: string): string { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } } // allow-failopen: no host means no match
 
+/** Equal, or a subdomain of the company's own host (never evilacme.com for acme.com). */
+const sameSite = (host: string, site: string): boolean => host === site || host.endsWith(`.${site}`);
+
 /** The link in the article that belongs to the company: its anchor is the company name, or its domain is the company name. */
 function tiedSite(page: Page, company: string): string | null {
   const key = norm(company).replace(/ /g, "");
@@ -105,7 +108,7 @@ export async function researchCompany(input: ResearchInput, deps: ResearchDeps, 
   const site = article ? tiedSite(article, input.company) : null;
   const home = site ? await deps.fetchPage(site) : null;
   if (!article || !home || !mentions(home.text, input.company)) return empty;
-  const careerUrls = [...new Set(home.links.filter((l) => CAREERS_LINK.test(l.text) || CAREERS_LINK.test(new URL(l.href).pathname)).map((l) => l.href))].filter((u) => hostOf(u).endsWith(hostOf(site!))).slice(0, 2);
+  const careerUrls = [...new Set(home.links.filter((l) => CAREERS_LINK.test(l.text) || CAREERS_LINK.test(new URL(l.href).pathname)).map((l) => l.href))].filter((u) => sameSite(hostOf(u), hostOf(site!))).slice(0, 2);
   const careers = (await Promise.all(careerUrls.map((u) => deps.fetchPage(u)))).filter((p): p is Page => p !== null);
   const roles = [...new Map([home, ...careers].flatMap(roleLinks).map((r) => [r.url, r])).values()].slice(0, 5);
   const brief: Brief = { ...empty, website: { text: site!, source: article.url }, roles };

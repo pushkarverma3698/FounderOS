@@ -63,6 +63,14 @@ describe("researchCompany", () => {
     expect(f.asked).toEqual(["https://news.example/zentrio"]);
   });
 
+  it("follows a careers link only on the company's own host or a subdomain, never a look-alike host", async () => {
+    const home = `${HOME_HTML}<a href="https://evilzentrio.example/careers">Careers</a>`.replace('<a href="/careers">Careers</a>', "");
+    const f = fetcher({ ...PAGES, "https://zentrio.example/": home, "https://evilzentrio.example/careers": CAREERS_HTML });
+    const brief = await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW);
+    expect(f.asked.some((u) => u.includes("evilzentrio"))).toBe(false);
+    expect(brief.roles).toEqual([]);
+  });
+
   it("rejects a site whose page never names the company", async () => {
     const f = fetcher({ ...PAGES, "https://zentrio.example/": "<p>Domain parked. Buy this domain.</p>" });
     expect((await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).website).toBeNull();

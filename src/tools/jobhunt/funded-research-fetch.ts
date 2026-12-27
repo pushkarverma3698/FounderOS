@@ -74,27 +74,69 @@ export function checkUrl(raw: string): URL | null {
   return u;
 }
 
-const PHONE = /\+?\d[\d\s().\-/]{7,}\d/g;
-const EMAIL = /[^\s<>"'()]+@[^\s<>"'()]+\.[a-z]{2,}/gi;
+// Every quantifier is bounded, so a hostile page cannot make these backtrack (a 300 KB run of one character is fast).
+const PHONE = /\+?\d[\d\s().\-/]{7,40}\d/g;
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/g;
 /** Emails and phone-like numbers (9 or more digits) removed; dates and amounts stay. */
 export function redactContacts(text: string): string {
-  return text.replace(EMAIL, " ").replace(PHONE, (m) => (m.replace(/\D/g, "").length >= 9 ? " " : m));
+  return text.replace(EMAIL, " ").replace(PHONE, (m) => (m.replace(/\D/g, "").length >= 9 ? " " : m)).replace(/@/g, " ");
 }
 
 const squashSpace = (s: string): string => s.replace(/\s+/g, " ").trim();
-const stripTags = (html: string): string => decodeEntities(html.replace(/<[^>]*>/g, " "));
+const SKIP_BLOCKS = ["script", "style", "noscript", "template", "svg"] as const;
+const MAX_TAG_CHARS = 2_000;
 
-/** Pure: HTML to cleaned text plus the http(s) links on it (mailto: and tel: are dropped). */
-export function htmlToPage(url: string, html: string): Page {
-  const body = html.replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
+/**
+ * Pure: HTML to cleaned text plus the http(s) links on it (mailto: and tel: are dropped). One left-to-right scan:
+ * every search for ">" or a closing marker is remembered, so the work is linear however odd the page is. A script,
+ * style or comment that never closes drops the rest of the page.
+ */
+export function htmlToPage(url: string, rawHtml: string): Page {
+  const html = rawHtml.slice(0, MAX_PAGE_BYTES);
+  const lower = html.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32)); // ASCII only: indexes must line up with `html`
+  const out: string[] = [];
   const links: PageLink[] = [];
-  for (const m of body.matchAll(/<a\s[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-    try {
-      const abs = new URL(decodeEntities(m[1]!.trim()), url);
-      if (abs.protocol === "http:" || abs.protocol === "https:") links.push({ href: abs.href, text: squashSpace(redactContacts(stripTags(m[2]!))).slice(0, 120) });
-    } catch { /* allow-failopen: a malformed href is not a link */ }
+  let anchor: { href: string; label: string } | null = null;
+  let nextGt = -2; // -2: not searched yet, -1: no ">" left anywhere
+  let i = 0;
+  const push = (t: string): void => {
+    out.push(t);
+    if (anchor && anchor.label.length < 400) anchor.label += t.slice(0, 400);
+  };
+  while (i < html.length) {
+    const lt = html.indexOf("<", i);
+    if (lt < 0) { push(html.slice(i)); break; }
+    if (lt > i) push(html.slice(i, lt));
+    if (lower.startsWith("<!--", lt)) {
+      const end = lower.indexOf("-->", lt + 4);
+      if (end < 0) break;
+      i = end + 3; push(" "); continue;
+    }
+    const skip = SKIP_BLOCKS.find((n) => lower.startsWith(`<${n}`, lt) && !/[a-z0-9]/.test(lower[lt + n.length + 1] ?? ""));
+    if (skip) {
+      const end = lower.indexOf(`</${skip}`, lt + 1);
+      if (end < 0) break;
+      const close = html.indexOf(">", end);
+      if (close < 0) break;
+      i = close + 1; push(" "); continue;
+    }
+    if (nextGt !== -1 && nextGt < lt) nextGt = html.indexOf(">", lt);
+    if (nextGt < 0 || nextGt - lt > MAX_TAG_CHARS) { i = lt + 1; push(" "); continue; }
+    const tag = html.slice(lt, nextGt + 1);
+    i = nextGt + 1;
+    push(" ");
+    if (/^<a[\s]/i.test(tag)) {
+      const m = /href\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+      anchor = m ? { href: m[1] ?? m[2] ?? "", label: "" } : null;
+    } else if (/^<\/a[\s>]/i.test(tag) && anchor) {
+      try {
+        const abs = new URL(decodeEntities(anchor.href.trim()), url);
+        if ((abs.protocol === "http:" || abs.protocol === "https:") && links.length < 400) links.push({ href: abs.href, text: squashSpace(redactContacts(decodeEntities(anchor.label))).slice(0, 120) });
+      } catch { /* allow-failopen: a malformed href is not a link */ }
+      anchor = null;
+    }
   }
-  return { url, text: squashSpace(redactContacts(stripTags(body))).slice(0, MAX_PAGE_BYTES), links: links.slice(0, 400) };
+  return { url, text: squashSpace(redactContacts(decodeEntities(out.join("")))).slice(0, MAX_PAGE_BYTES), links };
 }
 
 async function publicHost(u: URL, deps: FetchDeps): Promise<boolean> {

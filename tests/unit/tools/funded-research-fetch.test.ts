@@ -84,3 +84,26 @@ describe("contact redaction", () => {
     expect(p.links.map((l) => l.href)).toEqual(["https://a.example/ok"]);
   });
 });
+
+describe("parsing hostile HTML stays linear", () => {
+  const SIZE = 300_000;
+  it.each([
+    ["a", "a"], ["<", "<"], ["<!--", "<!--"], ["<script>", "<script>"], ['<a href="x">', '<a href="x">'], ["1((((", "1(((("],
+    ["@", "a@"], ["<a", "<a "], ["&", "&a"], ["digits", "1 "], ["><", "><"],
+  ])("300 KB of %s parses in under 1 s", (_n, unit) => {
+    const html = unit.repeat(Math.ceil(SIZE / unit.length));
+    const t = Date.now();
+    htmlToPage("https://a.example/", html);
+    expect(Date.now() - t).toBeLessThan(1000);
+  });
+  it("an unclosed script, style or comment drops the rest of the page", () => {
+    expect(htmlToPage("https://a.example/", "<p>keep</p><script>var x = 'drop'").text).toBe("keep");
+    expect(htmlToPage("https://a.example/", "<p>keep</p><style>.a{}").text).toBe("keep");
+    expect(htmlToPage("https://a.example/", "<p>keep</p><!-- drop").text).toBe("keep");
+  });
+  it("still removes every email and phone, in text and in link text", () => {
+    const p = htmlToPage("https://a.example/", `<p>ping x.y+z@sub.zentrio.example now, or +31 20 555 0142</p><a href="/c">mail a@b.example</a>`);
+    expect(p.text).not.toMatch(/@|0142/);
+    expect(p.links[0]!.text).not.toContain("@");
+  });
+});

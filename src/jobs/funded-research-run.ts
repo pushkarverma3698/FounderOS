@@ -1,0 +1,74 @@
+/**
+ * FounderOS - research runs for funded startups (T-135)
+ * =====================================================
+ * `researchRow` is the one path for a Research tap and for the daily top rows: claim the row first (one conditional
+ * UPDATE, so a double tap runs once), research with a time limit, store the brief with the row, release the claim on
+ * failure. `runDailyResearch` runs after the digest was sent, handles each of at most 3 rows on its own, and never
+ * throws: a research failure cannot break, delay or repeat the digest. Nothing here sends to anyone but the
+ * founder's own chat.
+ */
+
+import { childLogger } from "../infra/logger.js";
+import { realResearchStore, type ResearchStore } from "../db/funded-research-queries.js";
+import type { FundedStartupRow } from "../db/funded-startups-schema.js";
+import type { ExtractModel } from "../tools/jobhunt/funded-extract.js";
+import { researchCompany, type Brief } from "../tools/jobhunt/funded-research.js";
+import { fetchPage } from "../tools/jobhunt/funded-research-fetch.js";
+import { outreachKeyboard, renderBrief, type Button } from "../tools/jobhunt/funded-research-format.js";
+
+const log = childLogger({ module: "funded-research" });
+
+/** Most rows researched automatically after one digest. */
+export const DAILY_RESEARCH_MAX = 3;
+const RESEARCH_TIMEOUT_MS = 120_000;
+
+export interface ResearchRunDeps {
+  readonly now: () => Date;
+  readonly store: ResearchStore;
+  readonly model: ExtractModel;
+  readonly fetchPage: Parameters<typeof researchCompany>[1]["fetchPage"];
+}
+
+export type ResearchOutcome =
+  | { readonly status: "done" | "cached"; readonly brief: Brief }
+  | { readonly status: "busy" | "missing" | "failed" };
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("research timed out")), ms); });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+
+export async function researchRow(id: string, deps: ResearchRunDeps): Promise<ResearchOutcome> {
+  let claimed = false;
+  try {
+    const row: FundedStartupRow | null = await deps.store.getRow(id);
+    if (!row) return { status: "missing" };
+    if (row.research) return { status: "cached", brief: row.research as Brief };
+    claimed = await deps.store.claim(id, deps.now());
+    if (!claimed) return { status: "busy" };
+    const brief = await withTimeout(researchCompany({ company: row.company, whatItDoes: row.what_it_does, verdict: row.verdict, articleUrl: row.article_url }, deps, deps.now()), RESEARCH_TIMEOUT_MS);
+    await deps.store.save(id, brief, deps.now());
+    return { status: "done", brief };
+  } catch (err) {
+    log.error({ err: String(err).slice(0, 200), id }, "Funded startup research failed");
+    if (claimed) await deps.store.release(id).catch((e: unknown) => log.error({ err: String(e) }, "Research claim could not be released")); // allow-failopen: the claim expires by itself after 15 minutes
+    return { status: "failed" };
+  }
+}
+
+/** The top rows of today's digest, one at a time, each on its own. Never throws. */
+export async function runDailyResearch(ids: readonly string[], deps: ResearchRunDeps, send: (html: string, keyboard: Button[][]) => Promise<void>): Promise<void> {
+  for (const id of ids.slice(0, DAILY_RESEARCH_MAX)) {
+    try {
+      const out = await researchRow(id, deps);
+      if (out.status === "done") await send(renderBrief(out.brief), outreachKeyboard(id));
+    } catch (err) {
+      log.error({ err: String(err).slice(0, 200), id }, "Daily funded research could not be sent"); // allow-failopen: the next row still runs
+    }
+  }
+}
+
+export function realResearchDeps(model: ExtractModel): ResearchRunDeps {
+  return { now: () => new Date(), store: realResearchStore(), model, fetchPage: (url) => fetchPage(url) };
+}

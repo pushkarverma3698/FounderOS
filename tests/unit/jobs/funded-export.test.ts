@@ -16,7 +16,8 @@ const day = (n: number): Date => new Date(NOW.getTime() - n * 24 * 3_600_000);
 
 const row = (over: Partial<FundedStartupRow>): FundedStartupRow => ({
   id: "x", company: "Acme", company_key: "acme", round: "seed", amount_millions: "4.500", currency: "EUR", country: "NL", what_it_does: "Widgets", sector: "ai",
-  announced_at: day(1), article_url: "https://a.example/1", article_title: "t", source: "s", verdict: "job_target", reason: "r", first_seen_at: NOW, sent_at: null, ...over,
+  announced_at: day(1), article_url: "https://a.example/1", article_title: "t", source: "s", verdict: "job_target", reason: "r", first_seen_at: NOW, sent_at: null,
+  research: null, research_started_at: null, researched_at: null, outreach_status: null, outreach_at: null, ...over,
 });
 
 let root: string;
