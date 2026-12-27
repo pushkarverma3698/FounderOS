@@ -3,6 +3,7 @@ import type { ApplyProfile } from "../../../src/tools/jobhunt/apply-profile.js";
 import type { JobSearchProfile } from "../../../src/tools/jobhunt/profile-config.js";
 import type { FormPlanSummary } from "../../../src/tools/jobhunt/form-filled.js";
 import { runShadowApply, type ShadowDeps, type ShadowRow } from "../../../src/tools/jobhunt/shadow-apply.js";
+import { LOCK_BUSY_SKIP_DETAIL } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 
 vi.mock("../../../src/infra/logger.js", () => ({
   logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }) },
@@ -48,9 +49,24 @@ function setup(rows: ShadowRow[], summary: FormPlanSummary, over: Partial<NonNul
 }
 
 describe("shadow pass auto-send hand-off", () => {
-  it("sends nothing when the env switch is off, and does not even read the runtime switch", async () => {
+  it("T-72: with AUTO_APPLY_SEND unset it sends (default on)", async () => {
     const t = setup([mk("a")], clean);
     await runShadowApply(t.d, {});
+    expect(t.send).toHaveBeenCalledTimes(1);
+  });
+  it("T-72: the default daily cap is 10", async () => {
+    let sent = 0;
+    const rows = Array.from({ length: 12 }, (_, i) => mk(`r${i}`, `Co${i}`));
+    const t = setup(rows, clean, {
+      history: vi.fn(async () => ({ sentToday: sent, recent: [] })),
+      send: vi.fn(async () => { sent += 1; return { kind: "sent" as const, detail: "confirmed" }; }),
+    });
+    await runShadowApply(t.d, { AUTO_APPLY_PREPARE_PER_RUN: "20" });
+    expect(sent).toBe(10);
+  });
+  it("sends nothing when the env switch is off, and does not even read the runtime switch", async () => {
+    const t = setup([mk("a")], clean);
+    await runShadowApply(t.d, { AUTO_APPLY_SEND: "off" });
     expect(t.send).not.toHaveBeenCalled();
     expect(t.runtimeOn).not.toHaveBeenCalled();
   });
@@ -65,6 +81,38 @@ describe("shadow pass auto-send hand-off", () => {
     const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
     expect(t.send).toHaveBeenCalledTimes(1);
     expect(out.routed[0]?.reason).toContain("auto-sent: confirmed");
+  });
+  it("T-57: a failed send moves the row to hand_off with the reason", async () => {
+    const t = setup([mk("a")], clean, { send: vi.fn(async () => ({ kind: "sent" as const, result: "failed" as const, detail: "locator.click: Timeout 10000ms exceeded" })) });
+    const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(out.routed[0]).toMatchObject({ lane: "hand_off" });
+    expect(out.routed[0]?.reason).toContain("auto-send failed:");
+    expect(out.routed[0]?.reason).toContain("Timeout 10000ms");
+    expect(t.record).toHaveBeenLastCalledWith("a", expect.objectContaining({ lane: "hand_off" }), NOW);
+  });
+  it("T-57: a refused send (already applied) and an unconfirmed click stay on auto: never retried, may have sent", async () => {
+    const t = setup([mk("a")], clean, { send: vi.fn(async () => ({ kind: "sent" as const, result: "refused" as const, detail: "Already applied" })) });
+    expect((await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" })).routed[0]?.lane).toBe("auto");
+    const u = setup([mk("b")], clean, { send: vi.fn(async () => ({ kind: "sent" as const, result: "unconfirmed" as const, detail: "no banner" })) });
+    expect((await runShadowApply(u.d, { AUTO_APPLY_SEND: "on" })).routed[0]?.lane).toBe("auto");
+  });
+  it("T-57: the reason an auto row was not attempted is stored on the row", async () => {
+    const t = setup([mk("a")], clean, { runtimeOn: vi.fn(async () => false) });
+    await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(t.record).toHaveBeenLastCalledWith("a", expect.objectContaining({ lane: "auto", reason: expect.stringContaining("not auto-sent: /autoapply is off") }), NOW);
+  });
+  it("T-110: a skipped auto-send outcome is stored on the row so the scoreboard can count it", async () => {
+    const detail = "an earlier auto-send attempt exists for this row; never repeated";
+    const t = setup([mk("a")], clean, { send: vi.fn(async () => ({ kind: "skipped" as const, detail })) });
+    const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(out.routed[0]).toMatchObject({ lane: "auto", reason: expect.stringContaining(`not auto-sent: ${detail}`) });
+    expect(t.record).toHaveBeenLastCalledWith("a", expect.objectContaining({ lane: "auto", reason: expect.stringContaining(`not auto-sent: ${detail}`) }), NOW);
+  });
+  it("T-110: a lock-busy skip does not overwrite the lane reason with not auto-sent", async () => {
+    const t = setup([mk("a")], clean, { send: vi.fn(async () => ({ kind: "skipped" as const, detail: LOCK_BUSY_SKIP_DETAIL })) });
+    const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(t.record).toHaveBeenCalledTimes(1);
+    expect(out.routed[0]?.reason).not.toContain("not auto-sent:");
   });
   it("sends nothing for a needs_you or hand_off row", async () => {
     const ask = { ...clean, requiredUnanswered: [{ selector: "#q", label: "Why us?", kind: "ask" as const, question: "q", required: true, fieldType: "text" as const, why: "w" }] };
@@ -104,11 +152,23 @@ describe("shadow pass auto-send hand-off", () => {
     expect(out.routed[0]).toMatchObject({ lane: "needs_you", reason: "no letter" });
     expect(t.record).toHaveBeenLastCalledWith("a", { lane: "needs_you", reason: "no letter" }, NOW);
   });
-  it("a failing history lookup sends nothing and does not fail the pass", async () => {
+  it("a failing history lookup sends nothing, records the crash on the row, and does not fail the pass", async () => {
     const t = setup([mk("a")], clean, { history: vi.fn(async () => { throw new Error("db down"); }) });
     const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
     expect(t.send).not.toHaveBeenCalled();
     expect(out.routed).toHaveLength(1);
+    expect(t.record).toHaveBeenLastCalledWith("a", expect.objectContaining({ lane: "auto", reason: expect.stringContaining("auto-send failed: db down") }), NOW);
+  });
+  it("a failing crash-record write after a failing history lookup still does not fail the pass", async () => {
+    const t = setup([mk("a")], clean, { history: vi.fn(async () => { throw new Error("db down"); }) });
+    let calls = 0;
+    t.record.mockImplementation(async () => {
+      calls += 1;
+      if (calls === 2) throw new Error("db still down");
+    });
+    const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(out.routed).toHaveLength(1);
+    expect(out.routed[0]?.reason).toContain("auto-send failed: db down");
   });
 });
 
@@ -149,5 +209,25 @@ describe("resolved aggregator rows and auto-send (T-17)", () => {
     const claim = vi.fn(async () => true);
     await runShadowApply({ ...t.d, claim, ...resolve }, { SHADOW_RESOLVE_AGGREGATORS: "on" });
     expect(claim).toHaveBeenCalledTimes(1);
+  });
+  describe("same employer posting already applied to (T-85)", () => {
+    const history = { sentToday: 0, recent: [{ company: "Acme", url: "https://jobs.lever.co/acme/1?src=x", at: new Date(NOW.getTime() - 86_400_000) }] };
+    it("flag on: a second company spelling for the same posting is refused", async () => {
+      const t = setup([resolvedRow()], clean, { history: vi.fn(async () => history) });
+      const out = await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on", AUTO_APPLY_SEND_RESOLVED: "on" });
+      expect(t.send).not.toHaveBeenCalled();
+      expect(out.routed[0]?.reason).toContain("already applied to this posting");
+    });
+    it("flag off: still never sent", async () => {
+      const t = setup([resolvedRow()], clean, { history: vi.fn(async () => history) });
+      await runShadowApply({ ...t.d, ...resolve }, { AUTO_APPLY_SEND: "on", SHADOW_RESOLVE_AGGREGATORS: "on", AUTO_APPLY_SEND_RESOLVED: "off" });
+      expect(t.send).not.toHaveBeenCalled();
+    });
+    it("a direct row (no flag involved) for the same posting is refused too", async () => {
+      const t = setup([{ ...mk("d", "Acme Holding"), url: "https://jobs.lever.co/acme/1" }], clean, { history: vi.fn(async () => history) });
+      const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+      expect(t.send).not.toHaveBeenCalled();
+      expect(out.routed[0]?.reason).toContain("already applied to this posting");
+    });
   });
 });

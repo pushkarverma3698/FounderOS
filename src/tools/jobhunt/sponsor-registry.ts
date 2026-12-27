@@ -17,8 +17,9 @@
 
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
 import { dirname, resolve, join, parse as parsePath } from "node:path";
-import { buildSponsorIndex, type SponsorIndex } from "./sponsor-match.js";
+import { buildSponsorIndex, type SponsorIndex, type SponsorMatch } from "./sponsor-match.js";
 
 /**
  * The repo root, found by SEARCHING for it rather than counting directories up.
@@ -57,14 +58,23 @@ export const SPONSOR_REGISTER_PATH = resolve(
   "docs/strategy/data/ind-sponsors-work.csv",
 );
 
+/** The refreshed copy: the env override, else a file under the service user's home (outside the deploy-written tree). */
+export function runtimeRegisterPath(env: Record<string, string | undefined> = process.env): string {
+  return env["IND_SPONSOR_REGISTER_PATH"] ?? join(env["HOME"] ?? homedir(), ".founderos", "ind-sponsors-work.csv");
+}
+
 /**
- * Where to read the register from. The env override exists so a deployment that
- * stores the register outside the repo never has to patch code to say so.
+ * Where to read the register from: the explicit env path, else the refreshed runtime copy when it
+ * exists, else the git file (the fallback).
  */
 export function registerPathFrom(
   env: Record<string, string | undefined> = process.env,
+  exists: (p: string) => boolean = existsSync,
 ): string {
-  return env["IND_SPONSOR_REGISTER_PATH"] ?? SPONSOR_REGISTER_PATH;
+  const explicit = env["IND_SPONSOR_REGISTER_PATH"];
+  if (explicit) return explicit;
+  const runtime = runtimeRegisterPath(env);
+  return exists(runtime) ? runtime : SPONSOR_REGISTER_PATH;
 }
 
 /**
@@ -169,6 +179,15 @@ export function registerStaleness(scrapedAt: Date | null, now: Date = new Date()
     };
   }
   return { stale: false, ageDays, note: `Register scraped ${scrapedAt.toISOString().slice(0, 10)} (${ageDays}d old).` };
+}
+
+/**
+ * A miss against a stale register is `uncertain`, never `not-sponsor`: an employer recognised since the
+ * scrape is simply absent from the file. A positive stays valid however old the file is.
+ */
+export function applyStaleness(match: SponsorMatch, stale: RegisterStaleness): SponsorMatch {
+  if (match.verdict !== "not-sponsor" || !stale.stale) return match;
+  return { ...match, verdict: "uncertain", staleMiss: true, evidence: `${match.evidence} Not trusted as a rejection: ${stale.note}` };
 }
 
 export interface SponsorRegister {

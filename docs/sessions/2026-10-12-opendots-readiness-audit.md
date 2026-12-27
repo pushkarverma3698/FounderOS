@@ -1,5 +1,7 @@
 # 2026-10-12 — OpenDots readiness audit
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## What we did
 Live-tested the four Dots (Chief, Architect, Builder, Reviewer) the way the founder uses them, through the same
 `/api/copilotkit` endpoint the phone app calls (`/tmp/od-say` on the VPS), against `opendots-sandbox` and FounderOS.

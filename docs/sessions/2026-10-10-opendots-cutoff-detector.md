@@ -1,5 +1,7 @@
 # 2026-10-10/11 — OpenDots: loud cut-offs, phone token, team run
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 Branch `claude/chore-opendots-migration`, draft PR #1120 → `beta`. Follows `2026-10-10-opendots-team-v2-handoff.md`.
 
 ## Shipped (deployed to `/opt/opendots/deploy`, every file sha256-equal to the branch)

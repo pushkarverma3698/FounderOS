@@ -8,6 +8,5 @@
   - #28 Approval authorizes work, it does not verify it. If an approved plan is wrong, say so before building.
   - #29/#33 Review is not delegable. A subagent's or other AI's claim is an input to verify.
   - #30 Before accepting a redirect, name the in-flight work it displaces.
-  - #32 Review every Antigravity brief against `docs/antigravity/README.md` § "Before you dispatch".
   - #35 A PR verdict is stale once the head moves.
 - Before a complex task, read the newest files in `docs/plans/`.

@@ -44,7 +44,7 @@ describe("loadTrackCvs", () => {
   // not make this test fail for a reason that has nothing to do with what it
   // asserts — which is that an unreadable CV is NAMED, not swallowed.
   it("names every track whose CV it could not read", async () => {
-    const { TRACK_PRIORITY } = await import("../../../src/tools/jobhunt/tracks.js");
+    const TRACK_PRIORITY = (await import("../../../src/tools/jobhunt/profile-config.js")).getProfile().trackPriority;
     const { cvs, unreadable } = await loadTrackCvsWith(dir);
     expect(cvs.size).toBe(0);
     // "unclassified" joins the list: rows with no track are compared against
@@ -53,7 +53,7 @@ describe("loadTrackCvs", () => {
   });
 
   it("reports only the tracks that are actually missing", async () => {
-    const { TRACK_PRIORITY } = await import("../../../src/tools/jobhunt/tracks.js");
+    const TRACK_PRIORITY = (await import("../../../src/tools/jobhunt/profile-config.js")).getProfile().trackPriority;
     mkdirSync(join(dir, "ai"), { recursive: true });
     writeFileSync(join(dir, "ai", "cv.md"), "Senior AI engineer. ".repeat(80));
     const { cvs, unreadable } = await loadTrackCvsWith(dir);

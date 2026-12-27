@@ -14,24 +14,27 @@
  * sweep tick cannot stall. Workday and other unsupported hosts are routed from the URL alone, with no browser.
  */
 
-import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRowUrl } from "../../db/job-apply-lane-queries.js";
+import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRowUrl, recordAggregatorDropped } from "../../db/job-apply-lane-queries.js";
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
-import { routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
-import { autoSendEnvOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
+import { invisibleAutosendOn, invisibleHcaptchaAutosendOn } from "./captcha-detect.js";
+import { HELD_RESOLVED_MARK, RECHECKED_MARK, macTouched, type BotCheckReopen, routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
+import { autoSendEnvOn, envDefaultOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
 import type { FormPlanSummary } from "./form-filled.js";
 import { applyProfilePathFor, readApplyProfile, type ApplyProfile } from "./apply-profile.js";
 import { readCandidateDossier, type CandidateDossier } from "./candidate-dossier.js";
 import { atsGate, type AtsRecord } from "./ats-record.js";
 import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget } from "./ats-tailor.js";
-import { isMacEligibleReason } from "./mac-worker-rules.js";
 import { classifyFormUrl } from "./form-platform.js";
+import { resolveAggregatorRow } from "./aggregator-resolve.js";
+import { rescreenForProfile } from "./location-rescreen.js";
 import { hasNoEmployerLink, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { prepareApplicationForm } from "./form-runner.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
 import { artifactDirForChat, resolveResumePdf } from "./resume-pdf.js";
-import { AUTO_SEND_FAILED_MARK, AUTO_SENT_PREFIX, urgentShadowRows, formatShadowSummary, type ShadowRoutedRow } from "./shadow-apply-report.js";
+import { AUTO_SEND_FAILED_MARK, AUTO_SENT_PREFIX, LOCK_BUSY_SKIP_DETAIL, urgentShadowRows, formatShadowSummary, type ShadowRoutedRow } from "./shadow-apply-report.js";
+import { NOT_AUTO_SENT_MARKER } from "./apply-scoreboard.js";
 
 /** What this pass reads off a job_applications row (a full JobApplication satisfies it). */
 export type ShadowRow = Pick<JobApplication, "id" | "company" | "title" | "url" | "track"> &
@@ -42,7 +45,7 @@ const log = childLogger({ module: "shadow-apply" });
 const DEFAULT_PER_RUN = 5;
 
 export function shadowApplyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (env["AUTO_APPLY_SHADOW"] ?? "").trim().toLowerCase() === "on";
+  return envDefaultOn(env["AUTO_APPLY_SHADOW"]); // T-72: unset means on; "off" stops the pass
 }
 
 export function shadowPerRunCap(env: NodeJS.ProcessEnv = process.env): number {
@@ -56,7 +59,7 @@ export interface ShadowDeps {
   readonly loadProfile: (profileId: string) => Promise<ApplyProfile | null>;
   readonly loadDossier: (profileId: string) => Promise<CandidateDossier | undefined>;
   readonly resumeFor: (row: ShadowRow, profile: JobSearchProfile, applyProfile: ApplyProfile) => Promise<string | undefined>;
-  readonly candidates: (profileId: string, now: Date) => Promise<readonly ShadowRow[]>;
+  readonly candidates: (profileId: string, now: Date, includeHeld?: boolean, botChecks?: BotCheckReopen | false) => Promise<readonly ShadowRow[]>;
   readonly claim: (id: string, now: Date) => Promise<boolean>;
   readonly record: (id: string, verdict: LaneVerdict, now: Date) => Promise<void>;
   /** Undo a claim on a row that was never recorded, so the next pass can retry it. Absent: the claim stays until its 24h window ends. */
@@ -64,10 +67,16 @@ export interface ShadowDeps {
   readonly prepare: typeof prepareApplicationForm;
   /** Aggregator URL (Arbeitnow, Himalayas) to the employer's own form, or the input unchanged (aggregator-apply-url.ts). Absent: not tried. */
   readonly resolveUrl?: (url: string) => Promise<string>;
+  /** The whole chain for one aggregator row (apply redirect, then employer name on the free boards) with the per-row outcome (T-58). Absent: `resolveUrl` only. */
+  readonly resolveRow?: (row: ShadowRow) => Promise<{ readonly url: string | null; readonly outcome: string }>;
   /** Store a resolved employer URL on the row, so every later step prepares and sends to the same form. */
-  readonly setUrl?: (id: string, url: string) => Promise<void>;
+  readonly setUrl?: (id: string, url: string, outcome?: string) => Promise<void>;
+  /** Audit row for an aggregator row left out for lack of an employer link (T-42). Absent: not recorded. */
+  readonly recordDropped?: (id: string, profileId: string, outcome?: string) => Promise<void>;
   /** Tailor the CV and run the ATS check for one row (ats-tailor.ts). Absent: no tailoring. Never throws. */
   readonly tailorRow?: (row: ShadowRow, profile: JobSearchProfile, budget: TailorBudget) => Promise<AtsRecord | null>;
+  /** Location-only flagged aggregator rows whose employer posting settles the Location gate (T-86). Absent: none. */
+  readonly rescreenLocation?: (profile: JobSearchProfile, now: Date) => Promise<readonly ShadowRow[]>;
   readonly send: (html: string) => Promise<void>;
   /** The auto-send half, wired in src/jobs (the send path lives in src/gateway). Absent: shadow only. */
   readonly autoSend?: {
@@ -103,7 +112,10 @@ export function realShadowDeps(): ShadowDeps {
     record: (id, v, now) => recordLane(id, v.lane, v.reason, now),
     prepare: prepareApplicationForm,
     resolveUrl: (url) => resolveEmployerApplyUrl(url),
+    resolveRow: (row) => resolveAggregatorRow(row),
     setUrl: recordRowUrl,
+    recordDropped: recordAggregatorDropped,
+    rescreenLocation: rescreenForProfile,
     tailorRow: async (row, profile, budget) => {
       const { jobsChatId } = await import("../../infra/telegram-send.js");
       return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget);
@@ -137,8 +149,8 @@ async function routeOne(
   }
 }
 
-/** Tailoring is for rows a send can follow: the auto lane, or a hand-off the Mac worker solves. */
-const wantsTailoring = (v: LaneVerdict): boolean => v.lane === "auto" || (v.lane === "hand_off" && isMacEligibleReason(v.reason));
+/** Every laned row is tailored once, so a CV is ready when he opens it (T-53). The ats_json marker keeps it to one call per row. */
+const wantsTailoring = (v: LaneVerdict): boolean => v.lane === "auto" || v.lane === "hand_off" || v.lane === "needs_you";
 
 /** Tailor + ATS-check a row that qualifies, then apply the gate. A tailor failure leaves the verdict alone. */
 async function tailorAndGate(
@@ -150,7 +162,8 @@ async function tailorAndGate(
 ): Promise<{ readonly verdict: LaneVerdict; readonly ats: AtsRecord | null }> {
   if (!deps.tailorRow || !wantsTailoring(verdict)) return { verdict, ats: null };
   const ats = await deps.tailorRow(row, profile, budget);
-  return { verdict: ats ? atsGate(verdict, ats, atsMinOverlap()) : verdict, ats };
+  // needs_you already waits on him for a stated reason; an ATS fit line must not replace it (T-95).
+  return { verdict: ats && verdict.lane !== "needs_you" ? atsGate(verdict, ats, atsMinOverlap()) : verdict, ats };
 }
 
 /** Hand an `auto` row to the send path when both switches and the rules allow it; returns the verdict to record and report. */
@@ -164,6 +177,7 @@ async function maybeAutoSend(
 ): Promise<LaneVerdict> {
   const auto = deps.autoSend;
   if (!auto || verdict.lane !== "auto" || !autoSendEnvOn(env)) return verdict;
+  if (macTouched(row, deps.now())) return verdict; // T-103: the Mac/Claude lane may already have sent it
   try {
     const now = deps.now();
     const decision = canAutoSend(
@@ -174,7 +188,9 @@ async function maybeAutoSend(
     );
     if (!decision.ok) {
       log.info({ rowId: row.id, reason: decision.reason }, "Auto-send not allowed for this row");
-      return { lane: "auto", reason: `${verdict.reason}; not auto-sent: ${decision.reason}` };
+      const notSent: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; ${NOT_AUTO_SENT_MARKER} ${decision.reason}` };
+      await deps.record(row.id, notSent, deps.now()); // T-57: the row itself says why it was not attempted
+      return notSent;
     }
     const out = await auto.send(row, profileId, summary);
     if (out.kind === "no-letter") {
@@ -182,11 +198,30 @@ async function maybeAutoSend(
       await deps.record(row.id, needsYou, deps.now());
       return needsYou;
     }
-    return { lane: "auto", reason: out.kind === "sent" ? `${AUTO_SENT_PREFIX} ${out.detail}` : `${verdict.reason}; not auto-sent: ${out.detail}` };
+    if (out.kind === "sent" && out.result === "failed") {
+      // T-57: nothing went out, so the founder finishes it by hand; the row leaves the auto lane with the reason.
+      const handOff: LaneVerdict = { lane: "hand_off", reason: `${AUTO_SEND_FAILED_MARK} ${out.detail}` };
+      await deps.record(row.id, handOff, deps.now());
+      return handOff;
+    }
+    if (out.kind === "skipped") {
+      // Lock contention means another caller (e.g. Mini App Submit) already owns the row; never stamp it as a refusal.
+      if (out.detail === LOCK_BUSY_SKIP_DETAIL) return verdict;
+      const notSent: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; ${NOT_AUTO_SENT_MARKER} ${out.detail}` };
+      await deps.record(row.id, notSent, deps.now());
+      return notSent;
+    }
+    return { lane: "auto", reason: `${AUTO_SENT_PREFIX} ${out.detail}` };
   } catch (err) {
     // allow-failopen: a failed limit lookup or send crash leaves the row on the auto lane for the founder to send by hand.
-    log.error({ rowId: row.id, err: (err as Error).message }, "Auto-send step failed; nothing further sent for this row");
-    return { lane: "auto", reason: `${verdict.reason}; ${AUTO_SEND_FAILED_MARK} ${(err as Error).message}` };
+    const message = (err as Error).message;
+    log.error({ rowId: row.id, err: message }, "Auto-send step failed; nothing further sent for this row");
+    const failed: LaneVerdict = { lane: "auto", reason: `${verdict.reason}; ${AUTO_SEND_FAILED_MARK} ${message}` };
+    await deps.record(row.id, failed, deps.now()).catch((recordErr: Error) => {
+      // allow-failopen: the crash is already logged and returned; a second DB failure must not abort the pass.
+      log.warn({ rowId: row.id, err: recordErr.message }, "Could not record auto-send crash on the row");
+    });
+    return failed;
   }
 }
 
@@ -211,14 +246,27 @@ const eveningDigestOn = (env: NodeJS.ProcessEnv): boolean => (env["APPLY_EVENING
 /** Default OFF, and only effective with SHADOW_RESOLVE_AGGREGATORS on: a resolved aggregator row may duplicate a direct row, and the send guards are keyed by row id, not employer URL. */
 export const resolvedAutoSendOn = (env: NodeJS.ProcessEnv): boolean => (env["AUTO_APPLY_SEND_RESOLVED"] ?? "").trim().toLowerCase() === "on";
 
-/** The row with its employer URL when the aggregator gives one; null when it is still an aggregator page. Never guesses a URL. */
-async function employerRow(deps: ShadowDeps, row: ShadowRow): Promise<ShadowRow | null> {
+/** The row with its employer URL when the aggregator gives one; null (with why) when it is still an aggregator page. Never guesses a URL. */
+async function employerRow(deps: ShadowDeps, row: ShadowRow): Promise<{ readonly row: ShadowRow | null; readonly outcome: string }> {
   const url = row.url ?? "";
-  // Jobicy has no employer link anywhere, so it is not fetched; the others get one attempt.
-  const next = deps.resolveUrl && !isJobicyUrl(url) ? await deps.resolveUrl(url) : url;
-  if (next === url || isAggregatorUrl(next)) return null;
-  await deps.setUrl?.(row.id, next);
-  return { ...row, url: next };
+  let next: string | null;
+  let outcome = "no employer link";
+  if (deps.resolveRow) {
+    const r = await deps.resolveRow(row);
+    next = r.url;
+    outcome = r.outcome;
+  } else {
+    // Jobicy has no employer link anywhere, so it is not fetched; the others get one attempt.
+    next = deps.resolveUrl && !isJobicyUrl(url) ? await deps.resolveUrl(url) : url;
+    if (next !== url) outcome = `resolved to ${new URL(next).host}`;
+  }
+  if (!next || next === url || isAggregatorUrl(next)) return { row: null, outcome };
+  await deps.setUrl?.(row.id, next, outcome);
+  return { row: { ...row, url: next }, outcome };
+}
+
+function markRechecked(v: LaneVerdict, on = true): LaneVerdict {
+  return on && v.lane === "hand_off" && !v.reason.includes(RECHECKED_MARK) ? { ...v, reason: `${v.reason}; ${RECHECKED_MARK}` } : v;
 }
 
 /** One shadow pass over every profile. Never submits, never throws for one bad row. */
@@ -241,7 +289,20 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
     const resolveOn = resolveAggregatorsOn(env);
     const claimed = new Set<string>();
     const fromAggregator = new Set<string>();
-    const batch = selectShadowBatch(await deps.candidates(profile.id, now), now, cap - opened);
+    // T-87: rows held while the resolved-send flag was off are re-opened once it is on.
+    const reopenHeld = resolveOn && resolvedAutoSendOn(env);
+    // T-103: pre-flag hCaptcha / reCAPTCHA Enterprise hand-offs are re-opened once, only while an invisible-send flag is on.
+    const hcaptchaOn = invisibleHcaptchaAutosendOn(env);
+    const recaptchaOn = invisibleAutosendOn(env);
+    const reopenBotChecks: BotCheckReopen | false = hcaptchaOn || recaptchaOn ? { hcaptcha: hcaptchaOn, recaptcha: recaptchaOn, env } : false;
+    const rescreened = resolveOn && deps.rescreenLocation ? await deps.rescreenLocation(profile, now) : [];
+    const batch = selectShadowBatch(
+      [...(await deps.candidates(profile.id, now, reopenHeld, reopenBotChecks)), ...rescreened],
+      now,
+      cap - opened,
+      reopenHeld,
+      reopenBotChecks,
+    );
     // Direct rows open a browser for sure; reserve their slots before any aggregator row resolves into one.
     const directSlots = batch.filter((c) => (!resolveOn || !isAggregatorUrl(c.url)) && classifyFormUrl(c.url ?? "").supported).length;
     for (const candidate of batch) {
@@ -256,14 +317,18 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
         // Claim first: a second overlapping pass must not resolve, store a URL or record over this one.
         if (!(await deps.claim(candidate.id, deps.now()))) continue;
         claimed.add(candidate.id);
-        const fixed = await employerRow(deps, candidate);
+        const { row: fixed, outcome } = await employerRow(deps, candidate);
         if (fixed) {
           resolved += 1;
           fromAggregator.add(fixed.id);
           rows.push(fixed);
         } else {
           dropped += 1;
-          await deps.record(candidate.id, { lane: "hand_off", reason: NO_LINK_REASON }, deps.now());
+          await deps.record(candidate.id, { lane: "hand_off", reason: `${NO_LINK_REASON} [${outcome}]` }, deps.now());
+          await deps.recordDropped?.(candidate.id, profile.id, outcome).catch((err: Error) => {
+            // allow-failopen: a lost drop count must not undo the recorded lane.
+            log.warn({ rowId: candidate.id, err: err.message }, "Aggregator drop could not be recorded");
+          });
         }
       } catch (err) {
         // allow-failopen: one row's DB error must not stop the pass; the row is released and retried next pass.
@@ -280,6 +345,8 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
         }
       }
     }
+    // The claim nulls a re-opened row's lane in the DB, so the in-memory copy still says hand_off here.
+    const reopenedBotCheck = new Set(rows.filter((r) => r.apply_lane === "hand_off").map((r) => r.id));
     for (const row of rows) {
       const needsBrowser = classifyFormUrl(row.url ?? "").supported;
       if (!claimed.has(row.id) && !(await deps.claim(row.id, deps.now()))) continue;
@@ -290,16 +357,21 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
       const blockSend = fromAggregator.has(row.id) && !resolvedAutoSendOn(env);
       const routedVerdict: LaneVerdict =
         blockSend && tailored.verdict.lane === "auto"
-          ? { lane: "auto", reason: `${tailored.verdict.reason}; not auto-sent: resolved from an aggregator` }
+          ? { lane: "auto", reason: `${tailored.verdict.reason}; ${HELD_RESOLVED_MARK}` }
           : tailored.verdict;
-      await deps.record(row.id, routedVerdict, deps.now());
-      const verdict = input.kind === "prepared" && !blockSend ? await maybeAutoSend(deps, env, row, profile.id, routedVerdict, input.summary) : routedVerdict;
+      // T-103: every hand_off written for a re-opened row (also an auto-send failure) keeps the once-only mark.
+      const rowDeps: ShadowDeps = reopenedBotCheck.has(row.id) ? { ...deps, record: (id, v, at) => deps.record(id, markRechecked(v), at) } : deps;
+      await rowDeps.record(row.id, routedVerdict, deps.now());
+      const verdict = input.kind === "prepared" && !blockSend ? await maybeAutoSend(rowDeps, env, row, profile.id, markRechecked(routedVerdict, reopenedBotCheck.has(row.id)), input.summary) : markRechecked(routedVerdict, reopenedBotCheck.has(row.id));
       routed.push({ company: row.company, title: row.title, profileId: profile.id, lane: verdict.lane, reason: verdict.reason, ...(ats ? { ats } : {}) });
     }
   }
   const aggregatorLine = resolved + dropped > 0 ? [`Aggregator rows: ${resolved} resolved to an employer form, ${dropped} left out (no employer link).`] : [];
   // With the evening batch on, its digest lists what waits for him, so a sweep message would only repeat it (T-32).
-  const messages = eveningDigestOn(env) ? formatShadowSummary(urgentShadowRows(routed)) : [...formatShadowSummary(routed), ...aggregatorLine];
+  const summary = eveningDigestOn(env) ? formatShadowSummary(urgentShadowRows(routed)) : formatShadowSummary(routed);
+  // All-zero (nothing to hand off or answer) is logged only, never sent (T-82).
+  const messages = summary === null ? [] : eveningDigestOn(env) ? summary : [...summary, ...aggregatorLine];
+  if (summary === null) log.info({ routed: routed.length }, "Shadow apply: nothing needs the founder, no Telegram summary");
   for (const message of messages) {
     try {
       await deps.send(message);

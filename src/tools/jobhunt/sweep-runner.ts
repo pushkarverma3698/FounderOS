@@ -21,11 +21,12 @@ import { childLogger } from "../../infra/logger.js";
 import { collectBoardTokens, flushBoardHarvest, startBoardHarvest } from "./board-harvest.js";
 import { sendToJobsChat } from "../../infra/telegram-send.js";
 import { esc } from "./telegram-format.js";
-import { DEFAULT_PROFILE_ID } from "./profile-config.js";
+import { DEFAULT_PROFILE_ID, getProfile } from "./profile-config.js";
 import type { DiscoveredBoard } from "./board-token.js";
 import { initialHeartbeat } from "./sweep-heartbeat.js";
 import { clearLaneHeartbeats, saveLaneHeartbeat } from "../../db/job-heartbeat-queries.js";
 import { summariseSweepFailures } from "./cost.js";
+import { APIFY_BACK_MESSAGE, APIFY_OFF_MESSAGE, recordApifyState } from "./apify-state.js";
 import { clearSweepFailure, recordSweepFailure, sweepFailureDue } from "./sweep-failure-notice.js";
 // The per-candidate half of the free sweep, split out 2026-09-08 for the
 // 400-line budget. `publishSheet` went with it because the free lane is its
@@ -90,6 +91,17 @@ export async function runJobIngestSweep(): Promise<void> {
     includeIndeed: true,
   });
   await logPaidRunCost(result.sweepId, startedAt, result.fetched);
+
+  // T-114: a rejected token is a state. One line when it turns off, one when it is back; never the
+  // daily "nothing was screened" alert for a 401 alone, since the board sweeps still screen.
+  const apifyChange = recordApifyState(result.apifyOff === true);
+  if (apifyChange === "went_off") await sendToJobsChat(APIFY_OFF_MESSAGE);
+  if (apifyChange === "came_back") await sendToJobsChat(APIFY_BACK_MESSAGE);
+  if (result.apifyOff && result.fetched === 0 && result.failures.length === 0) {
+    log.warn({ sweepId: result.sweepId }, "Apify off: token rejected; no Apify postings today");
+    clearSweepFailure();
+    return;
+  }
 
   if (result.fetched === 0 && result.failures.length > 0) {
     log.warn({ failures: result.failures }, "Daily job ingest failed on every source");
@@ -238,6 +250,13 @@ export async function runFreeSweep(): Promise<void> {
     return;
   }
 
+  if (sweep.workday) await (await import("./workday-coverage.js")).recordWorkdayCoverage(sweepId, sweep.workday);
+  if (sweep.platformHealth) {
+    // Board candidates only (aggregators merge in below), default profile: per-platform drop counts (T-93).
+    const drops = (await import("./platform-drops.js")).dropCountsByPlatform(sweep.candidates, new Date(), undefined, getProfile(DEFAULT_PROFILE_ID));
+    await (await import("./platform-health.js")).recordPlatformHealth(sweepId, sweep.platformHealth, drops);
+  }
+
   // AGGREGATOR SWEEP — runs AFTER the board sweep, merges results in. Fails
   // open: aggregator outages must never block the 1,297-board ATS sweep that
   // has always worked without them. Board token harvesting logged separately.
@@ -292,7 +311,7 @@ export async function runFreeSweep(): Promise<void> {
     // log line, whole tick gone. The suite missed it because its one test for
     // this property injected at the site already covered.
     try {
-      await runFreeSweepForProfile(profile, sweep);
+      await runFreeSweepForProfile(profile, sweep, sweepId);
     } catch (err) {
       log.error(
         { err: (err as Error).message, profile: profile.id },

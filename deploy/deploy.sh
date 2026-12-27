@@ -40,7 +40,14 @@ find .git -name '*.lock' -delete 2>/dev/null || true
 echo "==> Fetching $BRANCH"
 git fetch --quiet origin "$BRANCH"
 # Detached checkout avoids creating refs/heads/cursor/* (permission drift on VPS).
-git checkout --force --detach "origin/$BRANCH"
+if [ -n "${DEPLOY_REF:-}" ]; then
+  # Rollback (deploy.yml workflow_dispatch ref=<sha>): only a SHA already on main.
+  bash scripts/verify-deploy-ref.sh "$DEPLOY_REF" "origin/$BRANCH"
+  echo "==> ROLLBACK to $DEPLOY_REF"
+  git checkout --force --detach "$DEPLOY_REF"
+else
+  git checkout --force --detach "origin/$BRANCH"
+fi
 
 echo "==> Installing dependencies (frozen lockfile)"
 pnpm install --frozen-lockfile
@@ -51,10 +58,13 @@ pnpm lint
 echo "==> Building"
 pnpm build:all
 
-# The agy-login helper runs as the antigravity user and reads the built app; a deploy under a strict umask left dist/ 0700.
+# Other service users read the built app; a deploy under a strict umask left dist/ 0700.
 # Compiled output only (no secrets: .env is separate), and node_modules is already world-readable.
 # Only files this user owns: a few stale root-owned build files in dist/ are already readable and cannot be chmod'd.
 find dist -user "$(id -un)" -exec chmod a+rX {} +
+
+echo "==> Installing crontab block (watchdog + backup)"
+"$APP_DIR/deploy/install-crontab.sh"
 
 echo "==> Ensuring Postgres + Ollama are up"
 docker compose -f deploy/stack.compose.yml up -d

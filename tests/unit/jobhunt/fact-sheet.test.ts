@@ -32,6 +32,7 @@ const filled = profile({
     address_line: "1 Example Street",
     address_state: "Noord-Test",
     postal_code: "1234 AB",
+    dutch_level: "No",
     "skill_years.python": "5",
     "skill_years.node-js": "3",
     "skill_years.rust": "0",

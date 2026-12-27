@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-14
 **Status:** Accepted — binding on Claude, Antigravity, and any future executor
-**Supersedes:** nothing. Formalises what `docs/antigravity/ISSUE-DRIVEN-CONTRACT.md`,
+**Supersedes:** nothing. Formalises what `docs/process/ISSUE-DRIVEN-CONTRACT.md`,
 `BRANCHING-STRATEGY.md` and `CLAUDE_REVIEWER_INSTRUCTIONS.md` already describe in parts.
 
 ## Decision

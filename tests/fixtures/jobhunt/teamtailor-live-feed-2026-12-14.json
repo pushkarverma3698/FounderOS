@@ -1,0 +1,35 @@
+{
+ "version": "https://jsonfeed.org/version/1.1",
+ "title": "Adform",
+ "home_page_url": "https://adform.teamtailor.com/jobs",
+ "feed_url": "https://adform.teamtailor.com/jobs.json",
+ "items": [
+  {
+   "id": "9426b1e0-6646-421f-a542-b16dafae88e9",
+   "title": "Sales Manager",
+   "url": "https://adform.teamtailor.com/jobs/8873044-sales-manager",
+   "date_published": "2026-12-11T13:30:38+01:00",
+   "content_html": "<p>trimmed</p>",
+   "_jobposting": {
+    "@type": "JobPosting",
+    "title": "Sales Manager",
+    "hiringOrganization": {
+     "@type": "Organization",
+     "name": "Adform",
+     "sameAs": "https://careers.adform.com"
+    },
+    "jobLocation": [
+     {
+      "@type": "Place",
+      "address": {
+       "addressLocality": "Paris",
+       "addressCountry": "FR",
+       "addressRegion": null,
+       "@type": "PostalAddress"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

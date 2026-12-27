@@ -123,7 +123,7 @@ describe("deploy.sh — Ollama running check", () => {
   });
 });
 
-describe("deploy.sh: built app readable by the agy-login helper", () => {
+describe("deploy.sh: built app readable by other service users", () => {
   it("makes dist world-readable right after the build, before anything restarts", () => {
     const build = DEPLOY_SH.indexOf("pnpm build:all");
     const chmod = DEPLOY_SH.indexOf("find dist -user");

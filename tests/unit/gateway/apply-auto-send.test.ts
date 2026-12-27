@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobApplication } from "../../../src/db/schema.js";
 import type { FormPlanSummary } from "../../../src/tools/jobhunt/form-filled.js";
+import { LOCK_BUSY_SKIP_DETAIL } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 
 vi.mock("../../../src/infra/logger.js", () => ({
   logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }) },
@@ -82,7 +83,7 @@ describe("runAutoSend", () => {
   it("skips a row another run holds the lock on", async () => {
     const release = tryLockApply("r1", Date.now(), "submit");
     const { d } = deps();
-    expect(await runAutoSend(row, "p1", clean, d)).toMatchObject({ kind: "skipped" });
+    expect(await runAutoSend(row, "p1", clean, d)).toEqual({ kind: "skipped", detail: LOCK_BUSY_SKIP_DETAIL });
     expect(d.reserve).not.toHaveBeenCalled();
     release?.();
   });
@@ -95,7 +96,7 @@ describe("runAutoSend", () => {
   });
   it("records and reports a crash after the attempt, and does not rethrow", async () => {
     const { d, texts } = deps({ submit: vi.fn(async () => { throw new Error("browser died"); }) });
-    expect(await runAutoSend(row, "p1", clean, d)).toMatchObject({ kind: "sent", result: "failed" });
+    expect(await runAutoSend(row, "p1", clean, d)).toMatchObject({ kind: "sent", result: "unconfirmed" });
     expect(d.record).toHaveBeenCalledWith("r1", "p1", "error", "browser died");
     expect(texts.at(-1)).toContain("crashed");
   });
@@ -103,5 +104,11 @@ describe("runAutoSend", () => {
     const { d, texts } = deps({ submit: vi.fn(async () => ({ kind: "refused" as const, toast: "Already applied" })) });
     expect(await runAutoSend(row, "p1", clean, d)).toMatchObject({ kind: "sent", result: "refused" });
     expect(texts.at(-1)).toContain("refused before sending");
+  });
+  it("T-57: a failed send says it moved to hand-off, in one line", async () => {
+    const { d, texts } = deps({ submit: vi.fn(async () => ({ kind: "failed" as const, row: full, detail: "the Submit button is disabled" })) });
+    expect(await runAutoSend(row, "p1", clean, d)).toMatchObject({ kind: "sent", result: "failed" });
+    expect(texts.at(-1)).toContain("hand-off");
+    expect(texts.at(-1)).toContain("the Submit button is disabled");
   });
 });

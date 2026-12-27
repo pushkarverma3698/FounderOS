@@ -93,7 +93,11 @@ async function realDeps(): Promise<EveningDeps> {
       const { loadScoreboardInput } = await import("../db/apply-scoreboard-queries.js");
       const { start, end } = dayWindow(now, EVENING_TIME_ZONE);
       const board = countScoreboard(await loadScoreboardInput(profileId, start, end, now));
-      return isEmptyScoreboard(board) ? [] : formatScoreboard(name, board);
+      if (isEmptyScoreboard(board)) return [];
+      const { getLastMacBeat } = await import("../db/mac-worker-queries.js");
+      const { heartbeatLine } = await import("../tools/jobhunt/mac-offline-alert.js");
+      const msgs = formatScoreboard(name, board);
+      return [...msgs.slice(0, -1), `${msgs[msgs.length - 1]}\n${heartbeatLine(await getLastMacBeat(), now)}`];
     },
     queue: {
       rows: listQueueLaneRows,

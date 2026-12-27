@@ -1,5 +1,7 @@
 # 2026-10-10 — OpenDots team v2: handoff (silent cut-offs, phone token)
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 Brief for a fresh session. The session that wrote it compacted 4 times (the rule is stop after 2). Plan approved
 by the founder 10-10 ~14:25Z. Branch `claude/chore-opendots-migration`, draft PR #1120 → `beta`. Read this file
 and `deploy/opendots/README.md`; nothing else is needed.

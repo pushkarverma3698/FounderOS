@@ -248,11 +248,10 @@ else
 fi
 
 # --- 7. daemons (optional: only the coding pipeline needs them) ----------------------------------------
-# sync-daemons.sh installs the dispatch daemons and the job/login sockets. Its units run as the users
-# founderos and antigravity (the unprivileged user that runs the agy CLI), so both must exist. Failure here
+# sync-daemons.sh installs the dispatch daemons and the job/login sockets. Its units run as the
+# founderos user. Failure here
 # is reported but does not undo the bot: the core install is already healthy.
 log "Daemons (deploy/sync-daemons.sh)"
-id antigravity >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin antigravity
 if [ "$HAVE_SYSTEMD" = 1 ]; then
   if HOME="$SERVICE_HOME" SYNC_DAEMONS_DEST="$SERVICE_HOME/bin" SYNC_DAEMONS_UNIT_DEST=/etc/systemd/system SYNC_DAEMONS_SUDO= \
       bash "$DIR/deploy/sync-daemons.sh"; then

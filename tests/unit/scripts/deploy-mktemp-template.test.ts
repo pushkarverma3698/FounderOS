@@ -2,10 +2,10 @@
  * Every mktemp template under deploy/ ends in its X's.
  * ====================================================
  * GNU mktemp (the VPS, CI) randomises `XXXXXX` even with a suffix after it. BSD mktemp (macOS) only randomises
- * TRAILING X's: `mktemp /tmp/agy-run-XXXXXX.jsonl` creates the literal file /tmp/agy-run-XXXXXX.jsonl. Two runs at
+ * TRAILING X's: `mktemp /tmp/job-run-XXXXXX.jsonl` creates the literal file /tmp/job-run-XXXXXX.jsonl. Two runs at
  * once then share one path, and the second fails with "mkstemp failed: File exists". That is how `pnpm gate` lost
  * ~112 agent-dispatch / pr-brain tests on the founder's Mac while CI stayed green: concurrent sandboxes collided on
- * the literal file, the losing tick got an empty path, and its fake agy never ran.
+ * the literal file, the losing tick got an empty path, and its fake executor never ran.
  *
  * A static check, so it fails on Linux too: the bug is invisible there at run time.
  */
@@ -41,7 +41,7 @@ function suffixedTemplates(path: string, text: string): string[] {
 
 describe("mktemp templates under deploy/", () => {
   it("the detector flags a suffix after the X's and passes trailing X's", () => {
-    expect(suffixedTemplates("x", 'raw="$(mktemp /tmp/agy-run-XXXXXX.jsonl)"')).toHaveLength(1);
+    expect(suffixedTemplates("x", 'raw="$(mktemp /tmp/job-run-XXXXXX.jsonl)"')).toHaveLength(1);
     expect(suffixedTemplates("x", 'raw="$(mktemp /tmp/claude-run-XXXXXX)"')).toEqual([]);
     expect(suffixedTemplates("x", 'tmp="$(mktemp -d /tmp/pass-p-XXXXXX)" || return 0')).toEqual([]);
   });

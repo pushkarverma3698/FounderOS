@@ -19,6 +19,7 @@ import type { JobApplication } from "../db/schema.js";
 import { childLogger } from "../infra/logger.js";
 import { jobsChatId, sendMessageTo, sendPhoto } from "../infra/telegram-send.js";
 import { letterIsRequired } from "../tools/jobhunt/auto-send-rules.js";
+import { LOCK_BUSY_SKIP_DETAIL } from "../tools/jobhunt/shadow-apply-report.js";
 import type { FormPlanSummary } from "../tools/jobhunt/form-filled.js";
 import { getProfile } from "../tools/jobhunt/profile-config.js";
 import { artifactDirForChat, resolveCoverLetter } from "./apply-material.js";
@@ -37,7 +38,7 @@ export interface AutoSendDeps {
   readonly chatId: () => string;
   readonly loadRow: (id: string, profileId: string) => Promise<JobApplication | null>;
   readonly letter: (row: JobApplication, profileId: string, chatId: string) => Promise<{ readonly ok: boolean; readonly reason?: string }>;
-  readonly reserve: (row: { id: string; company: string; title: string }, profileId: string) => Promise<boolean>;
+  readonly reserve: (row: { id: string; company: string; title: string; url?: string | null }, profileId: string) => Promise<boolean>;
   readonly submit: typeof runSubmit;
   readonly record: (rowId: string, profileId: string, result: string, detail: string) => Promise<void>;
   readonly text: (chatId: string, html: string, keyboard?: InlineKeyboard) => Promise<void>;
@@ -80,7 +81,7 @@ export async function runAutoSend(
   deps: AutoSendDeps = realAutoSendDeps(),
 ): Promise<AutoSendOutcome> {
   const release = tryLockApply(row.id, Date.now(), "submit");
-  if (!release) return { kind: "skipped", detail: "the row is being filled or sent already" };
+  if (!release) return { kind: "skipped", detail: LOCK_BUSY_SKIP_DETAIL };
   const chatId = deps.chatId();
   try {
     const full = await deps.loadRow(row.id, profileId);
@@ -106,10 +107,15 @@ export async function runAutoSend(
       log.error({ rowId: row.id, err: message }, "Auto-send crashed after the attempt was recorded");
       await deps.record(row.id, profileId, "error", message);
       await deps.text(chatId, `🤖 <b>Auto-send crashed</b> for ${safeHtml(full.company)} (${safeHtml(full.title)}): ${safeHtml(message)}. Not retried; check your email before applying by hand.`);
-      return { kind: "sent", result: "failed", detail: message };
+      // A crash may have come after the click, so it is "unconfirmed" (stays on the auto lane, never repeated), not "failed".
+      return { kind: "sent", result: "unconfirmed", detail: message };
     }
     const detail = detailOf(result);
     await deps.record(row.id, profileId, result.kind, detail);
+    if (result.kind === "failed") {
+      await deps.text(chatId, `🤖 <b>Auto-send failed</b> for ${safeHtml(full.company)}, ${safeHtml(full.title)}: ${safeHtml(detail)}. Nothing was sent; moved to hand-off for you to apply by hand.`);
+      return { kind: "sent", result: result.kind, detail };
+    }
     await deps.text(chatId, `🤖 <b>Auto-sent</b> — ${safeHtml(full.company)}, ${safeHtml(full.title)}: ${RESULT_LABEL[result.kind]}. ${safeHtml(detail)}`);
     return { kind: "sent", result: result.kind, detail };
   } finally {

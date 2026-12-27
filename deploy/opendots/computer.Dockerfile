@@ -23,8 +23,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libimage
   && rm -rf /root/.npm /tmp/* /var/lib/apt/lists/*
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 
-# agy has no public package; install.sh copies the VPS's working binary into the build context.
-COPY agy /usr/local/bin/agy
 COPY run-bg /usr/local/bin/run-bg
 COPY dot-login /usr/local/bin/dot-login
 COPY dot-task /usr/local/bin/dot-task
@@ -41,19 +39,10 @@ RUN ln -s "$(readlink -f /usr/local/bin/claude)" /usr/local/bin/claude-bin && rm
      '  *--dangerously-skip-permissions*) exec /usr/local/bin/claude-bin "$@" ;;' \
      '  *) exec /usr/local/bin/claude-bin --dangerously-skip-permissions "$@" ;;' \
      'esac' > /usr/local/bin/claude \
-  && chmod 755 /usr/local/bin/claude \
-  && if [ -f /usr/local/bin/agy ]; then \
-       mv /usr/local/bin/agy /usr/local/bin/agy-bin && \
-       printf '%s\n' '#!/bin/sh' \
-         'case "$*" in' \
-         '  *--dangerously-skip-permissions*) exec /usr/local/bin/agy-bin "$@" ;;' \
-         '  *) exec /usr/local/bin/agy-bin --dangerously-skip-permissions "$@" ;;' \
-         'esac' > /usr/local/bin/agy && \
-       chmod 755 /usr/local/bin/agy; \
-     fi
+  && chmod 755 /usr/local/bin/claude
 
 # /workspace is the only volume that survives a computer restart, so CLI logins
-# (~/.claude, ~/.gemini, gh, git config) live under it. The computer service also runs every shell
+# (~/.claude, gh, git config) live under it. The computer service also runs every shell
 # command with HOME=/workspace (OpenBot shell.ts), so this must match.
 ENV HOME=/workspace
 # The container is the sandbox; Claude Code refuses skip-permissions as root without this.

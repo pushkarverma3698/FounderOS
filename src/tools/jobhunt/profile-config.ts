@@ -194,6 +194,16 @@ export const PUSHKAR_PROFILE: JobSearchProfile = {
       titles: ["AI Engineer:*", "AI Developer:*", "Machine Learning Engineer:*", "LLM Engineer:*", "MLOps Engineer:*", "GenAI:*"],
       classifyTerms: ["ai engineer", "ml engineer", "machine learning engineer", "llm engineer", "genai", "prompt engineer", "ai developer"],
     },
+    // Added for T-7. Pass 1 of classifyTrack reads this entry, so these titles stop
+    // falling through to the backend generic fallback. Its CV is
+    // PERSONAL_CV_DIR/fde/cv.md; until that file exists cvPathsForTrack falls back
+    // to the master CV (never to another track's CV).
+    fde: {
+      id: "fde",
+      name: "Forward Deployed Engineer",
+      titles: [], // no paid sweep query: a new billed actor run per pool is the founder's call
+      classifyTerms: ["forward deployed engineer", "forward deployed architect", "forward deployed software engineer", "forward-deployed engineer", "fde"],
+    },
     fullstack: {
       id: "fullstack",
       name: "Full Stack Engineer",
@@ -214,7 +224,7 @@ export const PUSHKAR_PROFILE: JobSearchProfile = {
     },
   },
 
-  trackPriority: ["ai", "fullstack", "backend", "frontend"],
+  trackPriority: ["ai", "fde", "fullstack", "backend", "frontend"],
   skillsDictionaryName: "tech",
 };
 

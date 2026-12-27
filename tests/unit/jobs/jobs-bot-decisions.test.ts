@@ -28,7 +28,7 @@ registerJobsHandlers(
 );
 
 let dir: string;
-let api: { sendMessage: ReturnType<typeof vi.fn>; editMessageText: ReturnType<typeof vi.fn> };
+let api: { sendMessage: ReturnType<typeof vi.fn>; editMessageText: ReturnType<typeof vi.fn>; deleteMessage: ReturnType<typeof vi.fn> };
 const writeFeed = (over: object = {}): void =>
   writeFileSync(join(dir, "feed.json"), JSON.stringify({ generatedAt: NOON_IST, readProjects: ["founderos-jobs"], cards: [CARD], results: {}, ...over }));
 const taps = (): Record<string, unknown>[] =>
@@ -48,7 +48,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "decisions-"));
   process.env["DECISIONS_DIR"] = dir;
   let mid = 100;
-  api = { sendMessage: vi.fn(async () => ({ message_id: ++mid })), editMessageText: vi.fn(async () => true) };
+  api = { sendMessage: vi.fn(async () => ({ message_id: ++mid })), editMessageText: vi.fn(async () => true), deleteMessage: vi.fn(async () => true) };
 });
 afterEach(() => {
   delete process.env["DECISIONS_DIR"];
@@ -64,7 +64,7 @@ describe("decision cards", () => {
     const [chat, text, opts] = api.sendMessage.mock.calls[0]!;
     expect(chat).toBe(String(OWNER));
     expect(text).toContain("May I rename it?");
-    expect(opts).toMatchObject({ parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ callback_data: `dq:${ID}:yes` }], [{ callback_data: `dq:${ID}:later` }]] } });
+    expect(opts).toMatchObject({ parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ callback_data: `dq:${ID}:yes` }], [{ callback_data: `dq:${ID}:own` }], [{ callback_data: `dq:${ID}:later` }]] } });
   });
 
   it("does nothing when the worker has not made the folder or the feed", async () => {
@@ -117,12 +117,110 @@ describe("decision cards", () => {
     expect(c.reply).not.toHaveBeenCalled();
   });
 
+  it("My own answer asks him to type it, and the typed reply is the answer (T-177)", async () => {
+    writeFeed();
+    await sync();
+    const c = tapCtx(`dq:${ID}:own`);
+    await tap(c);
+    expect(taps()).toEqual([]);
+    expect(c.answerCallbackQuery).toHaveBeenCalledWith({ text: "Type your answer below." });
+    const [chat, prompt, opts] = api.sendMessage.mock.calls[1]!;
+    expect(chat).toBe(String(OWNER));
+    expect(prompt).toContain("May I rename it?");
+    expect(opts).toMatchObject({ reply_markup: { force_reply: true } });
+    await handlers.get("message:text")!(replyCtx("Call it jobhunt", 102));
+    expect(taps()).toEqual([expect.objectContaining({ cardId: ID, key: null, note: "Call it jobhunt" })]);
+  });
+
+  it("a typed key or password is never saved, and his message is deleted (T-177)", async () => {
+    writeFeed();
+    await sync();
+    const c = replyCtx("apify_api_Xy12AbCdEfGhIjKlMnOpQrStUv", 101);
+    await handlers.get("message:text")!(c);
+    expect(taps()).toEqual([]);
+    expect(api.deleteMessage).toHaveBeenCalledWith(String(OWNER), 41);
+    expect(c.reply).toHaveBeenCalledWith(expect.stringContaining("Not saved"));
+    expect(cards()[ID]!.status).toBe("open");
+  });
+
+  it("an open card sent with the old buttons is sent again with the new ones, and the old copy goes (T-177)", async () => {
+    writeFeed();
+    writeFileSync(join(dir, "cards.json"), JSON.stringify({ [ID]: { mid: 55, card: CARD, status: "open", at: NOON_IST } }));
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+    expect(api.sendMessage.mock.calls[0]![2]).toMatchObject({ reply_markup: { inline_keyboard: [[{ callback_data: `dq:${ID}:yes` }], [{ callback_data: `dq:${ID}:own` }], [{ callback_data: `dq:${ID}:later` }]] } });
+    expect(api.deleteMessage).toHaveBeenCalledWith(String(OWNER), 55);
+    expect(cards()[ID]).toMatchObject({ mid: 101, status: "open", kb: 2 });
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);   // once
+  });
+
   it("Not now writes no tap and asks again the next day", async () => {
     writeFeed();
     await sync();
     await tap(tapCtx(`dq:${ID}:later`));
     expect(taps()).toEqual([]);
     expect(cards()[ID]!.status).toBe("later");
+  });
+
+  it("sentAt stays the first ask through Not now, the second ask and the close (T-188)", async () => {
+    const sentAt = (): unknown => (cards()[ID] as unknown as { sentAt?: number }).sentAt;
+    const nextDay = NOON_IST + 25 * 3_600_000;
+    writeFeed();
+    await sync();
+    expect(sentAt()).toBe(NOON_IST);
+    const state = JSON.parse(readFileSync(join(dir, "cards.json"), "utf8")) as Record<string, object>;
+    writeFileSync(join(dir, "cards.json"), JSON.stringify({ [ID]: { ...state[ID], status: "later", at: NOON_IST } }));
+    writeFeed({ generatedAt: nextDay });
+    await sync(nextDay);
+    expect(api.sendMessage).toHaveBeenCalledTimes(2);
+    expect(sentAt()).toBe(NOON_IST);
+    await tap(tapCtx(`dq:${ID}:yes`));
+    writeFeed({ generatedAt: nextDay, cards: [], results: { [String(taps()[0]!["tapId"])]: { ok: true, text: "Saved." } } });
+    await sync(nextDay);
+    expect(cards()[ID]!.status).toBe("closed");
+    expect(sentAt()).toBe(NOON_IST);
+  });
+
+  it("an urgent card in the feed is sent although five cards are open (T-179)", async () => {
+    const others = Array.from({ length: 6 }, (_, n) => ({ ...CARD, id: `${n}`.repeat(10) }));
+    writeFeed({ cards: others });
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(5);
+    writeFeed({ cards: [{ ...CARD, question: "Pay the bill.", urgent: true }, ...others] });
+    await sync();
+    expect(api.sendMessage).toHaveBeenCalledTimes(6);
+    expect(api.sendMessage.mock.calls[5]![1]).toContain("Pay the bill.");
+  });
+
+  it("Show my cards sends every waiting card again, oldest first, and the new copies answer (T-180)", async () => {
+    const other = { ...CARD, id: "b".repeat(10), question: "May I delete it?" };
+    writeFeed();
+    await sync();
+    writeFeed({ cards: [CARD, other] });
+    await sync(NOON_IST + 60_000);
+    await tap(tapCtx(`dq:${ID}:later`));
+    const c = tapCtx("dq:show");
+    await tap(c);
+    expect(c.answerCallbackQuery).toHaveBeenCalledWith({ text: "Your cards are below." });
+    expect(api.sendMessage.mock.calls.slice(2).map((m) => String(m[1]).includes("rename"))).toEqual([true, false]);
+    expect(api.deleteMessage.mock.calls.map((m) => m[1])).toEqual([101, 102]);
+    expect([cards()[ID]!.status, cards()[ID]!.mid, cards()[other.id]!.mid]).toEqual(["open", 103, 104]);
+    await tap(tapCtx(`dq:${ID}:yes`));
+    expect(taps()).toHaveLength(1);
+    const again = tapCtx("dq:show");
+    await tap(again);
+    expect(api.sendMessage).toHaveBeenCalledTimes(5);
+  });
+
+  it("Show my cards says when nothing waits, and works for nobody else (T-180)", async () => {
+    const c = tapCtx("dq:show");
+    await tap(c);
+    expect(c.answerCallbackQuery).toHaveBeenCalledWith({ text: "Nothing waits for you." });
+    writeFeed();
+    await sync();
+    await tap(tapCtx("dq:show", 777, { id: 777, type: "private" }));
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it("says so when the tap cannot be written, and the card stays open", async () => {

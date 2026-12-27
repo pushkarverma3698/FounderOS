@@ -45,15 +45,21 @@ describe("scheduler", () => {
 
     expect(JOBS_CRONS.map((c) => c.name)).toEqual([
       "free-sweep",
+      "tailor-sweep",
       "follow-up",
       "pipeline-digest",
       "funding-grower",
       "import-boards-reminder",
       "paid-sweep",
       "apply-evening-batch",
+      "workday-coverage",
+      "dead-board-report",
+      "sponsor-register-refresh",
+      "liveness-sweep",
+      "mac-offline-alert",
       "findings",
     ]);
-    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "0 10 1 * *", "30 18 * * *", "0 19 * * *", "30 9 * * *"]);
+    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "20 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "0 10 1 * *", "30 18 * * *", "0 19 * * *", "35 9 * * *", "15 10 * * 1", "0 3 2 * *", "20 */4 * * *", "*/30 * * * *", "30 9 * * *"]);
     expect(registered.at(-1)?.tz).toBeTruthy(); // findings run in the founder's timezone
   });
 });

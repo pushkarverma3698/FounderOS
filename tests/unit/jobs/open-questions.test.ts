@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectOpenQuestions, summaryLine, type QuestionSource } from "../../../src/tools/jobhunt/open-questions.js";
+import { collectOpenQuestions, isSensitiveQuestion, summaryLine, type QuestionSource } from "../../../src/tools/jobhunt/open-questions.js";
 
 const src = (rowId: string, company: string, label: string, extra: Partial<QuestionSource> = {}): QuestionSource => ({ rowId, company, label, ...extra });
 const none = () => false;
@@ -61,6 +61,37 @@ describe("collectOpenQuestions", () => {
     );
     expect(r.questions).toEqual([]);
     expect(r.blockedRoles).toBe(0);
+  });
+
+  it("drops already-answered profile fields so /questions does not nag after /profile is set", () => {
+    const r = collectOpenQuestions(
+      [
+        src("1", "Acme", "Do you need Visa sponsorship from your employer in order to move to the Netherlands?"),
+        src("2", "Birch", "Do you have EU citizenship?"),
+        src("3", "Cedar", "Gender"),
+      ],
+      (label) => label !== "Gender",
+    );
+    expect(r.questions).toEqual([]);
+    expect(r.profileFields.map((q) => q.label)).toEqual(["Gender"]);
+  });
+
+  it("keeps unanswered required consent checkboxes (e.g. Data Consent in a snapshot) visible while skipping bare 'I agree' checkboxes", () => {
+    const r = collectOpenQuestions(
+      [
+        src("1", "Manychat", "Data Consent", { fieldType: "checkbox", options: ["Data Consent"] }),
+        src("2", "ClanX", "Data Consent"),
+        src("3", "Acme", "I agree", { fieldType: "checkbox" }),
+      ],
+      none,
+    );
+    expect(r.questions).toEqual([{ label: "Data Consent", key: "data consent", roles: 2, template: false }]);
+    expect(r.blockedRoles).toBe(2);
+  });
+
+  it("T-123 review: treats EU citizenship as answerable via /questions, while visa sponsorship stays /profile-only", () => {
+    expect(isSensitiveQuestion("Do you have EU citizenship?")).toBe(false);
+    expect(isSensitiveQuestion("Do you need Visa sponsorship from your employer in order to move to the Netherlands?")).toBe(true);
   });
 
   it("is empty for no sources", () => {

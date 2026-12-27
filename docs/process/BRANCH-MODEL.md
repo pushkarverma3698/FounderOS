@@ -39,7 +39,7 @@ feat/*           ●─●   ●─●                       short-lived, cut fr
 4. **Promotion**: when `beta` is green, build `chore/promote-<slug>` from `origin/main` plus
    `git merge origin/beta`, open a PR to `main`, and merge it with `gh pr merge --merge` (never
    `--squash`: squash strands the `main → beta` sync) once CI is green → CD deploys.
-5. **Claude may merge the promotion; implementers do not.** Antigravity, Codex and Gemini open
+5. **Claude may merge the promotion; implementers do not.** Codex, Cursor and other builders open
    draft PRs to `beta` only.
 
 ## Per-feature workflow

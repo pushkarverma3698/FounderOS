@@ -44,7 +44,7 @@ import { findSlop } from "./slop-rules.js";
 import { getProfile, type JobSearchProfile } from "./profile-config.js";
 import { verifyCvClaims } from "./cv-claim-guard.js";
 import { composeCv, splitCv } from "./cv-compose.js";
-import { describeClaimViolations } from "./cv-claim-summary.js";
+import { bannedWordsNote, describeClaimViolations } from "./cv-claim-summary.js";
 import { reorderForPosting } from "./cv-reorder.js";
 import { loadTrackCvs, pickClosestTrack } from "./track-pick.js";
 
@@ -313,7 +313,7 @@ Output the corrected summary paragraph only.`,
 
 Remove every one of the following from your summary:
 
-${claimCheck.violations.map((v) => `- ${v.kind}: "${v.claim}"`).join("\n")}
+${claimCheck.violations.map((v) => `- ${v.kind}: "${v.claim}"${bannedWordsNote(v, summary)}`).join("\n")}
 
 Where a removal leaves a gap, close it with something the BASE CV already states. Do not substitute a different technology that is also missing from the permitted vocabulary.
 

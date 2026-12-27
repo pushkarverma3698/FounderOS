@@ -21,6 +21,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApplyProfile } from "../../../src/tools/jobhunt/apply-profile.js";
+import { canLaunchBrowser } from "../../helpers/browser.js";
 import {
   parseDossierMarkdown,
   readCandidateDossier,
@@ -167,7 +168,7 @@ describe("form-scraper & form-runner end-to-end with Playwright Chromium", () =>
     expect(classifyFormUrl("https://acme.wd5.myworkdayjobs.com/en-US/careers/job/123").supported).toBe(false);
   });
 
-  it("fills known fields, flags unknown required question, learns answer into dossier, and submits end-to-end", async () => {
+  it.skipIf(!canLaunchBrowser)("fills known fields, flags unknown required question, learns answer into dossier, and submits end-to-end", async () => {
     const parsed = parseApplyProfile(await fs.readFile(process.env["APPLY_PROFILE_PATH"]!, "utf8"));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -239,7 +240,7 @@ describe("form-scraper & form-runner end-to-end with Playwright Chromium", () =>
     expect(submitted.afterScreenshotPng.length).toBeGreaterThan(1000);
   }, E2E_TIMEOUT_MS);
 
-  it("holds the page when Submit leads to an emailed-code step, then confirms after the founder's code", async () => {
+  it.skipIf(!canLaunchBrowser)("holds the page when Submit leads to an emailed-code step, then confirms after the founder's code", async () => {
     const reloaded = parseApplyProfile(await fs.readFile(process.env["APPLY_PROFILE_PATH"]!, "utf8"));
     expect(reloaded.ok).toBe(true);
     if (!reloaded.ok) return;

@@ -11,5 +11,9 @@ const PROGRESS_LABELS = [/^On it: /, /^Step \d+ of \d+: /, /^All \d+ steps? done
 
 export function isProgressChatter(text: string): boolean {
   const t = text.trimStart();
-  return t.length === 0 || TRANSIENT_PREFIXES.some((p) => t.startsWith(p)) || PROGRESS_LABELS.some((re) => re.test(t));
+  if (t.length === 0) return true;
+  // Placeholders are one short line. A multi-line message that merely opens with one of
+  // these emoji (the 📋 jobs digest, T-81) is the answer, not chatter.
+  const oneLine = !t.trimEnd().includes("\n");
+  return (oneLine && TRANSIENT_PREFIXES.some((p) => t.startsWith(p))) || PROGRESS_LABELS.some((re) => re.test(t));
 }

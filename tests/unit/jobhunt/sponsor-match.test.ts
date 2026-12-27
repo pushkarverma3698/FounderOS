@@ -96,8 +96,10 @@ describe("matchSponsor", () => {
   });
 
   it("returns 'uncertain' for a plausible partial rather than guessing", () => {
-    // "ASML" alone is a real prefix of a registered entity — a human should check
-    const r = matchSponsor("ASML", index);
+    // "ASML" is a prefix of two registered entities — a human should check which
+    // (a lone "<brand> Netherlands B.V." entry is a sponsor since T-62).
+    const two: SponsorIndex = new Map([...index, ["asml holding", "ASML Holding N.V."]]);
+    const r = matchSponsor("ASML", two);
     expect(r.verdict).toBe("uncertain");
     expect(r.candidates).toContain("ASML Netherlands B.V.");
   });
@@ -159,5 +161,78 @@ describe("matchSponsor — category words versus identities", () => {
     const r = matchSponsor("Fnordling Systems Alpha", categoryIndex);
     expect(r.verdict).toBe("uncertain");
     expect(r.candidates).toContain("Systems alpha B.V.");
+  });
+});
+
+/** T-101: run-together and country-suffixed names of real recognised sponsors. */
+describe("matchSponsor — run-together and country-suffixed names", () => {
+  const real: SponsorIndex = new Map([
+    ["picnic international", "Picnic International B.V."],
+    ["picnic technologies", "Picnic Technologies B.V."],
+    ["schuberg philis", "Schuberg Philis B.V."],
+    ["deloitte accountancy advies", "Deloitte Accountancy & Advies B.V."],
+    ["deloitte accountants", "Deloitte Accountants"],
+    ["deloitte consultative services", "Deloitte Consultative Services B.V."],
+    ["deloitte group support center", "Deloitte Group Support Center B.V."],
+    ["deloitte tax legal", "Deloitte Tax & Legal B.V."],
+    ["intel 471", "Intel 471 B.V."],
+    ["intel finance", "Intel Finance B.V."],
+    ["asml netherlands", "ASML Netherlands B.V."],
+    ["asml holding", "ASML Holding N.V."],
+  ]);
+
+  it("matches 'Schubergphilis' and a single-entity 'Teampicnic'", () => {
+    expect(matchSponsor("Schubergphilis", real)).toMatchObject({
+      verdict: "sponsor",
+      registered_name: "Schuberg Philis B.V.",
+    });
+    const single: SponsorIndex = new Map([["picnic international", "Picnic International B.V."]]);
+    expect(matchSponsor("Teampicnic", single)).toMatchObject({
+      verdict: "sponsor",
+      registered_name: "Picnic International B.V.",
+    });
+  });
+
+  // T-106 decision: a brand family resolves only with one entity (or identical
+  // identity tokens beyond the brand). Deloitte's entities differ, so the ad
+  // "Deloitte Netherlands" cannot be pinned to one and goes to a human with the
+  // family as candidates. This reverses T-101's "Deloitte Netherlands" -> sponsor.
+  it("sends 'Deloitte Netherlands' and 'Teampicnic' to a human with the family as candidates", () => {
+    const d = matchSponsor("Deloitte Netherlands", real);
+    expect(d.verdict).toBe("uncertain");
+    expect(d.candidates).toContain("Deloitte Accountants");
+    expect(d.candidates).toHaveLength(5);
+    const p = matchSponsor("Teampicnic", real);
+    expect(p.verdict).toBe("uncertain");
+    expect(p.candidates).toEqual(["Picnic International B.V.", "Picnic Technologies B.V."]);
+  });
+
+  it("does not pick one of several unrelated entities sharing a first word", () => {
+    const nova: SponsorIndex = new Map([
+      ["nova cleaning", "Nova Cleaning B.V."],
+      ["nova foods", "Nova Foods B.V."],
+    ]);
+    const r = matchSponsor("Nova Netherlands", nova);
+    expect(r.verdict).toBe("uncertain");
+    expect(r.registered_name).toBeUndefined();
+    expect(r.candidates).toEqual(["Nova Cleaning B.V.", "Nova Foods B.V."]);
+  });
+
+  it("keeps a bare multi-entity brand, or a brand with a digit entity, with a human", () => {
+    expect(matchSponsor("ASML", real).verdict).toBe("uncertain");
+    expect(matchSponsor("Intel Netherlands", real).verdict).not.toBe("sponsor");
+  });
+
+  it("returns no match for 20 real non-sponsor names", () => {
+    const names = [
+      "Miro", "Teamleader", "Teamviewer", "Picnicware", "Philis Consulting", "Schuberg Group",
+      "Deloitte Consulting Fake", "Deloitt", "Netherlands Railways Fan Club", "Spotify", "Canva",
+      "Figma", "Notion", "Linear", "Vercel", "Stripe Netherlands", "Revolut", "Monzo", "Wise",
+      "Teamwork Netherlands",
+    ];
+    expect(names).toHaveLength(20);
+    for (const name of names) {
+      expect(matchSponsor(name, real).verdict, name).not.toBe("sponsor");
+    }
   });
 });

@@ -1,5 +1,7 @@
 # 2026-10-12: OpenDots runs a multi-part task as stacked PRs
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## Outcome
 A multi-part task now runs to the end with no founder step until the merges. Before, part two stalled because
 its code was only in part one's unmerged PR (sandbox issues 35-39, PR 40). PR: FounderOS 1142 (draft, to beta).

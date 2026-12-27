@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# dot-login: sign the Engineer's computer in and out of claude, agy and gh from the chat.
+# dot-login: sign the Engineer's computer in and out of claude and gh from the chat.
 #   dot-login status
-#   dot-login <claude|agy|gh> start [email]     print a sign-in link (gh: a one-time code for github.com/login/device)
-#   dot-login <claude|agy> finish <code|url>    the code the sign-in page showed, or that page's whole URL
+#   dot-login <claude|gh> start [email]     print a sign-in link (gh: a one-time code for github.com/login/device)
+#   dot-login <claude> finish <code|url>    the code the sign-in page showed, or that page's whole URL
 #   dot-login gh finish                         once the code was approved on GitHub
-#   dot-login <claude|agy|gh> logout
+#   dot-login <claude|gh> logout
 # Each login waits in a tmux session (login-<tool>) between chat turns, because a shell command is cut at 70 s.
 # A new login is proved with a real call before it replaces the old one. Tokens are never printed.
 set -uo pipefail
 W=${HOME:-/workspace} # the Dot shell sets HOME=/workspace
 T=$W/tmp/login
 CLAUDE_TOKEN=$W/.claude-token
-AGY_TOKEN=.gemini/antigravity-cli/antigravity-oauth-token
 mkdir -p "$T" && chmod 700 "$T"
 
 die() { echo "$*" >&2; exit 1; }
@@ -37,17 +36,15 @@ claude_ok() { # [token]: one real call; with no token it uses the stored one
   (cd "$W/tmp" && CLAUDE_CODE_OAUTH_TOKEN=${1:-} timeout 40 claude -p "reply with the single word ok" --max-turns 1 </dev/null 2>&1) |
     tail -1 | grep -qi '^ok'
 }
-agy_ok() { (cd "$W/tmp" && HOME=${1:-$W} timeout 30 agy models </dev/null >/dev/null 2>&1); }
 gh_user() { gh api user -q .login 2>/dev/null; }
 
 status() {
   local d=""
   [[ -s $CLAUDE_TOKEN ]] && d=" (token saved $(sed -n 2p "$CLAUDE_TOKEN"))"
   if claude_ok; then echo "claude: logged in$d, test call answered"; else echo "claude: NOT logged in$d"; fi
-  if agy_ok; then echo "agy:    logged in, agy models answered"; else echo "agy:    NOT logged in"; fi
   local u; u=$(gh_user)
   if [[ -n $u ]]; then echo "gh:     logged in as $u"; else echo "gh:     NOT logged in"; fi
-  for t in claude agy gh; do alive "$t" && echo "($t: a sign-in is waiting for its code)"; done
+  for t in claude gh; do alive "$t" && echo "($t: a sign-in is waiting for its code)"; done
   return 0
 }
 
@@ -93,44 +90,6 @@ claude_logout() {
   echo "claude: signed out on this computer (the token still exists at Anthropic until revoked at claude.ai > Settings > Claude Code)"
 }
 
-agy_start() {
-  stop agy; mkdir -p "$T/agy"
-  # agy only offers its sign-in menu when that HOME has no login, so it signs in to a scratch HOME first.
-  tmux new-session -d -s login-agy -x 500 -y 60 "HOME=$T/agy TERM=xterm-256color agy"
-  wait_for agy 'Google OAuth' 30 || { stop agy; die "agy showed no sign-in menu; try again"; }
-  enter agy
-  wait_for agy 'authorization code' 20 || { stop agy; die "agy printed no sign-in link; try again"; }
-  local url; url=$(pane agy | awk '/https:\/\/accounts\.google\.com/{on=1} /If you aren/{on=0} on' | tr -d '[:space:]')
-  echo "Open this link${1:+, choose $1}, approve, then paste back the authorization code the page shows (or the page's URL):"
-  echo "$url$(hint "${1:-}")"
-}
-
-agy_finish() {
-  local in=${1:-} code i
-  [[ -n $in ]] || die "usage: dot-login agy finish <code|url>"
-  alive agy || die "no agy sign-in is waiting; run: dot-login agy start [email]"
-  code=$in
-  [[ $in == http* ]] && code=$(param "$in" code)
-  typein agy "${code//[[:space:]]/}"
-  for ((i = 0; i < 40; i++)); do [[ -s $T/agy/$AGY_TOKEN ]] && break; sleep 1; done
-  [[ -s $T/agy/$AGY_TOKEN ]] || { stop agy; die "agy did not accept that code (expired, used, or wrong). Run dot-login agy start again."; }
-  tmux kill-session -t login-agy 2>/dev/null
-  agy_ok "$T/agy" || { stop agy; die "the new agy login failed agy models; the old login is untouched"; }
-  mkdir -p "$(dirname "$W/$AGY_TOKEN")"
-  [[ -f $W/$AGY_TOKEN ]] && cp -p "$W/$AGY_TOKEN" "$W/$AGY_TOKEN.bak"
-  cp "$T/agy/$AGY_TOKEN" "$W/$AGY_TOKEN" && chmod 600 "$W/$AGY_TOKEN"
-  stop agy
-  agy_ok || { [[ -f $W/$AGY_TOKEN.bak ]] && mv "$W/$AGY_TOKEN.bak" "$W/$AGY_TOKEN"; die "installed agy login failed; previous one restored"; }
-  echo "agy: logged in, agy models answered"
-}
-
-agy_logout() {
-  stop agy
-  rm -f -- "$W/$AGY_TOKEN" "$W/$AGY_TOKEN.bak"
-  if agy_ok; then die "login file deleted but agy still answers: another login is active"; fi
-  echo "agy: signed out on this computer"
-}
-
 gh_start() {
   stop gh
   tmux new-session -d -s login-gh -x 300 -y 40 "gh auth login --web -h github.com -p https"
@@ -160,8 +119,8 @@ gh_logout() {
 
 case "${1:-status}:${2:-}" in
   status:*) status ;;
-  claude:start | agy:start | gh:start) "${1}_start" "${3:-}" ;;
-  claude:finish | agy:finish | gh:finish) "${1}_finish" "${3:-}" ;;
-  claude:logout | agy:logout | gh:logout) "${1}_logout" ;;
+  claude:start | gh:start) "${1}_start" "${3:-}" ;;
+  claude:finish | gh:finish) "${1}_finish" "${3:-}" ;;
+  claude:logout | gh:logout) "${1}_logout" ;;
   *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

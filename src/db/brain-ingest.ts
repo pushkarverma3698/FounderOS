@@ -18,6 +18,8 @@ export interface IngestOptions {
   /** Merged into metadata (AG-026). Wins over same-named keys in `metadata`. */
   provenance?: BrainProvenance;
   tenantId?: string;
+  /** Id of an agent-written row this one replaces; the MCP write tools mark it SUPERSEDED after the insert (T-73). */
+  supersedes?: string;
 }
 
 /**

@@ -232,9 +232,26 @@ hand. Measured against the live queue 2026-08-25: **13 of 62 rows** (21%) matche
 the other 49 (mostly Workday, SmartRecruiters) are manual. This is the real ceiling on
 apply *volume* per session, independent of the CV question.
 
+**Workday route (T-3, 2026-12-02):** deprioritise, no account-per-tenant flow. Workday is hand_off-only and needs an
+account per company, so `rankRows` (`daily-brief.ts`) places Workday roles after every other role published the same
+day. They stay in the brief.
+
 Recruitee coverage matters disproportionately: it was added because the IND sponsor register match
 rate for NL-native ATS platforms (2.50%) is roughly 7x the US-centric platforms (0.36%) — see
 `docs/plans/2026-08-20-jobhunt-sponsor-board-import.md`.
+
+### Auto-send switches (standing approval, T-72)
+
+The founder's standing approval switches the ADR-018 auto-send lane on by default; nothing new was added.
+
+| Gate | Default | How to stop it |
+|---|---|---|
+| `AUTO_APPLY_SHADOW` (the prepare pass) | on when unset | `AUTO_APPLY_SHADOW=off` |
+| `AUTO_APPLY_SEND` (server switch) | on when unset | `AUTO_APPLY_SEND=off` stops every send |
+| `/autoapply` per profile (file `auto-send-<profile>.json` beside the apply profile) | on when the file is missing for the founder's own profile (`pushkar-nl-tech`) only; every other profile (Tashi's) stays off until `/autoapply on` | `/autoapply off` writes an explicit off that survives deploys; an unreadable file reads as off |
+| `AUTO_APPLY_DAILY_CAP` | 10 per profile per UTC day | set a lower number |
+
+`canAutoSend` still refuses on a bot check, an unanswered question, an answer not from the profile or approved answers, the cap and the 30-day company cooldown. `runSubmit` is unchanged: DB row first, idempotency key, audit row only on confirmed success.
 
 ## 7. Telegram commands
 

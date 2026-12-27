@@ -22,7 +22,7 @@ describe("verify-branch-name.sh", () => {
   it("still accepts the slugged dispatcher branch and the human shapes", () => {
     expect(verify("task/issue-710-test-docs").code).toBe(0);
     expect(verify("fix/locked-test-rule").code).toBe(0);
-    expect(verify("antigravity/fix-agent-hallucinations").code).toBe(0);
+    expect(verify("cursor/fix-agent-hallucinations").code).toBe(0);
   });
 
   it("still rejects malformed names", () => {

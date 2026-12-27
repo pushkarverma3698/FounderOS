@@ -7,7 +7,6 @@ OPENDOTS_REV=625452e
 ROOT=/opt/opendots
 APP=$ROOT/app
 HERE=$(cd "$(dirname "$0")" && pwd)
-AGY_SRC=${AGY_SRC:-/home/antigravity/.local/bin/agy}
 
 [[ -d $APP/.git ]] || git clone -q https://github.com/CopilotKit/OpenDots.git "$APP"
 git -C "$APP" fetch -q origin && git -C "$APP" checkout -q -f "$OPENDOTS_REV"
@@ -35,9 +34,8 @@ compose build computer-image computer-supervisor app browser
 
 ctx=$(mktemp -d "$ROOT/computer-ctx.XXXXXX")
 trap 'rm -rf "$ctx"' EXIT
-sudo -n cp "$AGY_SRC" "$ctx/agy" && sudo -n chown "$(id -u):$(id -g)" "$ctx/agy"
 cp "$HERE/run-bg" "$HERE/dot-login" "$HERE/dot-task" "$HERE/team-services" "$ctx/"
-chmod +x "$ctx/agy" "$ctx/run-bg" "$ctx/dot-login" "$ctx/dot-task" "$ctx/team-services"
+chmod +x "$ctx/run-bg" "$ctx/dot-login" "$ctx/dot-task" "$ctx/team-services"
 docker build -q -t opendots-computer-turicks:1 -f "$HERE/computer.Dockerfile" "$ctx"
 
 compose up -d app browser computer-supervisor

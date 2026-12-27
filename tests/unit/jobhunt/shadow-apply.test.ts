@@ -47,8 +47,8 @@ function deps(rows: Record<string, ShadowRow[]>, over: Partial<ShadowDeps> = {})
 }
 
 describe("env switches", () => {
-  it("is off unless exactly on", () => {
-    expect(shadowApplyEnabled({})).toBe(false);
+  it("is on when unset or on, off for anything else", () => {
+    expect(shadowApplyEnabled({})).toBe(true);
     expect(shadowApplyEnabled({ AUTO_APPLY_SHADOW: "off" })).toBe(false);
     expect(shadowApplyEnabled({ AUTO_APPLY_SHADOW: "ON" })).toBe(true);
   });
@@ -68,7 +68,7 @@ describe("runShadowApply", () => {
     expect(prepare).toHaveBeenCalledTimes(2);
     expect(record).toHaveBeenCalledTimes(2);
     expect(out.routed.map((r) => r.company)).toEqual(["Co a1", "Co a2"]);
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled(); // all auto: nothing needs him (T-82)
   });
 
   it("routes Workday without opening a browser and without using the cap", async () => {
@@ -158,7 +158,7 @@ describe("aggregator rows (T-17)", () => {
     const setUrl = vi.fn(async () => undefined);
     const { d, prepare, record } = deps({ p1: [mk("r1", ARB)] }, { resolveUrl, setUrl });
     const out = await runShadowApply(d, ON);
-    expect(setUrl).toHaveBeenCalledWith("r1", "https://jobs.lever.co/acme/123");
+    expect(setUrl).toHaveBeenCalledWith("r1", "https://jobs.lever.co/acme/123", "resolved to jobs.lever.co");
     expect(prepare.mock.calls[0]?.[0]).toBe("https://jobs.lever.co/acme/123");
     expect(record).toHaveBeenCalledTimes(1);
     expect(out.resolved).toBe(1);
@@ -180,15 +180,25 @@ describe("aggregator rows (T-17)", () => {
     expect(verdict.reason).not.toMatch(/with no apply form/i);
     expect(out.dropped).toBe(1);
     expect(out.routed).toEqual([]);
-    // Only the one count line: no per-row "aggregator page" hand-off message.
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(String((send.mock.calls[0] as unknown[])[0])).not.toMatch(/aggregator page/i);
+    // Nothing routed, so nothing needs him: no message at all (T-82).
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("prints the resolved and dropped counts in the summary", async () => {
+  it("writes one audit row per dropped aggregator row, after the lane is recorded (T-42)", async () => {
+    const recordDropped = vi.fn(async (_id: string, _p: string) => undefined);
+    const { d } = deps({ p1: [mk("h1", HIM)] }, { resolveUrl: async (u) => u, recordDropped });
+    await runShadowApply(d, ON);
+    expect(recordDropped).toHaveBeenCalledWith("h1", "p1", "no employer link");
+    const failing = deps({ p1: [mk("h2", HIM)] }, { resolveUrl: async (u) => u, recordDropped: async () => { throw new Error("db"); } });
+    const out = await runShadowApply(failing.d, ON);
+    expect(out.dropped).toBe(1);
+    expect(failing.record).toHaveBeenCalledTimes(1);
+  });
+
+  it("a count-only run (nothing to hand off or answer) sends no message (T-82)", async () => {
     const { d, send } = deps({ p1: [mk("h1", HIM), mk("r1", ARB)] }, { resolveUrl: async (u) => (u === ARB ? "https://jobs.lever.co/acme/1" : u), setUrl: async () => undefined });
     await runShadowApply(d, ON);
-    expect(send.mock.calls.map((c) => String((c as unknown[])[0] ?? ""))).toContain("Aggregator rows: 1 resolved to an employer form, 1 left out (no employer link).");
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("drops a Jobicy row without fetching anything", async () => {
@@ -247,5 +257,26 @@ describe("aggregator rows (T-17)", () => {
     const { d, prepare } = deps({ p1: [mk("r1", ARB), mk("r2", HIM), mk("d1", "https://jobs.lever.co/a/1")] }, { claim, record, resolveUrl: async (u) => u });
     await expect(runShadowApply(d, ON)).resolves.toBeDefined();
     expect(prepare).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("T-58 resolveRow outcome", () => {
+  const HIM2 = "https://himalayas.app/companies/x/jobs/y";
+  it("a name-resolved row is prepared on the employer URL", async () => {
+    const setUrl = vi.fn(async () => undefined);
+    const resolveRow = vi.fn(async () => ({ url: "https://jobs.lever.co/acme/1", outcome: "resolved to jobs.lever.co" }));
+    const { d, prepare } = deps({ p1: [mk("h1", HIM2)] }, { resolveRow, setUrl });
+    const out = await runShadowApply(d, { SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(out.resolved).toBe(1);
+    expect(setUrl).toHaveBeenCalledWith("h1", "https://jobs.lever.co/acme/1", "resolved to jobs.lever.co");
+    expect(prepare).toHaveBeenCalled();
+  });
+  it("a dropped row records the per-row outcome in its reason and audit", async () => {
+    const recordDropped = vi.fn(async () => undefined);
+    const resolveRow = vi.fn(async () => ({ url: null, outcome: "blocked 403; no board match" }));
+    const { d, record } = deps({ p1: [mk("h1", HIM2)] }, { resolveRow, recordDropped });
+    await runShadowApply(d, { SHADOW_RESOLVE_AGGREGATORS: "on" });
+    expect(String((record.mock.calls[0] as unknown[])[1] && JSON.stringify((record.mock.calls[0] as unknown[])[1]))).toMatch(/blocked 403; no board match/);
+    expect(recordDropped).toHaveBeenCalledWith("h1", "p1", "blocked 403; no board match");
   });
 });

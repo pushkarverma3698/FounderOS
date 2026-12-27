@@ -33,11 +33,14 @@ describe("free-sweep cron and shadow apply", () => {
     await freeSweep?.run();
     expect(order).toEqual(["sweep", "shadow"]);
   });
-  it("runs only the sweep when the switch is off or unset", async () => {
+  it("runs the shadow pass when the switch is unset (T-72 default on)", async () => {
     await freeSweep?.run();
+    expect(order).toEqual(["sweep", "shadow"]);
+  });
+  it("runs only the sweep when the switch is off", async () => {
     process.env["AUTO_APPLY_SHADOW"] = "off";
     await freeSweep?.run();
-    expect(order).toEqual(["sweep", "sweep"]);
+    expect(order).toEqual(["sweep"]);
     expect(runShadowApply).not.toHaveBeenCalled();
   });
   it("a shadow failure does not reject the cron tick", async () => {

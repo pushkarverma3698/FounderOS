@@ -19,6 +19,7 @@ function deps(o: Partial<JobhuntDeps> = {}): JobhuntDeps {
     queue: async () => [row(), row({ id: "22222222-2222-4222-8222-222222222222", company: "Beta", apply_lane: "hand_off", apply_lane_reason: "workday" })],
     shortlist: async () => [row(), row({ company: "Zed" })],
     rowById: async (id) => (id === ID ? row() : null),
+    requestApply: async () => ({ ok: true, created: true, id: "i1" }),
     ...o,
   };
 }
@@ -59,10 +60,9 @@ describe("jobhunt tools flag", () => {
 });
 
 describe("jobhunt tools", () => {
-  it("is exactly the four reads: no tool name contains apply except jobhunt_apply_status", () => {
+  it("is the four reads plus prepare_apply, which only queues a request", () => {
     const names = JOBHUNT_TOOLS.map((t) => t.name).sort();
-    expect(names).toEqual(["jobhunt_apply_status", "jobhunt_digest", "jobhunt_handoffs", "jobhunt_shortlist"]);
-    expect(names.filter((n) => n.includes("apply"))).toEqual(["jobhunt_apply_status"]);
+    expect(names).toEqual(["jobhunt_apply_status", "jobhunt_digest", "jobhunt_handoffs", "jobhunt_prepare_apply", "jobhunt_shortlist"]);
   });
 
   it("returns null for another tool's name", async () => {

@@ -231,7 +231,7 @@ describe("classifyTrack catches the title shapes measured as missing", () => {
   it("classifies seniority-only engineering titles", () => {
     expect(classifyTrack("Staff Engineer")).toBe("backend");
     expect(classifyTrack("Principal Engineer")).toBe("backend");
-    expect(classifyTrack("Forward Deployed Engineer")).toBe("backend");
+    expect(classifyTrack("Forward Deployed Engineer")).toBe("fde");
   });
 
   it("classifies data-science and research titles into ai", () => {

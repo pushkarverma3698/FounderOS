@@ -1,5 +1,7 @@
 # 2026-10-12: OpenDots roles file follow-up issues for problems outside their item
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## Outcome
 Any role (Chief aside, which already files issues) can now file a new `agent:plan` issue when it finds a real
 problem outside the item it is working on. On the VPS the Architect did it unprompted: while planning sandbox

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the current branch follows docs/antigravity/BRANCHING-STRATEGY.md § Naming grammar.
+# Verify the current branch follows docs/process/BRANCHING-STRATEGY.md § Naming grammar.
 #
 # No-op on protected branches and on detached CI checkouts — it only ever fires on a work
 # branch, which is the only place the name is still changeable (`git branch -m <new>`).
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 TYPES='feat|fix|hotfix|chore|docs|refactor|test'
-AGENTS='claude|cursor|antigravity'
+AGENTS='claude|cursor'
 MAX_LEN=60
 
 # In GitHub Actions HEAD is detached; the PR's real branch is in GITHUB_HEAD_REF.
@@ -25,7 +25,7 @@ fail() {
   echo "verify:branch — FAIL: '$branch'"
   echo "  $1"
   echo
-  echo "  Legal shapes (docs/antigravity/BRANCHING-STRATEGY.md § Naming grammar):"
+  echo "  Legal shapes (docs/process/BRANCHING-STRATEGY.md § Naming grammar):"
   echo "    <type>/<slug>              type = $TYPES"
   echo "    <agent>/<type>-<slug>      agent = $AGENTS"
   echo "    task/issue-<N>[-<slug>]    VPS dispatcher only (Pipeline V2 runs on task/issue-<N>)"
@@ -54,7 +54,7 @@ fi
 
 if [ "$exec_ok" -ne 1 ]; then
   case "$branch" in
-    claude/*|cursor/*|antigravity/*)
+    claude/*|cursor/*)
       fail "agent-prefixed branches need a <type>- segment and a 2+ word subject slug (a harness codename like 'sweet-pike-6b0c3c' says nothing about the work)."
       ;;
     */*)

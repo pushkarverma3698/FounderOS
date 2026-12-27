@@ -66,6 +66,10 @@ describe("estimateCost — prod models are priced, not defaulted (2026-10-08)", 
     ["openrouter:google/gemini-3.8-flash", 0.75, 3.75],
     ["openrouter:inclusionai/ling-3.0-flash", 0.021, 0.063],
     ["inclusionai/ling-3.0-flash", 0.021, 0.063],
+    // T-128: active free worker and fallback slugs always cost $0.
+    ["openrouter:nvidia/nemotron-3.5-lightning:free", 0, 0],
+    ["openrouter:google/gemma-4-31b-it:free", 0, 0],
+    ["openrouter:z-ai/glm-5.3:free", 0, 0],
   ])("%s costs $%s/M in and $%s/M out", (model, inPerM, outPerM) => {
     expect(estimateCost(1_000_000, 0, model)).toBeCloseTo(inPerM, 6);
     expect(estimateCost(0, 1_000_000, model)).toBeCloseTo(outPerM, 6);

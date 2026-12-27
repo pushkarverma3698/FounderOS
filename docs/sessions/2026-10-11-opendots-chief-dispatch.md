@@ -1,5 +1,7 @@
 # 2026-10-11: The OpenDots Chief dispatches to claude (AG-063)
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 PR #1120 (draft, `claude/chore-opendots-migration` → beta), head 42bdb092. Deployed to founderos-vps OpenDots.
 
 ## What was built

@@ -49,7 +49,7 @@ function toCard(v: unknown): DecisionCard | null {
   const { id, project, label, question, ifNothing } = v;
   if (typeof project !== "string" || typeof label !== "string" || typeof question !== "string" || typeof ifNothing !== "string") return null;
   const buttons = v["buttons"].map(toButton);
-  return buttons.some((b) => b === null) ? null : { id, project, label, question, ifNothing, buttons: buttons as DecisionButton[] };
+  return buttons.some((b) => b === null) ? null : { id, project, label, question, ifNothing, buttons: buttons as DecisionButton[], ...(v["urgent"] === true ? { urgent: true } : {}) };
 }
 
 /** Throws on a file that is there and wrong: a bad feed must be loud, never an empty list that closes every card. */

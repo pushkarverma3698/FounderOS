@@ -23,6 +23,7 @@
 
 import { childLogger } from "../../infra/logger.js";
 import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
+import { checkAtsPosting } from "./liveness-ats.js";
 import { lookupJobKeys, type JobKeyStatus } from "./indeed-source.js";
 import { INDEED_SOURCE } from "./indeed-source.js";
 
@@ -273,7 +274,8 @@ export async function verifyLiveness(
         };
       }
 
-      const { liveness, detail } = await checkUrl(target.url);
+      // A supported ATS answers from its public JSON (T-61); anything else is fetched as a page.
+      const { liveness, detail } = (await checkAtsPosting(target.url)) ?? (await checkUrl(target.url));
       return { id: target.id, liveness, reason: livenessReason(liveness, detail) };
     },
   );

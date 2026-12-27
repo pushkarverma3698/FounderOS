@@ -15,6 +15,7 @@ import { parseGates } from "./gates.js";
 import { toPostingCountry } from "./country.js";
 import type { Liveness } from "./liveness.js";
 import type { BriefRow } from "./brief-row.js";
+import { EMPTY_RATES, sendableLine, type SendableRates } from "./sendable-rate.js";
 import type { JobApplication } from "../../db/schema.js";
 
 export function ageInDays(from: Date | null | undefined, now: Date): number {
@@ -58,6 +59,7 @@ export function toBriefRow(
   overlap: OverlapResult,
   now: Date,
   liveness: ReadonlyMap<string, Liveness>,
+  rates: SendableRates = EMPTY_RATES,
 ): BriefRow {
   const { gates, legacy } = parseGates(row);
   // A row verified in THIS run was checked seconds ago; anything else is as
@@ -94,5 +96,6 @@ export function toBriefRow(
     // cannot make. Null renders as "posted date not stated" (ageLine).
     postedDays: row.posted_at ? ageInDays(row.posted_at, now) : null,
     livenessAgeDays,
+    sendableNote: sendableLine(rates, row.url),
   };
 }

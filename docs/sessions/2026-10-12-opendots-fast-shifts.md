@@ -1,5 +1,7 @@
 # 2026-10-12: OpenDots small tasks take minutes, not an hour
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## Outcome
 A small task sent to the Chief went plan → build → review in 13 minutes on the VPS (about 7 without one
 OpenDots 502). The same kind of task took 50 minutes before. PR #1136.

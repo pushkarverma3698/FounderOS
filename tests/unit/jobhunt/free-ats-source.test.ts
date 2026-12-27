@@ -304,3 +304,32 @@ describe("decodeJobBody", () => {
     expect(out).toBe("Salary &lt;100k&gt;");
   });
 });
+
+describe("Workable 429 handling (T-124)", () => {
+  it("caps Workable in-flight requests at 2", () => {
+    expect(PLATFORM_CONCURRENCY.workable).toBeLessThanOrEqual(2);
+  });
+
+  it("retries a 429 after its Retry-After delay", async () => {
+    const waits: number[] = [];
+    mockFetch
+      .mockResolvedValueOnce({ ...errorResponse(429), headers: { get: (h: string) => (h.toLowerCase() === "retry-after" ? "7" : null) } })
+      .mockResolvedValueOnce(okResponse({ jobs: [] }));
+    const r = await fetchBoard(board({ ats: "workable", token: "w1" }), { sleep: async (ms: number) => void waits.push(ms) });
+    expect(r.ok).toBe(true);
+    expect(waits[0]).toBeGreaterThanOrEqual(7000);
+  });
+
+  it("asks the boards that 429'd on the last sweep first", async () => {
+    const order: string[] = [];
+    mockFetch.mockImplementation(async (url: string) => {
+      order.push(url.match(/accounts\/([^?]+)/)![1]!);
+      return url.includes("/w1?") ? errorResponse(429) : okResponse({ jobs: [] });
+    });
+    const boards = ["w0", "w1", "w2"].map((token) => board({ ats: "workable", token }));
+    await sweepBoards(boards);
+    order.length = 0;
+    await sweepBoards(boards);
+    expect(order[0]).toBe("w1");
+  }, 60_000);
+});

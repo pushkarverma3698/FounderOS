@@ -97,6 +97,12 @@ export const personioAdapter: AtsAdapter = {
     return "xml";
   },
 
+  /** The feed has no company field; `<subcompany>` is the only employer name it states, and many boards leave it empty (T-100). */
+  employerName(payload: unknown): string | null {
+    if (typeof payload !== "string") return null;
+    return parsePersonioPositions(payload).find((p) => p.subcompany.length > 0)?.subcompany ?? null;
+  },
+
   listJobs(payload: unknown, board: FreeBoard): NormalizedJob[] {
     if (typeof payload !== "string") return [];
     const token = encodeURIComponent(board.token);

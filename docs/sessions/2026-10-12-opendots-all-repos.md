@@ -1,5 +1,7 @@
 # 2026-10-12: OpenDots team works in every repo, with the Oplify rules kept local
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## Outcome
 The four OpenDots computers can work in 20 repos (the founder's account, OplifyMessage, turickai). The Oplify
 instructions reach the Oplify clones without entering any git history. Prod is at `2e802158`.

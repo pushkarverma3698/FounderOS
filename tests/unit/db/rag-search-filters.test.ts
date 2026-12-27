@@ -49,6 +49,15 @@ describe("searchRagTable — memory_type / project filters", () => {
     expect(params).toContain("oplify");
   });
 
+  it("filters by several spellings of one project with IN (T-22 aliases)", async () => {
+    await searchRagTable("brain_memories", embedding, 5, { filter: { project: ["agent-setup", "claude-agent-setup"] } });
+    const { sql, params } = lastQuery();
+    expect(sql).toMatch(/AND project IN \(\$\d+, \$\d+\)/);
+    expect(params).toEqual(expect.arrayContaining(["agent-setup", "claude-agent-setup"]));
+    await keywordSearchRagTable("brain_memories", "abc", 5, { filter: { project: ["a", "b"] } });
+    expect(lastQuery().sql).toMatch(/AND project IN \(/);
+  });
+
   it("composes memory_type + project as AND, not OR, with valid SQL punctuation", async () => {
     await searchRagTable("brain_memories", embedding, 5, {
       filter: { memory_type: "decision", project: "oplify" },

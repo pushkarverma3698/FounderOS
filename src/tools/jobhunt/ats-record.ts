@@ -9,6 +9,10 @@
 import type { LaneVerdict } from "./apply-lane.js";
 
 export const MAX_ATS_SKILLS = 10;
+/** Prefix tailorForRow writes into `ats.tailor` when every model in the free chain failed (tailor-cv.ts). */
+export const CHAIN_DOWN_TAILOR_PREFIX = "failed LLM invocation failed";
+/** Prefix written into `job_applications.tailor_note` when every model in the free chain failed. */
+export const CHAIN_DOWN_TAILOR_NOTE_PREFIX = "LLM invocation failed";
 const MAX_NOTE_CHARS = 200;
 
 export interface AtsRecord {
@@ -46,6 +50,11 @@ export function buildAtsRecord(input: {
     tailored: input.tailored,
     ...(input.tailor ? { tailor: input.tailor.slice(0, MAX_NOTE_CHARS) } : {}),
   };
+}
+
+/** True when a prior ATS record failed only because the LLM chain was down (safe to retry on a later sweep). */
+export function isChainDownAts(ats: AtsRecord | null | undefined): boolean {
+  return Boolean(ats && !ats.tailored && ats.tailor?.startsWith(CHAIN_DOWN_TAILOR_PREFIX));
 }
 
 /** Read `ats_json` back. Anything malformed is "no record". */

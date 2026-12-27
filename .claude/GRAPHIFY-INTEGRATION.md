@@ -51,7 +51,6 @@
 - **list_scheduled_posts**: list_scheduled_posts tool
 - **project_workflow**: Run git/npm workflows in ~/Projects — HITL-gated [HITL]
 - **claude_code**: Full Claude Code coding agent (files, shell, git, gh) in an isolated workspace — HITL-gated [HITL]
-- **dispatch_antigravity_task**: dispatch_antigravity_task tool [HITL]
 - **create_project_repo**: create_project_repo tool [HITL]
 - **apply_cinematic_preset**: Copy a cinematic-web preset scaffold (neon/glass/terminal/minimal) into ~/Projects before claude_code customises it
 - **deploy_static_site**: deploy_static_site tool [HITL]

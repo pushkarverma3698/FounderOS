@@ -42,6 +42,7 @@ describe("Phase 1 — filterCandidates structured counts", () => {
     const result = filterCandidates([fresh, undated, stale, offTrack, offMarket], NOW, 720);
 
     expect(result.kept).toEqual([fresh]);
+    expect(result.offTrackTitles).toEqual(["Chef"]);
     expect(result.counts).toEqual({
       undated: 1,
       stale: 1,

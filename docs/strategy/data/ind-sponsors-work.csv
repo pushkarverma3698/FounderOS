@@ -1,16 +1,18 @@
-# scraped: 2026-07-29
+# scraped: 2026-12-14
 name,kvk
-Machinefabriek en Staalbouw Nederland B.V.,16051874
-Advanced Automated Equipment B.V.,17037842
+"""Aa-Dee"" Machinefabriek en Staalbouw Nederland B.V.",16051874
+"""AAE"" Advanced Automated Equipment B.V.",17037842
 @EasePay B.V.,83892869
 @Fentures B.V.,82701695
 073 Meeting Company B.V.,61829420
 1 Cube B.V.,82201811
+10 Select B.V.,61666246
 100 Grams B.V.,69299544
 10X Genomics B.V.,68933223
 123ATEX.eu Techniek B.V.,87022729
 12Build Sales B.V.,63719444
 180 Amsterdam BV,34117849
+1GLOBAL Group B.V.,95777628
 2 Getthere B.V.,63748924
 2 Getthere Holding B.V.,30225996
 20Face B.V.,69220085
@@ -25,6 +27,7 @@ Advanced Automated Equipment B.V.,17037842
 2Connect B.V.,18057952
 2Impact B.V.,87370530
 2M Engineering Limited,17172882
+360 Plastics B.V.,58648216
 360KAS B.V.,66831148
 361° Europe B.V.,66674999
 365Werk Contracting B.V.,67524524
@@ -32,24 +35,24 @@ Advanced Automated Equipment B.V.,17037842
 3BM Engineering,20155514
 3D Communications EU,92219535
 3Dimerce B.V.,30168665
-3DM-Engineering,76027287
 3DUniversum B.V.,60891831
 3esi Netherlands B.V.,71974210
 3M Nederland B.V.,28020725
 3P Project Services B.V.,20132450
-3S Money Club,76166120
 3SC Analytics B.V.,72658622
 3Webapps B.V.,61834890
 4 Minutes B.V.,53921291
 42 Solutions B.V.,17129684
+42NL B.V.,98649574
 4DotNet B.V.,04079637
+4EandR B.V.,81234775
 4G Clinical B.V.,65755774
 4People Zuid B.V.,50131907
 4PS B.V.,08087997
 4WEB EU B.V.,59251778
+50five B.V.,66605938
 50five Charging Solutions NL B.V.,96524685
 5ahead GmbH,88416097
-5BAR Assurance B.V.,30244543
 5CA B.V.,30277579
 7 Solutions B.V.,24450204
 72andSunny NL B.V.,34257945
@@ -61,7 +64,6 @@ Advanced Automated Equipment B.V.,17037842
 A Beautiful Story B.V.,56453663
 A Booth B.V.,37082463
 A Consultancy Company B.V.,80182909
-A New Hope B.V.,83795790
 A Nice Group B.V.,87108674
 A&S System Integrators B.V.,52135403
 A.A.B. International B.V.,30148836
@@ -96,7 +98,6 @@ Aardevo B.V.,27319349
 Aarding Thermal Acoustics B.V.,08070459
 Aareon Nederland B.V.,04026125
 Aarini Consulting B.V.,61189693
-Aaron Management B.V.,34258040
 Aatop Personeelsintermediairs B.V.,24305889
 AB Dent B.V.,71032258
 AB Engineering & Consultancy B.V.,92152600
@@ -158,7 +159,6 @@ Access Financial Services Sàrl,30198546
 Acciona Industrial NL B.V.,86018108
 ACCN B.V.,67500269
 Account 4 B.V.,32093604
-Accountantskantoor Van Stee B.V.,65626826
 AccountNL.com B.V.,84734396
 Accres Select B.V.,17257625
 Accrès Tandartsenpraktijk Purmerend B.V.,37161647
@@ -177,7 +177,6 @@ Acerta Pharma B.V.,52977501
 ACES Energy B.V.,62404547
 Acetate Europe Coöperatief U.A.,69534306
 Achmea Interne Diensten N.V.,30124927
-Achtung B.V.,34220472
 ACI Worldwide B.V.,29041088
 Acibadem International Medical Center B.V.,62665618
 Acist Europe B.V.,30159397
@@ -203,7 +202,6 @@ Actief Techniek B.V.,02058479
 Action Service & Distributie,50969838
 Active Cues B.V.,62573764
 Active Theory B.V.,70263957
-ActiveVideo Networks B.V.,30202881
 Activision Blizzard International B.V.,34324431
 Actronics B.V.,08173851
 Actu-All Chemicals B.V.,17170656
@@ -215,7 +213,7 @@ Actuator Technology Company B.V.,28094787
 Acuiti Labs B.V.,89987004
 Acunmedya Holding B.V.,67477801
 Acunmedya Netherlands TV & Production B.V.,73749079
-Acupunctuur Centrum Kockengen,30115542
+ACV Holdings B.V.,74561111
 Ad van Geloven B.V.,18012279
 Adalat Distelplein B.V.,67242103
 ADAMA Agriculture B.V.,33265509
@@ -237,6 +235,7 @@ Adecco Payroll B.V.,30190875
 Adecco Personeelsdiensten B.V.,16031601
 Adecco Support B.V.,30190859
 Adeco Project Engineering B.V.,17107828
+Adelaer Management Services B.V.,75245124
 Adept Technologies B.V.,78766915
 AdeptView B.V.,69366764
 Aderans Europe B.V.,33234902
@@ -251,9 +250,11 @@ ADM Investor Services B.V.,34154187
 ADM WILD Netherlands,24257652
 Admind Polska Spólka Z Ograniczona Odpowiedzialnoscia,66965624
 Administratiekantoor DPAD B.V.,78606853
+ADNOC Global Trading Services B.V.,88712885
 Adobe Systems Benelux B.V.,33266509
 Adora B.V.,78514525
 Adryan B.V.,56507151
+Adsomnia B.V.,81707541
 AdSysCo B.V.,34194247
 ADT Nederland B.V.,76553426
 Adtraction Nederland B.V.,74284460
@@ -269,11 +270,13 @@ Advapay B.V.,93420196
 Advario B.V.,84312610
 Adver-Online B.V.,37081975
 Adversitement B.V.,17124430
+Advies- en Ingenieursbureau van de Laar B.V.,17050552
 Adviesbureau Tielemans Bouwconstructies B.V.,17112028
 Advise Technologies Netherlands B.V.,63318245
 Advisie Automatisering B.V.,31033154
 Advision Finance B.V.,58981314
 Advocate Benelux Field Marketing B.V.,30132353
+Advocatenkantoor Mateo Diaz,83524207
 Adyen N.V.,34259528
 Adyen Netherlands B.V.,98924397
 AEB Exploitatie B.V.,58867937
@@ -350,11 +353,14 @@ Agrifirm NWE B.V.,16050353
 AgriFood Trade B.V.,30212165
 Agrioil B.V.,24137513
 AgriPlace B.V.,72188561
+Agro Truck en Trailer Service B.V.,08109934
 AgroCare Ontwikkeling B.V.,27274144
 Agrovision B.V.,38018161
 AgroWizard B.V.,80210201
 AguroTech B.V.,81016816
 AGV International B.V.,64215318
+AHI Amsterdam Hair Institute B.V.,80834183
+Ahlem S.A.S.U.,89049713
 AHMTER Engineering B.V.,94464502
 Ahold Delhaize European Business Services B.V.,61640220
 Ahold Delhaize GSO B.V.,61639699
@@ -384,7 +390,6 @@ AirBliss+ B.V.,72121203
 Airbnb Netherlands B.V.,72077166
 Airborne Aerospace B.V.,27241237
 Airborne Composites Automation B.V.,27341670
-Airborne Development B.V.,27238301
 Airbus Netherlands B.V.,28086907
 Aircargo.nl B.V.,34251536
 Aircraft Maintenance Netherlands B.V.,56003005
@@ -399,6 +404,7 @@ Airspace B.V.,78301084
 Airtel Mobile Commerce B.V.,34375413
 Airtrade Holland B.V.,33248489
 Airwallex (Netherlands) B.V.,77519256
+Airworks Inflatables B.V.,34170530
 AISWEI B.V.,75780291
 AIT Worldwide Logistics B.V.,58386599
 AIXTRON B.V.,90375807
@@ -409,6 +415,7 @@ AKD N.V.,24366820
 AKF/AGF Industrie B.V.,32072590
 Akkodis Netherlands B.V.,17102525
 Akkodis Netherlands International B.V.,34277257
+Akkodis Netherlands Talent B.V.,83217169
 AKOS B.V.,08037027
 AKQA B.V.,34275347
 Akros Pharma Inc. Netherlands Branch,76925439
@@ -434,23 +441,26 @@ Alcatraz Interlocks B.V.,20081525
 Alcedo B.V.,08108022
 Alco Energy Rotterdam B.V.,66377021
 Alcoa Nederland Holding B.V.,66023068
+Aldonk B.V.,23029188
 Aldora Dienstverlening B.V.,65142543
 Aldowa Projects B.V.,76600416
-Aleph The Netherlands Corporation B.V.,52636003
 Alewijnse Netherlands B.V.,55752713
 Alexander Mann Solutions B.V.,34238256
+Alexia Kliniek Echt B.V.,17214152
 Alfa Laval Benelux B.V.,30077778
 Alfa Laval Nijmegen B.V.,10143387
 Alfaro Tandheelkunde B.V.,87409259
 Alfen B.V.,39037364
 Alfen N.V.,64462846
 Alfred C. Toepfer International Netherlands B.V.,24367223
+AlgaSpring B.V.,54667992
 Algeco B.V.,16063640
 Algemeen Octrooi- en Merkenbureau B.V.,17074382
 Algorithmic Trading Group Netherlands Management B.V.,51315521
 Alibaba (Netherlands) B.V.,65271505
 Alicat Scientific B.V.,74014358
 Alicia Insurance B.V.,75354608
+AliExpress International (Netherlands) B.V.,91662834
 Align Matters B.V.,87542978
 Align Netherlands B.V.,89386434
 Align Technology B.V.,34207531
@@ -464,7 +474,6 @@ ALL2MD B.V.,66293634
 All4Trade B.V.,63961350
 Allard Architecture B.V.,34280497
 Allchiefs B.V.,71883800
-Alleari B.V.,59554851
 Allegis Contracting Services B.V.,34193804
 Allegis Group B.V.,14109133
 Allego B.V.,54100038
@@ -561,9 +570,11 @@ Ambrell B.V.,57312281
 Ambroise Holland B.V.,06073110
 AMC Studios International B.V.,63881713
 AMCO Solutions B.V.,61663395
+Amcor Flexibles Zutphen B.V.,08016794
 Amcor Specialty Cartons Brabant B.V.,20073363
 Amdocs B.V.,34109782
 Amelia NL B.V.,76963632
+Amer Sports Netherlands B.V.,59367261
 America II Europe B.V.,80988830
 American Express Europe S.A. (Netherlands branch),71660275
 "American Express Payments Europe, S.L. (Netherlands branch)",71767126
@@ -598,6 +609,7 @@ Amplify B.V.,66549523
 Amplitude Analytics B.V.,68002459
 Ampowr B.V.,82591326
 Ampulse Energy B.V.,85926248
+AMRUT DISTILLERIES PRIVATE LIMITED,95293906
 AMS Green Markets B.V.,83905308
 ams Sensors Netherlands B.V.,76711188
 AMS Sourcing B.V.,34140623
@@ -621,12 +633,11 @@ Amsterdam VentureLab B.V.,61738840
 Amsterdamse Hogeschool voor de Kunsten,41210838
 AMSYSTEMS B.V.,75875969
 AMT Medical B.V,63700735
+Amvi B.V.,64434125
 AMVS Global B.V.,72588179
 An Info Systems B.V.,75094541
 ANA Architecten B.V.,84068779
 Anaar B.V.,54402506
-Anachron B.V.,34124936
-Anachron Technology B.V.,51497190
 Anadolubank Nederland N.V.,34239060
 Anago B.V.,30174530
 AnalitiQs B.V.,63430371
@@ -646,7 +657,6 @@ Andermatt Nederland B.V.,58473785
 Andile B.V.,77666194
 Andre Rieu Productions B.V.,14625884
 anDREa B.V.,83360263
-Andries Geerse Stedenbouwkundige B.V.,24338706
 ANDRITZ FEED & BIOFUEL B.V.,17045790
 ANDRITZ Gouda B.V.,29019468
 Andritz Metals France SAS,66537754
@@ -659,9 +669,11 @@ Angiogenesis Analytics B.V.,72117583
 Anglia NL. B.V.,83774505
 Anglo-Eastern Ship Management (NL) B.V.,70959250
 Angstone B.V.,81105460
+Anhui Yingliu Casting and Machine Europe B.V.,14110560
 AniCura Netherlands B.V.,64331326
 AniForm Engineering B.V.,51841894
 Animal Health Concepts B.V.,53350472
+Animal Nutrition & Health Nederland B.V.,95646248
 Anji Logistics Europe B.V.,92049230
 Anker Recruitment B.V.,81850891
 Ankerbeer B.V.,02077646
@@ -680,7 +692,6 @@ Ans Exam B.V.,63652374
 ANSINGER B.V.,65738470
 ANSYS Netherlands,66972264
 Antaras ERP Solutions B.V.,57377111
-Antec Europe,24296662
 Antec Leyden B.V.,28051415
 AntenneX B.V.,90378431
 Anter Consulting B.V.,91907195
@@ -692,15 +703,18 @@ Anthesis B.V.,30180751
 Anthony Veder Rederijzaken B.V.,24167719
 Anthos Fund & Asset Management B.V.,34258108
 Anthos Private Wealth Management B.V.,34201104
+Anthura Research 4 B.V.,76004597
 Antlia Advies en Consultancy B.V.,77439465
 Anton Paar Netherlands B.V.,87790408
 ANVA B.V.,70547319
+Anvil Industries Holding B.V.,17075362
 Anvil Ventures The Netherlands B.V.,74628267
 Anviri Cosmetics B.V.,39057917
 ANWB B.V.,27157000
 ANWB Reizen B.V.,27153706
 ANWB Retail B.V.,75467186
 Anyone.com B.V.,87900769
+Anywell Health Holding B.V.,94801134
 AOC International (Europe) B.V.,52168204
 AOC Nederland B.V.,04063810
 "Aoki Co.,LTD Rotterdam Branch",24472319
@@ -735,11 +749,10 @@ Apple Retail Netherlands B.V.,34236124
 Applied Drone Innovations B.V.,72238542
 Applied Materials Europe B.V.,34062769
 Applied Medical Europe B.V.,32115550
-"Applied Micro Electronics """"AME"""" B.V.",17092884
+"Applied Micro Electronics ""AME"" B.V.",17092884
 Applied Risk B.V.,55381456
 Applied Value Technologies B.V.,87625784
 Applikon Biotechnology B.V.,24233266
-Approba Executives Flecs B.V.,14067432
 AppSignal B.V.,62960407
 Apptitude B.V.,32168888
 AppyThings B.V.,61889733
@@ -750,6 +763,7 @@ AQPHA Medical B.V.,65456149
 AQS European Real Estate Coöperatief U.A.,66996236
 AQTIS Medical B.V.,30220215
 Aqua Vision B.V.,30215805
+Aqua Vision B.V.,11018516
 AquaBattery,60486015
 Aquacare Europe B.V.,17107938
 Aqua-Spark Management B.V.,60040017
@@ -763,6 +777,7 @@ ARAM Technology Services,24328120
 Aramco Europe B.V.,99144867
 Aramco Overseas Company B.V.,28040948
 Aramex Nederland B.V.,34196827
+ARATAS Europe B.V.,34161316
 Aratis B.V.,27303614
 Aratis System Experts B.V.,73305367
 Arauco Europe Coöperatief U.A.,50951998
@@ -791,13 +806,12 @@ Ardena Amsterdam B.V.,34336591
 Ardena Oss B.V.,55049079
 AR-Development B.V.,65122011
 Ardos B.V.,14091850
+ARDOSZ B.V.,69510474
 Area of People B.V.,72862106
 Arec Crop Protection B.V.,57817146
 Arena Aviation Capital B.V.,60274050
-Arena Aviation Partners B.V.,67644694
 Arep Accountants & Belastingadviseurs B.V.,30145890
 Argent Energy Netherlands Holding B.V.,71874534
-Argentex B.V.,81662076
 Argentrade International B.V.,24237237
 Argo Coral Maritime Ltd,55685897
 Argo Design Europe B.V.,74040723
@@ -906,8 +920,10 @@ Astrata Europe B.V.,76632334
 AstraZeneca B.V.,24234576
 Astrolkwx B.V.,27246267
 Astronergy Solar Netherlands B.V.,53764498
+ASUS Computer Commerce B.V.,96767677
 ASUS Holland B.V.,24302961
 Asus Technology Holland,30224127
+AT Forwarding B.V.,77089480
 AT&T Global Network Services Nederland B.V.,34112329
 ATA Mute B.V.,89728610
 Atabix Solutions B.V.,54687195
@@ -916,6 +932,7 @@ ATC Europe Coöperatief U.A.,67401694
 ATC International Coöperatief U.A.,53390393
 ATC International Financing B.V.,70127298
 Atelier Eindhoven B.V.,60716797
+ATELIERFRONT,71944249
 ATENSUS Detachering B.V.,77630882
 ATG Engineering B.V.,86887831
 ATG Netherlands B.V.,28103377
@@ -924,6 +941,7 @@ Athlon Car Lease International B.V.,34066011
 Athlon Car Lease Nederland B.V.,33136871
 Athom B.V.,61036498
 Athora Netherlands N.V.,30099450
+ATITHI INDIAN RESTAURANT ROTTERDAM,64656608
 Atlanship S.A.,24417682
 Atlanta Field B.V.,56395205
 Atlantic Logistics B.V.,81902689
@@ -950,6 +968,7 @@ ATS Global B.V.,34101316
 ATS Group Holding B.V.,34205239
 Attendi Technology B.V.,75868733
 Atterbury Europe B.V.,61775665
+ATTERO B.V.,05053670
 Attrace B.V.,71511245
 Audax Energy Trade Nederland B.V.,96822546
 Audax Security & Services B.V.,69625239
@@ -965,14 +984,14 @@ Aura B.V.,86530844
 Aurea Imaging B.V.,70573670
 Aurelia Design B.V.,86712543
 Aurelia Netherlands B.V.,91831342
+Aurelia Netherlands Finco B.V.,91832454
 Aurelia Netherlands TargetCo B.V.,94449589
 Auren Staffing Amersfoort B.V.,31025962
 Aurora Netherlands B.V.,17141882
-Aurora Technology B.V.,28076579
+Aurora Networks B.V.,30202881
 Aurubis Netherlands B.V.,52930610
 Ausnutria B.V.,67043305
 Ausnutria Operations B.V.,16071398
-Autarco B.V.,55102697
 Autel Netherlands B.V.,84342773
 Autisme Centrum Groei! B.V.,70341079
 Auto Camper Service International Holding B.V.,10017059
@@ -1077,6 +1096,7 @@ B&F Palace Amsterdam B.V.,60633239
 B&G Hekwerk B.V.,54938600
 B&S B.V.,24225407
 B&S Beauty B.V.,83649069
+B&S Retail B.V.,64793362
 B. Building Business B.V.,60902159
 B. Futurist B.V.,77668685
 B.O.S. Kozijnen B.V.,81481721
@@ -1087,10 +1107,10 @@ B.V. Algemeen Nederlands Persbureau ANP,27037499
 B.V. Amstel Hotel Maatschappij,34253641
 B.V. Arrow Electronics DLC,33298008
 B.V. Chiropractie Rugcentra A.B. van Beest D.C.,12047903
-"B.V. Design-Production Link """"D.P.L.""""",24286607
+"B.V. Design-Production Link ""D.P.L.""",24286607
 B.V. Esbro,09029096
 B.V. Intergroup Trading (I.G.T.),33134110
-"B.V. Rubberfabriek """"Wittenburg""""",32000126
+"B.V. Rubberfabriek ""Wittenburg""",32000126
 B.V. Systemation AES,24308721
 B.V. Textielfabrieken H. van Puijenbroek,18016742
 B.V. Twentsche Kabelfabriek,06008145
@@ -1098,10 +1118,12 @@ B.V. Vega Meet- en Regeltechniek,31016969
 B.V. VITESSE,09102466
 B+B Vakmedianet Groep B.V.,58780688
 B2B Renew Netherlands B.V.,98293729
+B2Press B.V.,89402960
 B4C Markets B.V.,59038489
+baann. B.V.,98201743
 Baas B.V.,53743792
-Baat accountants en adviseurs,14118248
 Baat Medical Products B.V.,08130406
+Babor Cosmetics B.V.,14055612
 Babysits B.V.,68591950
 Bac B.V.,32060680
 Bacardi-Martini B.V.,33164385
@@ -1112,7 +1134,6 @@ BackOffice Associates NL B.V.,71549552
 Backoffice Salaris Groep B.V.,64492974
 BackOfficer B.V.,17221694
 BACKROADS B.V.,94716064
-Badenoch + Clark B.V.,28079464
 Baeken B.V.,91018692
 BAF Group B.V.,59050284
 Baffinland Iron Mines Europe B.V.,75553953
@@ -1121,6 +1142,7 @@ Baggermaatschappij Boskalis B.V.,23011424
 Bagira Netherlands B.V.,76573966
 Bain & Company Netherlands LLC,33293447
 Baiv B.V.,54606837
+Bakels International Trading B.V.,91161037
 Baker & McKenzie Amsterdam N.V.,34208804
 Baker Atlas,34053177
 Baker Hughes Energy International B.V.,68025289
@@ -1136,6 +1158,7 @@ Bakker Sliedrecht Electro Industrie B.V.,23040872
 Bakker Tandheelkunde & Orthodontie,08199103
 Bakkersteam Services B.V.,56643691
 Balance Ervaring op Projectbasis B.V.,33269431
+Balance Point Control Services (BPCS) B.V.,04059252
 Balanced Force B.V.,66243971
 Balemaster Europe B.V.,66400066
 Ballast Nedam Bouw & Ontwikkeling,33121397
@@ -1179,7 +1202,6 @@ Barilla International B.V.,90076184
 Barla Food B.V.,54842328
 Barry Callebaut Nederland B.V.,34093059
 Barsan Global Logistics B.V.,66654335
-Barth Industrial Automation B.V.,81507208
 Bart's Bottles B.V.,57643997
 BAS Mining Trucks B.V.,17266443
 BAS Parts & Tyres B.V.,17221169
@@ -1206,7 +1228,6 @@ Batavia Biosciences B.V.,27362965
 Batenburg Beenen B.V.,01049980
 Batenburg Bellt B.V.,30111733
 Batoni Khinkali B.V.,64306860
-Battolyser B.V.,70827540
 Bau Lian B.V.,64579077
 Bauer Funderingstechniek B.V.,34202843
 Bausch+Lomb Netherlands B.V.,80878482
@@ -1229,7 +1250,6 @@ Bayer World Investments B.V.,56476760
 BBBLGM B.V.,85631264
 BBD Software B.V.,76547264
 BBLeap B.V.,75923238
-B-Built B.V.,20144793
 BC Distribution B.V.,52873471
 BCD Travel Nederland B.V.,27185876
 BCD Travel Services B.V.,30213174
@@ -1243,6 +1263,7 @@ BDO Audit & Assurance B.V.,17171186
 BDO Investigations B.V.,17171175
 BDP Global Services B.V.,24445976
 BDR Thermea Group B.V.,08125298
+BDT Holland B.V.,63696223
 Be Empowered B.V.,65061284
 Be Informed B.V.,60027541
 BE Semiconductor Industries N.V.,09092395
@@ -1252,6 +1273,7 @@ BearingPoint B.V.,30142784
 BEAT Research B.V.,74490133
 Beatgrid Media B.V.,57458847
 Beautinow B.V.,81920237
+Beauty Business Holland B.V.,95856625
 Beckhoff Automation B.V.,34068873
 Beckman Coulter Nederland B.V.,30049740
 Becton Dickinson,28065261
@@ -1280,6 +1302,7 @@ Belvilla Services B.V.,17061015
 BEMAC Corporation Europe Representative Office,74995561
 Ben Ocean B.V.,84838930
 Benchmark Electronics B.V.,06090691
+Benem,67648975
 Benglish B.V.,09135507
 BENK PROJECTS B.V.,24491838
 BENK PROJECTS OCE B.V.,72716630
@@ -1310,13 +1333,14 @@ Betaselect B.V.,77140486
 Betech B.V.,04072573
 Beter Bed B.V.,16062358
 Beter Horen B.V.,09059657
+Beter Verwijs B.V.,94517606
 Betontechniek Noord B.V.,73508845
 Better Be Goods B.V.,64779440
 Betty Blocks B.V.,66172446
 Betty Blocks Holding B.V.,51769476
 Between B.V.,63218747
-Between Us Media Marketing Consultants B.V.,28073917
 Beumer Group Benelux B.V.,09094528
+Beurs van Berlage Exploitatie B.V.,34306603
 Beveco Gebouwautomatisering B.V.,24429527
 Bevers Chiropractie B.V.,76716201
 BEWi RAW B.V.,20033648
@@ -1357,7 +1381,6 @@ Bimasbikes,60683554
 BIM-Connected Consultancy B.V.,86868098
 BIMINI Biotech B.V.,75882760
 Binfinity B.V.,27277126
-Bio Diets B.V.,69288534
 Bio Energy Netherlands B.V.,66819083
 BioActor B.V.,52104540
 Bioclear earth B.V.,02044410
@@ -1372,7 +1395,10 @@ Biolumnis B.V.,56179146
 Biomedical Distribution North Europe B.V.,60669101
 Biomet Global Supply Chain Center B.V.,23090168
 BIOND Solutions B.V.,70154252
+Bionomic B.V.,83535543
+Bioplastics B.V.,14060982
 Bioriginal Europe/Asia B.V.,24298869
+Bioseutica B.V.,34297739
 Biostar Microtech Netherlands B.V.,24431821
 Biosynth B.V.,39097142
 Biota Nutrients B.V.,71723358
@@ -1394,6 +1420,7 @@ Bitonic B.V.,58276149
 Bitpanda GmbH,84410876
 Bitsiel B.V.,59652888
 Bitvavo B.V.,68743424
+BITZER Benelux B.V.,77693221
 BIYU B.V.,80174590
 Bizaline B.V.,66314194
 Bizbloqs Management Solutions B.V.,71838392
@@ -1430,7 +1457,6 @@ Blockbax Technology B.V.,70370281
 Blockrise Capital B.V.,74879782
 BlockTech B.V.,70787972
 Bloem Health Products B.V.,61604003
-Blonk Milieu Advies B.V.,24317458
 Bloomon Nederland B.V.,61571504
 Bloomon SSC 2 B.V.,70182078
 Bloomon SSC B.V.,68898215
@@ -1465,7 +1491,9 @@ BlueAlp Production B.V.,82644845
 Blueberry ICT B.V.,63618052
 BlueCielo ECM Solutions B.V.,27133487
 BlueConic B.V.,59800143
+BlueDolphin B.V.,51910551
 BlueFinch B.V.,52644855
+BlueOOS B.V.,20149791
 Blueprint Automation B.V.,30089111
 BlueRock Logistics B.V.,58417028
 Bluespring B.V.,65751477
@@ -1484,12 +1512,13 @@ BME | Building Materials Europe B.V.,76083411
 BME Strategic Services B.V.,78610532
 BMS Heavy Cranes B.V.,77058526
 BMS Netherlands Operations B.V.,81072058
+BMT Netherlands B.V.,57694192
 BMW Finance N.V.,27106340
 BMW Financial Services Nederland B.V.,16036186
 BMW Nederland B.V.,27063861
 BNC Tax & Accounting B.V.,86407090
 BNG Bank N.V.,27008387
-"BNP PARIBAS ASSET MANAGEMENT France, Netherlands Branch",81007248
+"BNP PARIBAS ASSET MANAGEMENT Europe, Netherlands Branch",81007248
 BNP PARIBAS ASSET MANAGEMENT Real Assets Netherlands B.V.,30199846
 BNP Paribas Cardif B.V.,20100169
 BNP Paribas Personal Finance B.V.,33235784
@@ -1501,6 +1530,7 @@ BOAL Systemen B.V.,27216232
 Bob den Boer B.V.,29050230
 BOB INFRATECHNIEK B.V.,76898253
 BoCari International B.V.,58655638
+Bodewes Products B.V.,02069323
 Body & Fit Sportsnutrition B.V.,52492052
 Boehringer Ingelheim Animal Health Netherlands B.V.,33224075
 Boehringer Ingelheim B.V.,37046285
@@ -1510,6 +1540,7 @@ Boekestijn Transport Service B.V.,17150389
 Boels Verhuur B.V.,14039581
 Boer & Croon Management Solutions B.V.,34183315
 Boer Speeltoestellen B.V.,18126982
+Boersema Installatie-Adviseurs B.V.,31041634
 BOHEMIA INTERACTIVE B.V.,65524535
 Bol Accountants B.V.,16064022
 Bol.com B.V.,32147382
@@ -1527,6 +1558,7 @@ Bolt Support Services NL,82441308
 Boluda Towage Europe B.V.,65591968
 Bomaz B.V.,22054769
 Bonana B.V.,86494708
+Bonash B.V.,65087852
 BONATTI S.P.A. DUTCH BRANCH,92173713
 Bond IT B.V.,56297785
 Bonemasters Europe B.V.,71561242
@@ -1537,6 +1569,7 @@ Bookchoice B.V.,84745274
 Booker25,56795114
 Booking Experts B.V.,55796850
 Booking Holdings B.V.,96407204
+Booking Partner Division NL B.V.,42139281
 Booking.com B.V.,31047344
 Booking.com Customer Service Center (Netherlands),57989168
 Booking.com Customer Service Holding,57988358
@@ -1593,9 +1626,11 @@ BOTS Support Services B.V.,84198486
 Bouman Industrial Services B.V.,08220826
 Boundless Payroll Netherlands B.V.,80109934
 Bouter Cheese B.V.,11023210
+Bouw-Adviesbureau Van der Zanden B.V.,17176372
 Bouwbedrijf M.K. B.V.,70398437
 Bouwhuis Enthoven B.V.,38019263
 Bouwinvest Real Estate Investors B.V.,34180506
+Bouwregelgeving Informatiesystemen (Bris) B.V.,24196261
 Bovemij Interne Diensten B.V.,67440711
 Bowman Chiropractie B.V.,55770282
 BoxFonteck B.V.,58164723
@@ -1628,12 +1663,12 @@ Braingineers International B.V.,64636658
 Brainport Development N.V.,17051095
 Brains Unlimited B.V.,52499383
 Brainsfirst B.V.,66426200
-BrainStax B.V.,56492839
 Brainstructions B.V.,71267522
 Brainum B.V.,32124789
 Branch Office of zooplus AG,71168583
 Brand Articulations B.V.,64230538
 Brand Equipment B.V.,72038047
+Brand Infrastructure Services B.V.,59003871
 Brand Loyalty B.V.,16079322
 Brand Loyalty Development B.V.,71614664
 Brand Loyalty Sourcing B.V.,17187852
@@ -1668,7 +1703,6 @@ Bridge Techniek Detachering B.V.,65695844
 BridgeFund B.V.,70304580
 Bridgin.it B.V.,68922906
 Bright Cape B.V.,61603244
-Bright Computing B.V.,34376066
 Bright Interim B.V.,61372900
 Bright IT Services B.V.,90692837
 Bright Photonics B.V.,50904213
@@ -1683,11 +1717,11 @@ Brightlands Venture Partners B.V.,59082739
 "BrightNight India, B.V.",84228679
 Brightsight B.V.,30105045
 Brightways B.V.,75926296
+Brilliance B.V.,86242768
 Brilmij Groep B.V.,31047357
 Brimit B.V.,64108171
 Brineworks B.V.,89977114
 Bring Cargo B.V.,23056300
-Brink & Hoek Amsterdam B.V.,69710201
 Brink Climate Systems B.V.,34123000
 Brinkman International B.V.,27217803
 Brinks Components B.V.,06061489
@@ -1704,11 +1738,11 @@ Broekhuis Dealer Holding B.V.,08024152
 Broekman Contract Logistics B.V.,24422047
 Broks-Messelaar Consultancy B.V.,08091133
 Bronkhorst Sales II B.V.,64858316
-Bronswerk Heat Transfer B.V.,08022150
 Brookhuis Applied Technologies B.V.,06000507
 Brooks Sports B.V.,59935472
 BrosMed Medical B.V.,61321834
 Brother International Europe Limited,84423013
+Brouwers Industrial Services B.V.,74490117
 Brown-Forman Netherlands B.V.,34313023
 Brownline B.V.,24289722
 Bruco Integrated Circuits B.V.,08215715
@@ -1717,18 +1751,16 @@ Bruna B.V.,30059273
 Brunel Energy Europe B.V.,34186664
 Brunel Nederland B.V.,27229487
 BS Isiltir B.V.,59453893
-BSGi NL Warehouse B.V.,72934182
 BSH Huishoudapparaten B.V.,33172709
 BSI Group The Netherlands B.V.,33264284
 BSS Holland B.V.,34310311
-BSUR Agency B.V.,33264480
 BSW Testsystems & Consulting B.V.,17126960
 B-Synergy B.V.,20143520
 BT Engineering B.V.,23087854
 BTC Direct Europe B.V.,59383607
 BTG BioLiquids B.V.,08167874
+BTG Electronics Design B.V.,24375374
 BTS in Amsterdam B.V.,50470477
-BTT Office Services B.V.,80957846
 Bubty B.V.,78697875
 BUCC B.V.,88442969
 Buck Amsterdam Design B.V.,81178328
@@ -1772,6 +1804,7 @@ Buro Harro,54165296
 Buro Kade B.V.,17145768
 buro ontwerp & omgeving B.V.,09148203
 Buro Sant en Co,97934402
+Buro Sant en Co B.V.,42072680
 Burton Hamfelt Urban Architecture B.V.,70292140
 Busan Port Authority B.V.,80738923
 Busan Port Authority EURO Office,65852427
@@ -1779,24 +1812,23 @@ Bushe,71264779
 Business Radar B.V.,68648103
 Business Sweden Business Support Office AB,74303600
 BUX Technology B.V.,58403787
-BuyBay B.V.,59498862
 BW Global (Europe) B.V.,71673725
 BW Offshore Management B.V.,34354070
 B-ware Business Software B.V.,06061893
 BWise B.V.,17121580
 BWJ E-Commerce B.V.,85014575
+BWT B.V.,16037101
 BWW International Trading B.V.,66815290
 ByBorre Lab B.V.,64732592
 Byd Europe B.V.,24288673
 ByggBlock B.V.,57529981
 BYK Netherlands B.V.,38016572
-Byldis Facades B.V.,91611024
-Byldis Prefab B.V.,91610982
 Bynder B.V.,56995229
 Byondis B.V.,54042577
 Byte B.V.,06090748
 C & C Asian Market,66193850
 C & D Foods (Netherlands) B.V.,34215779
+C Concept Design B.V.,65231112
 C Studios B.V.,89458990
 C Teleport B.V.,72063920
 C&E Development B.V.,24418153
@@ -1813,6 +1845,7 @@ C.O.H.E.,33282028
 C.P.I. Governance B.V.,34224065
 C1 Connections B.V.,74750534
 C2CA Technology B.V.,66509424
+C3SA B.V.,96769491
 CA Software Holding B.V.,24242191
 Cabka N.V.,80504493
 Cabooter Logistics B.V.,12035177
@@ -1837,6 +1870,7 @@ Cagemax Holding B.V.,01097692
 Cainiao (Netherlands) B.V.,78300568
 Cainiao Supply Chain Netherlands B.V.,69413320
 Çak Textile B.V.,24449901
+Cakta B.V.,89636112
 CAL Consult Nederland B.V.,09078710
 Calcit Zeeland B.V.,72975784
 Caldic B.V.,24248451
@@ -1859,12 +1893,10 @@ Canna Corporate B.V.,20105847
 Cannamax B.V.,78291704
 Canon Europa N.V.,33166721
 Canon Medical Components Europe B.V.,86954547
-Canon Medical Informatics B.V.,30141061
 Canon Medical Informatics Europe B.V.,27288635
 Canon Medical Systems Europe B.V.,27143943
 Canon Production Printing Netherlands B.V.,12002662
 CAN-PACK Netherlands B.V.,65982584
-CANSO B.V.,55171427
 Canyon Nederland B.V.,55655963
 Caotech B.V.,37077521
 Capayable B.V.,59234784
@@ -1874,7 +1906,6 @@ Cape Systems Integration B.V.,08166119
 Capgemini Nederland B.V.,30053172
 Capisoft B.V.,88278476
 CapitalT Management B.V.,74392980
-Caple B.V.,64272826
 CAPLINQ Europe B.V.,52503208
 Capptions B.V.,27305863
 CAPREIT NL I B.V.,67506488
@@ -1887,6 +1918,7 @@ CaptureTech Products B.V.,28084840
 Carat Nederland B.V.,34186991
 CarbExplore Research B.V.,68097522
 Carbon Trust Europe B.V.,74185039
+CarbonsAI B.V.,90829891
 CarbonX B.V.,60071052
 Carbyon B.V.,76485161
 CarCollect,22039448
@@ -1923,7 +1955,6 @@ CarUX Technology Europe B.V.,14088784
 Carv.com B.V.,84849738
 Carya Automatisering V.O.F.,27260060
 Cascoland,55552765
-Caselex B.V.,64887944
 Casengo Facilities B.V.,56953054
 CaseNine B.V.,58243968
 Caseware Nederland B.V.,22031439
@@ -1944,6 +1975,7 @@ Catering Utrecht B.V.,56298072
 Caterpillar Work Tools B.V.,16047090
 Catexel B.V.,24332343
 Cathay Pacific Airways Limited,34079171
+Cato Composites B.V.,30249080
 Cato Networks (EU) B.V.,80906036
 Cavotec Nederland B.V.,23078227
 Caya Studios B.V.,84051213
@@ -1976,6 +2008,7 @@ CCIC EUROPE Food Test B.V.,66758483
 CCIC Netherlands B.V.,68730306
 CCmath B.V.,34231454
 C-Corp B.V.,22035259
+C-Cube International B.V.,34231544
 CCV Group B.V.,09045274
 CCWH Holding B.V.,53497864
 CDR International B.V.,56270127
@@ -1994,7 +2027,9 @@ Cegelec Industry B.V.,56833695
 Cegelec Infra B.V.,20065021
 Ceka Telecom B.V.,89452518
 Celanese Europe B.V.,61484660
+Celanese Sales Netherlands B.V.,62739131
 Celebratix B.V.,89487621
+Celer Supply B.V.,94141894
 Celestia Satellite Test and Simulation B.V.,65304209
 Cell Signaling Technology Europe B.V.,28100442
 Cellares Netherlands B.V.,96542624
@@ -2022,6 +2057,7 @@ Centre for Human Drug Research,41167480
 Centric Netherlands B.V.,24181890
 Centrient Holding B.V.,71889027
 Centrient Pharmaceuticals Netherlands B.V.,14090826
+Centrum Voor Tandheelhunde Helmond B.V.,96929588
 Centrum voor Tandheelkunde Maarheeze B.V.,73473782
 Centuristics B.V.,84066660
 Century Distribution Systems (Europe) B.V.,24374662
@@ -2038,19 +2074,22 @@ Certhon Build B.V.,27237620
 Certis,30110489
 Certus Port Automation B.V.,58796762
 Cervo Dienstverlening B.V.,32130659
-CET Logistics B.V.,70898375
+CETIN International N.V.,95116648
 CEVA Freight Holland B.V.,34034262
 CEVA Logistics Headoffice B.V.,33132522
 CEVA Logistics Netherlands B.V.,16066165
 Cevinio B.V.,34219654
+CEYAS B.V.,97826790
 CF (Netherlands) Holdings Limited B.V.,34341583
 CF Industrial B.V.,53010302
 CFF Communications B.V.,33245987
+CFP Engineering B.V.,63644665
 CFP Groep B.V.,74703919
 CG Drives & Automation Netherlands B.V.,17033961
 CG Holding B.V.,63402475
 CGG Services (NL) B.V.,24294747
 CGI Nederland B.V.,33136004
+CGM Continental B.V.,42081871
 Chain Fashion Industries,24275629
 Chain Professionals B.V.,66326508
 ChainBalance B.V.,30205205
@@ -2087,7 +2126,6 @@ Chemelex Netherlands B.V.,33121367
 Chemelot Campus B.V.,52201619
 Chemours Netherlands,54013445
 Chemploy B.V.,62267604
-ChemPoint.com EMEA B.V.,50893254
 Chemship B.V.,30086290
 Chep Benelux Nederland B.V.,28032707
 Chevron Netherlands B.V.,24401696
@@ -2103,6 +2141,7 @@ China Center Amsterdam B.V.,53832248
 China Classification Society Rotterdam B.V.,52350932
 China Construction Bank (Europe) S.A. Amsterdam Branch,62538519
 China Eastern Airlines Corporation Limited,66171717
+China Financial Services B.V.,73720771
 China Great Hotel Management B.V.,52693457
 China Light Festival B.V.,56151209
 China Si Chuan Warmoesstraat B.V.,66047544
@@ -2136,7 +2175,6 @@ Chiropractie Westland B.V.,27325250
 Chiropractie Wijchen,09182391
 Chiropractie Wolters B.V.,12034400
 Chiropractie Zoetermeer,69056439
-Chiropractor van der Veen B.V.,09108991
 Chiropractor Van der Veen v.o.f.,09187247
 Choice Hotels Licensing B.V.,34135974
 Chordify B.V.,60387238
@@ -2155,6 +2193,7 @@ Chubu Electric Power Company Netherlands B.V.,75639815
 Chugoku Paints B.V.,20038825
 CI IV Coöperatief U.A.,77404777
 CI NMF I Coöperatief U.A.,75107910
+CIBG,50000535
 CIC International B.V.,65212142
 CIC NL B.V.,62074962
 Cicek Ler Telecommunicatie B.V.,27189920
@@ -2176,10 +2215,10 @@ Cipla Holding B.V.,58651160
 Circana B.V.,18043306
 Circle B B.V.,70274916
 Circle Imperium B.V.,60993448
+CIRCLE ONE FLEX B.V.,88727009
 CircleCI Netherlands B.V.,61013366
 Circolide Technologies B.V.,93525621
 Circonica Circular Energy B.V.,72954590
-Circular IQ B.V.,65210956
 Circularise B.V.,66543339
 CIRRO E-Commerce Europe B.V.,78487811
 Cirrus B.V.,61107581
@@ -2210,7 +2249,6 @@ CJ Wildbird Foods Europe B.V.,81114931
 C-Job & Partners B.V.,34289047
 CKD Corporation Europe Branch,34199214
 CKD Europe B.V.,24350255
-CKW Trading B.V.,58889604
 CL Solutions B.V.,76832155
 Claassen Diensten B.V.,90231813
 Clafis B.V.,01105589
@@ -2249,6 +2287,7 @@ Close Contact B.V.,33268804
 Closing the Loop B.V.,60758066
 Clou B.V.,14046498
 Cloud Crafters B.V.,94486565
+Cloud Garden Consumer Electronics B.V.,93371713
 Cloud Integrate B.V.,72242272
 Cloud Life B.V.,78459702
 Cloud Software Group Netherlands B.V.,56282885
@@ -2259,7 +2298,9 @@ Cloudflare Netherlands B.V.,82497060
 Cloudnation B.V.,72131632
 Cloudpact B.V.,90327683
 Clouds Capital B.V.,80886523
+Cloudscaler Technologies B.V.,91388651
 Cloudshapers B.V.,17233109
+Cloudwise B.V.,06073970
 CLS Services B.V.,30203820
 CLSA Europe B.V.,72509775
 ClusterVision Solutions B.V.,74556975
@@ -2269,6 +2310,7 @@ CM.com R&D 7 B.V.,73313750
 CMA-CGM (Holland) B.V.,24276503
 CMB.TECH Netherlands B.V.,86933027
 CMC Group Europe B.V.,33224969
+CMC International Trade & Service B.V.,77743008
 CME Amsterdam B.V.,71973761
 CMIS Operations B.V.,64812715
 C-Monc B.V.,70820848
@@ -2278,6 +2320,7 @@ CNC Grondstoffen B.V.,12033188
 CNL Groep B.V.,24417658
 CNODC Management B.V.,34256025
 CNS Media B.V.,09128939
+Coagulation Profile B.V.,72462051
 Coates Netherlands B.V.,77566750
 Cobbler ICT Services B.V.,05077635
 Cobra adviseurs B.V.,17232157
@@ -2291,6 +2334,7 @@ Cocoanect B.V.,61588024
 Cocoroco B.V.,81761449
 Coda Netherlands Holdings B.V.,82560072
 Code d'Azur Interactive B.V.,34266401
+Code for Good B.V.,95162003
 Code Internet Applications B.V.,27255884
 Code Nomads B.V.,70302669
 Code Nomads Rotterdam B.V.,90550943
@@ -2330,10 +2374,10 @@ College voor de toelating van gewasbeschermingsmiddelen en biociden,09212570
 Collie B.V.,89493281
 Colliers Design & Development B.V.,17252186
 Collins Foods Holdings Europe B.V.,84080787
-Color Concepts B.V.,24345285
 Colorant Chromatics Europe B.V.,57546614
 ColorMatrix Europe B.V.,17213716
 Colosseum Dental Klinieken B.V.,24447874
+Colosseum Robotics B.V.,42048092
 "Colsen, Adviesburo voor Milieutechniek B.V.",22050688
 Colt Technology Services B.V.,33303165
 Com.Tel International B.V.,32114531
@@ -2343,6 +2387,7 @@ Combifloat Systems B.V.,24162932
 Combined Barge Operators (C.B.O.) B.V.,30110470
 Combined Computer Services C.C.S. B.V.,30089418
 COMCAM Energy Sales B.V.,69833419
+Comecer Netherlands B.V.,01087139
 Comfort Payroll B.V.,75981254
 ComfortAce B.V.,55085695
 Command Alkon Netherlands B.V.,14043781
@@ -2359,6 +2404,7 @@ Companial B.V.,56784600
 Company Webcast B.V.,24384974
 Company.Info B.V.,33302047
 Compass Group Nederland Holding B.V.,34082317
+Compeer B.V.,28106582
 Competa It B.V.,27165153
 Compliment B.V.,17154914
 Compskill B.V.,60548525
@@ -2393,7 +2439,6 @@ Connect Solutions B.V.,56940327
 ConnectAir B.V.,90838947
 Connected Circles B.V.,72129301
 Connecterra B.V.,61840491
-ConnectWise S-K B.V.,65800656
 Conneqtech B.V.,63567385
 Connex B.V.,80178707
 conneXXion Nederland N.V.,32083680
@@ -2439,7 +2484,7 @@ Conversation Studio B.V.,86888439
 Converse Netherlands B.V.,34186851
 Convesting B.V.,86575880
 Convious,64967743
-Conway & Partners N.V.,24424599
+Conway Litigation & Arbitration N.V.,24424599
 ConXys Technologies International B.V.,32103773
 Cool Separations B.V.,27330539
 Coolblue B.V.,24330087
@@ -2448,6 +2493,7 @@ CoolGames B.V.,24474216
 CoolGames Media B.V.,61037605
 CoolGames Publishing B.V.,54992761
 Cooll Components B.V.,80294006
+Coolned B.V.,60861169
 Coolrec B.V.,17072571
 Coolset B.V.,84039264
 Cooper Consumer Health B.V.,56307675
@@ -2485,6 +2531,7 @@ Corex Asset Management Holding B.V.,16059530
 Corex Holding B.V.,94340080
 Corex International Management Services B.V.,60970812
 Corion B.V.,56941188
+Cornerstone Consultancy B.V.,76718409
 Cornerstone OnDemand Europe Netherlands B.V.,70766967
 Corning B.V.,34127518
 Corpag Holding B.V.,76580679
@@ -2520,7 +2567,6 @@ Coulisse B.V.,06067496
 Council of International Schools,52943372
 COUNT Energy Trading B.V.,67740731
 Countr Commerce Concepts B.V.,68975910
-Countr International B.V.,30242651
 Courdid Employer Services B.V.,91510724
 Coveo (Europe) B.V.,59805706
 Cover Genius Europe B.V.,73237426
@@ -2533,6 +2579,7 @@ Coyote Logistics Nederland B.V.,68498241
 CPH Pharma B.V.,34191409
 CPIC Europe B.V.,56575017
 CPM Europe B.V.,33106197
+CPM Partners B.V.,53235665
 CPMView Consulting B.V.,09181756
 CPYou B.V.,77405714
 Cradle Bio B.V.,84219092
@@ -2560,6 +2607,7 @@ Cregora B.V.,17221846
 Crem International B.V.,64736148
 Crest Dutch Machinery B.V.,05077025
 Crestec Europe B.V.,33264526
+Crestone Air Partners B.V.,67644694
 CRF International Holding B.V.,34288937
 CRH Nederland B.V.,28068878
 Crisp,71482288
@@ -2571,10 +2619,12 @@ Crocs Europe B.V.,27276812
 Croes Bouwtechnisch Ingenieursbureau B.V.,10032195
 Cromwell Netherlands B.V.,34142932
 Croonwolter&dros B.V.,64954153
+CROP accountants & adviseurs B.V.,67690580
 CROP registeraccountants,32166733
 CropIn Technology Solutions B.V.,77306724
 cropr B.V.,96106441
 CropX B.V.,53188772
+Crosby Hops B.V.,76171450
 Cross Options International I B.V.,33159851
 Crossroads International Church,34385150
 CrowdBuilding Tech B.V.,81149301
@@ -2585,7 +2635,6 @@ Crown Bioscience Netherlands B.V.,77296443
 Crown Deck B.V.,24382449
 Crown Laminates Holland B.V.,66363543
 Crown Relocations B.V.,23042710
-Cruden B.V.,34206285
 CRUN Tech B.V.,93783116
 CRV B.V.,09128755
 CRV Holding B.V.,09125050
@@ -2597,6 +2646,7 @@ Crystal Lagoons B.V.,53878779
 Crystalloids B.V.,34247825
 CS Digital Media B.V.,60106050
 CSafe Global Coöperatief U.A.,58418954
+CSB Energy Technology (EMEA) B.V.,24358151
 C-Shipping B.V.,24281871
 CSi Industries B.V.,18057257
 CSM Bakery Solutions Europe Holding B.V.,56145624
@@ -2606,6 +2656,7 @@ Ctac Nederland B.V.,34102528
 CTC Europe B.V.,94082456
 CTF Amsterdam B.V.,61000574
 CTH EU B.V.,68110383
+CTK Refrigerations,66044774
 CTO7 B.V.,54795710
 CtrlChain B.V.,72617217
 CTS International Logistics (Netherlands) B.V.,76363848
@@ -2627,6 +2678,7 @@ Curgoal,70526591
 Curiosity Venture Capital B.V.,83446168
 Currency Cloud Services B.V.,76606619
 Curvature LLC,34175039
+Cusp AI B.V.,94580715
 Customs Support Group B.V.,24294906
 Customs Support NCTS B.V.,24252173
 Cutr B.V.,82617805
@@ -2641,7 +2693,6 @@ Cyber Freight Amsterdam B.V.,34119762
 "CYBERDYNE, INC",72299800
 CyberLens B.V.,71351043
 Cybermeister B.V.,88347990
-CyberPeace Institute Stichting,94067155
 Cycle Link (Europe) B.V.,51277387
 Cycleon B.V.,30204625
 Cycling Sports Group Europe B.V.,06060448
@@ -2654,7 +2705,9 @@ Cymo B.V.,77760344
 Cytec Industries B.V.,24108520
 Cytek Biosciences B.V.,74997823
 Cytocypher B.V.,64058905
+D&L Chiropractic,90232348
 D&M Europe B.V.,17073774
+d&u audit B.V.,02032226
 D. SOLUTIONS B.V.,73358525
 D. TRADING B.V.,73358355
 D.O.R.C. Dutch Ophthalmic Research Center (International) B.V.,24167879
@@ -2668,6 +2721,7 @@ Da Vinci Derivatives B.V.,63796473
 Da Vinci Group B.V.,62888315
 Da Vinci Laboratory Solutions B.V.,24312114
 Daarnhouwer & Co B.V.,35026025
+DACCS B.V.,83537848
 Dachser Netherlands B.V.,09039871
 Dada Consultancy B.V.,09106692
 Daedong Kioti Europe B.V.,24484869
@@ -2685,9 +2739,11 @@ DairyDataWarehouse B.V.,51385309
 Daisycon B.V.,39073684
 Daitron (Netherlands) B.V.,88695891
 Daiwa House Europe B.V.,77560809
+Daiwa House Modular Europe Jan Snel B.V.,30124318
 Daiwa Kasei Europe B.V.,62679465
 Daksha Consultancy B.V.,84759003
 Dallas Netherlands Cooperative U.A.,64235254
+Dalli-De Klok B.V.,14054023
 Dalsem B.V.,27221420
 Dam 9 B.V.,58172149
 Damen Civil & Modular Constructions B.V.,80687628
@@ -2706,7 +2762,6 @@ Damen Workboats B.V.,76792595
 Damen Yachting B.V.,22047281
 Dana Petroleum Netherlands B.V.,27120679
 Dana SAC Benelux B.V.,28034356
-Dan-Bunkering B.V.,75566532
 Danfoss B.V.,24227769
 Danfoss Power Solutions II B.V.,78230403
 Danieli Corus B.V.,34079535
@@ -2725,6 +2780,7 @@ Darling Ingredients International Holding B.V.,17064839
 Darling Ingredients International IT Services B.V.,17088546
 DART Aerospace B.V.,72246111
 Darwin Recruitment B.V.,53725514
+Dash0 B.V.,42115158
 Dashmote B.V.,63300095
 Dassault Systèmes B.V.,30147672
 Daston B.V.,77724119
@@ -2746,7 +2802,6 @@ DataLane B.V.,72782234
 DataLyzer International B.V.,12048189
 Datamaran B.V.,80824390
 DataPebbles B.V.,78354617
-DataProphet International Operations B.V.,77590082
 DataSnipper B.V.,69343861
 Datavideo Technologies Europe B.V.,24194095
 Datelnet Group B.V.,71780076
@@ -2766,6 +2821,7 @@ DBR B.V.,23028207
 DBXB Netherlands B.V.,24366706
 DC Airco Company B.V.,37130167
 DC People,63919028
+DC Squad B.V.,98159356
 DCA Dienstverlening,83940464
 DCA Market Intelligence B.V.,52863778
 DCC Energy Nederland B.V.,32094780
@@ -2795,10 +2851,10 @@ De Herenkliniek B.V.,92194397
 De Heus Voeders B.V.,14626985
 De Jong & Laan Controle B.V.,06054458
 De Jong Combustion B.V.,24489047
+De Jong Gorredijk B.V.,01041354
 De Jong Plants,28095372
 De Kerk van Jezus Christus van de Heiligen der Laatste Dagen in Nederland,24481208
 De Kleijn Energy Consulting B.V.,52926915
-De Kok Staalbouw B.V.,20074900
 De Koninklijke Nederlandse Munt N.V.,30116000
 De Koninklijke Nederlandse Zwembond - KNZB,40477530
 De Korte Weg B.V.,20142702
@@ -2812,6 +2868,7 @@ De Oude Bibliotheek B.V.,59354461
 De Pooter B.V.,21006768
 De Praatmaat Groep B.V.,52941167
 De Regt Marine Cables B.V.,24196885
+de Ronners,02069112
 De Ruggesteun,60193611
 De Rugspecialist B.V.,66803209
 De Ruijter International B.V.,18115159
@@ -2819,6 +2876,7 @@ De Staffing Groep Nederland B.V.,11020532
 De Urbanisten B.V.,68453302
 De ViB fabriek B.V.,58738908
 De Voogt Naval Architects B.V.,34059966
+De Vries Titan B.V.,18076391
 De WarmteTransitieMakers B.V.,71166645
 De Werkunie B.V.,30257805
 De Zalen van Zeven B.V.,75203626
@@ -2827,6 +2885,7 @@ De Zwaluw Logistiek B.V.,36046107
 De Zwarte Hond Groningen B.V.,63642182
 Dealroom.co B.V.,59237368
 DEBoss B.V.,90734726
+DEBx Medical Holding B.V.,74639919
 Dec Netherlands B.V.,51119498
 Decathlon Netherlands B.V.,34306685
 DECATNS B.V.,90892488
@@ -2838,6 +2897,7 @@ DeedMob B.V.,67534554
 Deel Nederland B.V.,82007594
 Deep B.V.,34118003
 Deep Blue Capital B.V.,34296402
+Deep Sleep Technologies B.V.,92846343
 Deepdesk B.V.,74458418
 DeepL NL B.V.,84080930
 Deeploy B.V.,78193621
@@ -2855,6 +2915,7 @@ DEKC Maritime B.V.,02037627
 Dekimo Experts Delft B.V.,70326525
 Dekimo Experts Eindhoven B.V.,74470345
 Dekimo Experts Enschede B.V.,78648777
+Dekimo Experts Utrecht B.V.,95439641
 Dekker Management Beheer B.V.,36030162
 Dekker Olifanta B.V.,28055371
 Dekkers Visual Communication B.V.,17121214
@@ -2905,6 +2966,8 @@ Delta-N B.V.,27170474
 DeltaQuad B.V.,51835193
 DELVA Landscape Architects,61008001
 Demaco Holland B.V.,37079728
+DEMCON data driven solutions B.V.,84337257
+Demcon High-Tech Systems Delft B.V.,84337060
 DEMCON high-tech systems Eindhoven B.V.,82010781
 DEMCON high-tech systems Enschede B.V.,06076725
 DEMCON kryoz B.V.,08177692
@@ -2914,13 +2977,13 @@ DEMCON life sciences & health Enschede B.V.,06070325
 DEME Offshore NL B.V.,20064480
 Demir-Halk Bank (Nederland) N.V.,24199853
 DEMO Consultants B.V.,28071545
+Den Bosch Engineering,88476235
 Den Haag,27370927
 Den Haag Centrum voor Strategische Studies (HCSS) B.V.,27245148
 Den Hartogh Shared Services B.V.,50411160
 Den Mulder Boomteelt B.V.,55428142
 Den Ouden Materieel B.V.,16085715
 Denham The Jeanmaker B.V.,57908680
-Denim City HQ B.V.,59138785
 Denka International B.V.,21019769
 Denkavit Nederland B.V.,09036151
 Denkers Shipping B.V.,09149929
@@ -2932,16 +2995,20 @@ DENSsolutions B.V.,55763820
 Dent2Dent Hendrik Ido Ambacht B.V.,70711062
 Dental Benelux B.V.,81057660
 Dental Clinics Joure B.V.,67277608
+Dental Clinics Klazienaveen B.V.,54911648
 Dental Clinics Veenendaal B.V.,61835161
 Dental Robotics B.V.,69775702
 DENTAL Universe B.V.,27286953
 Dental365 Rotterdam B.V.,67451551
+Denti B.V.,32172555
 Dentons Europe LLP,34207824
 Dentons Europe LLP,73505323
 Dentsply Sirona Benelux B.V.,27088755
+Dentsu Creative Amsterdam B.V.,34220472
 Dentsu Netherlands B.V.,33202665
 DentVille B.V.,62534718
 Denyo Europe B.V.,30230846
+Denys Engineers & Contractors B.V.,27142635
 Deonet Group B.V.,17067870
 Deployment Matters Netherlands B.V.,70862109
 Dept Creative & Media B.V.,24431627
@@ -2951,6 +3018,7 @@ Dept NL Holding B.V.,92551033
 deRoostermakers B.V.,57927405
 Desa Construction NL B.V.,69222150
 Desah B.V.,01108003
+Design & Trading Roermond B.V.,90531876
 Design Associates B.V.,32085693
 Design Bridge and Partners B.V.,33267669
 Design Erick van Egeraat B.V.,66169240
@@ -2969,9 +3037,9 @@ Deus B.V.,76658007
 Deutsche Bank,33304583
 Deutsche Post International B.V.,33232511
 Deutsche Telekom Global Business Solutions Nederland B.V.,76706532
-Developers.nl B.V.,57560188
 DevelsteinCollge-Develsingel,40324154
 Devhouse Spindle B.V.,61958034
+Devleaps B.V.,90337034
 Devon India-NL B.V.,39084661
 DevOpsInternational B.V.,64080986
 DevRepublic B.V.,08181059
@@ -2999,11 +3067,12 @@ DHL Freight (Netherlands) B.V.,30130193
 DHL Global Forwarding (Netherlands) B.V.,34064736
 DHL Supply Chain (Netherlands) B.V.,24168570
 DHL Supply Chain Management B.V.,24270249
+DHO Logistics B.V.,81514190
 DHR International Holland B.V.,34359358
 DI Blue B.V.,51110288
 Diaconie van de Protestantse Gemeente,34341674
 Diagenius B.V.,83145109
-Diageo Brands,34138436
+Diageo Brands B.V.,34138436
 Diageo Nederland B.V.,30048592
 DialogueTrainer B.V.,66655404
 Diamond Chubu Europe B.V.,76464024
@@ -3020,6 +3089,7 @@ Dieseko Group B.V.,24443483
 DIF Management B.V.,34312941
 digi.bio B.V.,68119127
 Digibende Den Bosch B.V.,92179150
+DigiBoox B.V.,67731082
 Digidentity B.V.,27322631
 DigiGamma B.V.,71416269
 DIGIO ICT B.V.,17118274
@@ -3032,13 +3102,13 @@ Digital Realty Netherlands B.V.,66632463
 Digital Revolution B.V.,33267823
 Digital Survival Company B.V.,72043466
 DigitalOcean EU B.V.,60912006
+Dijkstra Plastics B.V.,06070178
 Dimaros B.V.,74959360
 Dimebox B.V.,61212563
 Dimenco B.V.,52677001
 Dimensio Verpakkingen B.V.,33236408
 Dimerce B.V.,76153282
 Dimerco Express Netherlands B.V.,34104688
-Dinel Construction B.V.,24326419
 Dinerate B.V.,55058590
 DIQQ B.V.,68646852
 DiReC B.V.,55206999
@@ -3092,6 +3162,7 @@ DocPlanner SubHoldings B.V.,66835364
 DOCS International B.V.,30161853
 Doctolib B.V.,63858975
 Documentation Generation B.V.,34133016
+Docuwork B.V.,04086230
 Doedijns B.V.,34139835
 Döhler Holland B.V.,20033050
 Doka Nederland B.V.,16057142
@@ -3100,6 +3171,7 @@ Dole Packaged Foods B.V.,78513499
 Dollar Shave Club B.V.,69517525
 Domino's Pizza Netherlands B.V.,18048127
 Domino's Pizza Overseas Franchising B.V.,34270574
+Dongfeng Motor Europe B.V.,97304824
 Dong-I.T. B.V.,55184391
 Donkers Automotive Group B.V.,16063110
 DOOR architecten B.V.,97348902
@@ -3151,6 +3223,7 @@ Driessen Overheid B.V.,17106428
 Drietech & Verhoef Ingenieursbureau B.V.,76340988
 DRIFT,60395575
 Drillster B.V.,34245954
+Driscoll International Holding B.V.,20124630
 Driscoll's of Europe B.V.,20124631
 DRN B.V.,50791125
 DROM,68637586
@@ -3172,7 +3245,7 @@ DSV Road Holding N.V.,12018468
 DTEK ENERGY B.V.,34334895
 DTEK GRIDS B.V.,73362417
 DTEK GROUP B.V.,59950293
-DTEK OIL&GAS B.V.,34284942
+DTEK OIL&GAS PRODUCTION B.V.,34284942
 DTEK RENEWABLES FINANCE B.V.,34389118
 DTEK RENEWABLES INTERNATIONAL B.V.,82760977
 DTEK RENEWABLES UKRAINE B.V.,58729011
@@ -3209,6 +3282,7 @@ Dürüm Company NL B.V.,34363924
 Dustin Netherlands B.V.,09078252
 Dutch Accounting House,17163160
 Dutch Analytics B.V.,66849381
+Dutch Bestsellers B.V.,18060693
 Dutch Boosting Group B.V.,09216835
 Dutch Coding Company B.V.,69760500
 Dutch Diagnostics B.V.,08058321
@@ -3220,7 +3294,7 @@ Dutch Payroll Experts B.V.,59095369
 Dutch Qargo B.V.,71111212
 Dutch Real Estate Company Amsterdam B.V.,86638343
 Dutch Recruitment Service B.V.,76705099
-Dutch Related Services B.V.,73996025
+Dutch Research Institute for Transitions B.V.,51760630
 Dutch Rose Solutions B.V.,52202682
 Dutch Sino Business Promotions,65707516
 DutCH2 B.V.,37123814
@@ -3259,6 +3333,7 @@ Dyno-Chiptuningfiles.com,66390990
 Dyson B.V.,34111070
 Dyson Technology B.V.,80177565
 DZM Data Solution B.V.,27280351
+E & C Nederland B.V.,14109676
 E D & F Man Holdings B.V.,24188202
 E Green Europe B.V.,84761415
 E Ink Netherlands B.V.,84837306
@@ -3280,6 +3355,7 @@ Eagle Holding Europe B.V.,14044687
 Eagle Seven Europe B.V.,82365474
 Eagle Simrax B.V.,14023536
 Eagle Vision Systems B.V.,32062776
+EAGM B.V.,57374317
 EarthToday.Com B.V.,72614439
 Ease2pay B.V.,69106460
 Easee B.V.,65846753
@@ -3301,6 +3377,7 @@ EasyDMARC B.V.,82516138
 Easygenerator B.V.,67709826
 Easygreen Energy Solutions B.V.,76708543
 Easyjet Airline Company Holland,33283357
+Easypark B.V.,34202913
 EasyStaff Payroll Select ZZP B.V.,18087515
 EASYVIT Pharmaceuticals B.V.,74897071
 easyworx flex B.V.,76626784
@@ -3320,6 +3397,7 @@ ECCO Global Business Development B.V.,61388351
 ECCO Leather B.V.,18059647
 ECCO Tannery (Holland),18122635
 ECCT,17078777
+ECE B.V.,64251039
 ECEM European Chemical Marketing B.V.,33163887
 Echemi Europe B.V.,76108635
 Echo Pharmaceuticals B.V.,32120554
@@ -3345,6 +3423,7 @@ eCONOwind B.V.,67605028
 Econvert Water & Energy B.V.,54029929
 Ecorus Projects B.V.,61010804
 ECORYS Nederland B.V.,24316726
+Ecoson B.V.,01050101
 Eco-Well B.V.,72223405
 ECR Nederland B.V.,17014719
 ECsens B.V.,76564045
@@ -3360,6 +3439,7 @@ EdgeConneX Europe B.V.,63051370
 edilon)(sedra B.V.,34033500
 Edis B.V.,60146524
 Edmond de Rothschild REIM (Benelux) B.V.,34311097
+Edsson Software B.V.,30248006
 Edufax B.V.,17074218
 EDUNAKHO B.V.,77866282
 Edwards Lifesciences B.V.,30163350
@@ -3369,10 +3449,12 @@ Eenvoudige Trade B.V.,89912284
 Eerlijke WOZ B.V.,67784968
 Eesysoft Software International B.V.,34375588
 EET.NU B.V.,50563319
+EEW Energy from Waste Delfzijl B.V.,02098589
 EF Corporate Education B.V.,34161319
 Ef International Language Schools B.V.,33267461
 Efeze B.V.,83405496
 EFFECT Holding B.V.,51514281
+Effective Energy Coöperatief U.A.,34256224
 Effectory B.V.,72541644
 Effectory Holding B.V.,33232007
 Efficy Nederland B.V.,27247845
@@ -3412,8 +3494,10 @@ Ekofine Holding & Finance N.V.,34211941
 Ekro B.V.,08033633
 Ekster B.V.,65094573
 El Niño B.V.,08140115
+E-Label Brabant B.V.,93392559
 Elacin International B.V.,18130264
 Elanco Nederland B.V.,71762345
+Elari B.V.,34268115
 elasticsearch B.V.,54656230
 Elastique B.V.,59329319
 Elation professional B.V.,50048775
@@ -3429,6 +3513,7 @@ Eldorado Gold Coöperatief U.A.,53699351
 eLEAF B.V.,09116766
 Electech Holding B.V.,24288161
 Electrip Global B.V.,78656230
+Electro-Cirkel RETAIL B.V.,66895332
 Electromagnetic Compatibility MCC B.V.,52798771
 Electron Performance B.V.,88464040
 Electron Technologies B.V.,29034307
@@ -3475,6 +3560,7 @@ Eltan B.V.,17104099
 Elten Logistic Systems B.V.,30273014
 Eltra Engineering B.V.,18049719
 Elycio Talen B.V.,58174338
+Elysee Netherlands B.V.,85860042
 E-magy B.V.,74270338
 EMAR Crewing B.V.,67316573
 Embers Support B.V.,75582546
@@ -3482,6 +3568,7 @@ Embraer Netherlands B.V.,52638243
 Emendis B.V.,51400251
 E-Mergo,27199736
 Emergo Europe Consulting B.V.,27345543
+Emergo Services B.V.,06032852
 Emerson Automation Solutions Final Control Netherlands B.V.,20025316
 Emerson College European Center,55308775
 Emerson Process Management,27145686
@@ -3494,6 +3581,7 @@ EMI Twente B.V.,77488784
 EMIS B.V.,62458949
 Emixa B.V.,87135302
 Emixa Integration Solutions B.V.,65629981
+EMK Capital (Netherlands) B.V.,75577682
 Emka Infra B.V.,76326683
 Emmett Green B.V.,72881437
 Emmett Green Engineering B.V.,77003055
@@ -3513,6 +3601,7 @@ Enable U,34228397
 Enablon Netherlands B.V.,34297520
 EnAppSys B.V.,67992358
 Enauta Netherlands B.V.,57118493
+ENCG B.V.,42067780
 Endeavour B.V.,73015822
 Endologix International Holdings B.V.,53359232
 Eneco Diamond Hydrogen B.V.,90411285
@@ -3543,7 +3632,6 @@ Engenius Networks Europe B.V.,52093808
 ENGIE Energie Nederland N.V.,05043978
 Engineering4solar B.V.,75275317
 Engineero B.V.,59762373
-EnginX,80595464
 Eni Energy Netherlands B.V.,27113806
 Eni International B.V.,33264934
 Eni Netherlands CCUS B.V.,81669798
@@ -3560,7 +3648,7 @@ ENPICOM B.V.,69524084
 Enquero B.V.,70843627
 Enquirya B.V.,63253984
 Enraf B.V.,27230372
-ENRC N.V.,34260677
+ENRC B.V.,34260677
 Enreach B.V.,39091093
 Entelect Netherlands,30208805
 ENTER B.V.,17186016
@@ -3583,6 +3671,7 @@ Enza Zaden Seed Operations B.V.,37116114
 Enza Zaden Services B.V.,97160970
 Enzyre B.V.,66018048
 EnzyTag B.V.,73327247
+EOC Belgium N.V.,01176611
 EOM Data Solutions B.V.,32070030
 Eonics Consultancy B.V.,57075425
 Eosta B.V.,30135547
@@ -3591,6 +3680,7 @@ EP NL B.V.,70521530
 EP NL Rijnmond Operations B.V.,24326849
 EPAM Systems Netherlands B.V.,58048375
 EPC Marine Contracting B.V.,54843855
+EPC Project Control Consulting B.V.,92641016
 EPEX SPOT SE,67569226
 EPHI B.V.,61611441
 EPI Operations B.V.,91988845
@@ -3612,11 +3702,9 @@ EQT Partners Netherlands B.V.,77321227
 Equal 1 Laboratories (The Netherlands) B.V.,93396627
 Equalture B.V.,69620172
 EQUANS,30059821
-EQUANS Infra & Mobility B.V.,35011527
 Equans Staffing Solutions B.V.,59091983
 equensWorldline N.V.,78527767
 equensWorldline SE,30220519
-Equileap B.V.,81633009
 Equilex B.V.,37092788
 Equine Integration B.V.,82484260
 Equinix (EMEA) B.V.,57577889
@@ -3642,6 +3730,7 @@ Erdotex B.V.,30149642
 ERESM European Residential Management B.V.,69073422
 Erez Corporate Service B.V.,58684948
 ERG Employment Services Global B.V.,69280878
+Ergon International N.V.,36046330
 ERICO Europe B.V.,18029351
 Ericsson Network Services B.V.,18082272
 Ericsson Telecommunicatie B.V.,18003683
@@ -3658,6 +3747,7 @@ ERPlastics B.V.,65429230
 ERSG B.V.,65959124
 Erstream,70793182
 ESD-SIC B.V.,02320474
+ESHA Infra Solutions B.V.,96124075
 Eshuis B.V.,05034274
 Eshuis Registeraccountants B.V.,08151214
 Eskra Bouw B.V.,27319941
@@ -3670,7 +3760,6 @@ Esperante Development B.V.,08069968
 Esro Petfood B.V.,90621999
 Essange Reagents,67177565
 Esse B.V.,34348686
-EssenceMediacom Netherlands B.V.,33289651
 Essense Service Design B.V.,62195158
 Essent Energy Group B.V.,09152897
 Essent N.V.,17115973
@@ -3679,7 +3768,6 @@ Essity Operations Hoogezand B.V.,02317047
 Essity Operations Suameer B.V.,01031782
 Esso Nederland B.V.,27004771
 Es-Steel B.V.,65116003
-EST Netherlands B.V.,94779244
 EST2021FW B.V.,85671681
 EST-Floattech B.V.,01162843
 ESTG B.V.,50459597
@@ -3699,6 +3787,7 @@ E-Trailer B.V.,64529096
 ETRMServices Netherlands,58053484
 Etteplan Engineering Solutions Netherlands B.V.,17156408
 Etteplan Netherlands B.V.,18050847
+EU Capital Trade B.V.,86530968
 EU Funding B.V.,77417232
 Euflex B.V.,17109183
 Euflex Employment Services B.V.,63816695
@@ -3731,14 +3820,15 @@ Eurofiber Cloud Infra B.V.,66521378
 Eurofiber Nederland,34134377
 Eurofins Analytico B.V.,09088623
 Eurofins Bactimm B.V.,10146813
+Eurofins BioPharma Product Testing Leiden B.V.,28088811
 Eurofins Central Laboratory B.V.,20049450
 Eurofins EAG Materials Science Netherlands B.V.,72390123
+Eurofins MASER B.V.,06069104
 Eurofins NBLSC Food Testing Netherlands B.V.,87689200
 Eurofins Nederlands Moleculair Diagnostisch Laboratorium B.V.,55505686
 Eurofins NSC Netherlands B.V.,52417905
 Eurofins Omegam B.V.,34215654
 Eurofins Professional Scientific Services Netherlands B.V.,61386960
-Eurofins PROXY Laboratories B.V.,28088811
 Eurofins Spinnovation Analytical B.V.,09141820
 Euro-Kytex Engineering B.V.,64714098
 Eurolida Coöperatief U.A.,71170960
@@ -3780,6 +3870,7 @@ Eurus Energy Europe B.V.,24274700
 Eusu Logistics B.V.,24433888
 EV Aftersales B.V.,96852623
 Eva Airways Corporation (Netherlands Branch),34092638
+Eva BioPharma B.V.,82603243
 Evalan B.V.,32111035
 Evalueserve Netherlands B.V.,63051087
 EVAM B.V.,73281123
@@ -3808,12 +3899,15 @@ Eviden International Global Functions B.V.,69802637
 Eviden Netherlands B.V.,30132762
 Evides N.V.,24170650
 e-Village B.V.,32080944
+Evim Makelaars B.V.,67535070
 Eviosys Aerosols & Promotional Packaging Netherland B.V.,36014044
 Evity Technologies B.V.,99075245
 Evmann Investments Holding B.V.,58227350
 Evoke B.V.,12054807
 Evolution Netherlands B.V.,66682452
 Evolution Security B.V.,84849010
+Evondos Group B.V.,75613379
+Evondos Netherlands B.V.,75613352
 Evonsys Europe B.V.,69374597
 Evos Amsterdam West B.V.,24406191
 Evos B.V.,76587819
@@ -3823,8 +3917,8 @@ EVS Netherlands B.V.,18029531
 Ewac B.V.,37072585
 EWART AMSTERDAM B.V.,63206900
 Ex Mente Europe B.V.,85181242
+Exact B.V.,27225828
 Exact Cloud Development Benelux B.V.,61877107
-Exact Group B.V.,27225828
 Exascend Europe B.V.,86997823
 Excellent Food Expert B.V.,72993871
 Excelya Netherlands B.V.,51255820
@@ -3842,6 +3936,7 @@ Exide Technologies B.V.,24176741
 EXIN Holding B.V.,30181332
 Exivity B.V.,69674191
 EXNER INGENIEURSTECHNIEK B.V.,10038374
+Exosens Netherlands B.V.,01152556
 Expat Housing Network B.V.,67812996
 Expat-Links@ B.V,11063119
 Expatrix B.V.,58864652
@@ -3873,15 +3968,16 @@ EY Advisory Netherlands LLP,73624926
 EY Belastingadviseurs B.V.,92702090
 EY Nederland B.V.,92702597
 EYC B.V.,55101321
+Eye Security B.V.,88574903
 Eyefashion Ermelo B.V.,95874437
 EyeOn B.V.,17116144
 EyeOn Zorg B.V.,17196213
-eyrise B.V.,17236601
 EZ Factory B.V.,69297878
 EZ Phone B.V.,39084284
 EZVIZ Europe B.V.,78758564
 F&S B.V.,89471067
 F&V Photographic Industry B.V.,52744701
+F. Wellink Lekkerkerk B.V.,29022235
 F.G. Progress B.V.,70135177
 F.G. Stijl B.V.,33270221
 F5 Networks Benelux B.V.,32117649
@@ -3894,6 +3990,7 @@ FABRICations B.V.,86825283
 Facade Hotel Amsterdam B.V.,66659558
 Facebook Netherlands B.V.,51401282
 Facial Harmony B.V.,67068731
+"Facility, Service & Management B.V.",18086024
 Facta Elektrotechniek B.V.,33250294
 Factor 75 B.V.,88275043
 FactorIT B.V.,62026097
@@ -3901,7 +3998,6 @@ Factors Chain International,40537377
 FactoryLab B.V.,66582385
 Factris,68666446
 FactSet Benelux B.V.,20132144
-Faculty of Skills,53801016
 Fagron B.V.,30064580
 Fagron Holding EMEA B.V.,56737335
 Fair Consulting Netherlands B.V.,88764354
@@ -3915,12 +4011,12 @@ Fairtrade Original B.V.,72720476
 Fairtree Capital Europe,71802312
 Fairways Logistics B.V.,61478466
 Fall Creek Farm and Nursery The Netherlands B.V.,12052149
+Falqon Systems B.V.,85254541
 Famed B.V.,31043929
 Famelab B.V.,78604478
 Fancom B.V.,12015669
 Fangage B.V.,66554721
 Fansen Exploitatie B.V.,63635097
-Fantazm B.V.,65021010
 FareHarbor B.V.,71480404
 Farm Dairy,24327163
 Farm Frites International B.V.,24180852
@@ -3938,7 +4034,6 @@ Fast Hazard B.V.,94768277
 Fast Imaging B.V.,71867473
 Fasten B.V.,37085814
 Fastenal Europe B.V.,20112509
-FasterIntel B.V.,62258605
 FastFocus B.V.,59285575
 FastMicro B.V.,76203247
 Fastned B.V.,54606179
@@ -3950,7 +4045,9 @@ FC C.V.,75623277
 FC Talos B.V.,97541575
 FCA Netherlands B.V.,33164133
 FCC Construccion S.A.,76504972
+FCL Components Europe B.V.,33281312
 FCPM III Services B.V.,56419899
+FDR Risk B.V.,87242885
 FEA Consultancy B.V.,88402533
 Feadship Refit & Services B.V.,34074893
 Federación Nacional de Cafeteros de Colombia B.V.,27243258
@@ -3971,6 +4068,7 @@ Fenergo Sentinels B.V.,82155305
 Fenestrae B.V.,27155784
 Feniks Warehousing Solutions B.V.,90377168
 Fenix Consulting Delft B.V.,27240004
+Fenix EPIC B.V.,57902585
 Fenix Outdoor Logistics B.V.,64755177
 Fenzi AGT Netherlands B.V.,64454827
 FEPshop B.V.,73370975
@@ -3983,7 +4081,6 @@ Fertiglobe MENA B.V.,58726160
 Fertilife Benelux B.V.,76536912
 Fertipaq B.V.,57691851
 Fesla Charge B.V.,76210073
-Feyecon Development & Implementation B.V.,33242864
 Feyenoord Rotterdam N.V.,24363218
 FF Quant Advisory B.V.,70817979
 FFM Online B.V.,61296805
@@ -4008,6 +4105,7 @@ Fietshangar B.V.,82482187
 FIFPro Commercial Enterprises B.V.,24370027
 FIFPro Holding B.V.,24369707
 Fifty5Blue Netherlands B.V.,87941031
+Fil Investment Management (Luxembourg) S.à r.l. Netherlands Branch.,42027030
 Filasflex Uitzendbureau B.V.,59701137
 filerskeepers B.V.,70576343
 Film Impact B.V.,66360722
@@ -4016,12 +4114,10 @@ Finalist IT Group B.V.,24243482
 Finalyse Netherlands B.V.,30253968
 Financial Access Capital Management B.V.,34357920
 Financial Transaction Services B.V.,68914016
-Financiële Diensten Amsterdam B.V.,33187036
 FinanSentra B.V.,67289010
 "Finch Capital Partners, B.V.",67035752
 Finchtree B.V.,24174331
 FincoEnergies B.V.,62265199
-Fincog B.V.,74850520
 Finday B.V.,62205498
 Findest B.V.,68240023
 FindHotel B.V.,66043077
@@ -4042,8 +4138,8 @@ FireID Middle Earth B.V.,75679019
 Firemane B.V.,87900157
 Firestone Industrial Products Europe B.V.,09178597
 Firm24 B.V.,58579532
+Firma H. Holland en Zoon,06012627
 First European Compliance Services B.V.,75654822
-First Light Digital B.V.,76137228
 First Line Software B.V.,58362126
 FIRST PRIVACY B.V.,76063267
 FirstFocus Internet Marketing B.V.,56706375
@@ -4095,13 +4191,13 @@ Flexous Mechanisms B.V.,67343295
 Flexport Customs B.V.,80033970
 Flexport Group B.V.,64391043
 Flexport International B.V.,80033946
-FlexService Solutions B.V.,28090507
 Flextronics Logistics B.V.,12038111
 Flexxy B.V.,73969559
 Flight Centre Travel Group (Netherlands) B.V.,34320444
 Flikkema Innovation Management & Consultancy B.V.,82467668
 Flink Nederland B.V.,70667381
 Flinndal B.V.,34195553
+Flits Software B.V.,97063398
 Flitsmeister B.V.,55408567
 FlixBus B.V.,64024989
 Flo Health NL B.V.,81264682
@@ -4134,6 +4230,7 @@ Flutterwave Netherlands B.V.,88023192
 Flux Groep B.V.,51516616
 Flux Landscape Architecture B.V.,75223295
 Flying Fish Water Mobility B.V.,76707563
+Flynth adviseurs en accountants B.V.,34058255
 Flynth Audit B.V.,09063021
 Flyover Attractions B.V.,99268108
 FLYR Netherlands B.V.,83708316
@@ -4160,7 +4257,6 @@ Fokker Services B.V.,20083483
 Foldam Staalbouw B.V.,24342031
 Folding Boxboard Eerbeek B.V.,08038270
 Follow this,62049933
-Fonq.nl B.V.,30193631
 Fontem Ventures B.V.,56714955
 Fonterra (Europe) Coöperatie U.A.,50122541
 Fonterra Europe Manufacturing B.V.,57438048
@@ -4186,6 +4282,7 @@ ForestEffect Management B.V.,66867142
 Forever Direct E.U. B.V.,24434826
 Forexx Group B.V.,66077478
 Fork and Grate Payroll Services B.V.,66853826
+Forkliftcenter Services B.V.,54704553
 Form International B.V.,05050630
 Forma Property Advisory Services B.V.,66050111
 "Formax, Inc.",34069454
@@ -4212,6 +4309,7 @@ Forza Refurbished B.V.,63330164
 Foseco Nederland B.V.,09087414
 Fossil Europe B.V.,33247795
 Founda Health B.V.,76708829
+Founders Quarter B.V.,42086360
 FoundersBuddy B.V.,71796371
 FOUNT B.V.,61547166
 Fountainhead International B.V.,66741246
@@ -4249,6 +4347,7 @@ FREE NOW Netherlands B.V.,88464334
 Freeday B.V.,80204589
 Freetime Company B.V.,08154831
 Freezitt,12059706
+Freiberga Dental B.V.,77806875
 Freight International Holding B.V.,51487454
 Freightlive B.V.,53328175
 Frencken Machining B.V.,98177370
@@ -4276,11 +4375,13 @@ Frits van Dongen Architecten en Planners B.V.,72634154
 FRMWRK B.V.,24304186
 Froconsur B.V.,01076844
 Frontclear Management B.V.,60351489
+Frontera NewCo B.V.,42127630
 Frontier Finance Solutions B.V.,63401959
 Frontmatec B.V.,08049717
 FrontValue B.V.,85985228
 FrostByte B.V.,97984876
 Fruit Freshi B.V.,85202673
+Fruitmasters Veiling B.V.,11018591
 Fruitone Europe,56993137
 FS NL Hilton Rotterdam OpCo 19 B.V.,70615691
 F-Secure B.V.,85817481
@@ -4309,7 +4410,6 @@ FUJIFILM Manufacturing Europe B.V.,18025280
 FUJIFILM SonoSite B.V.,34235932
 Fujipoly Europe B.V.,91968224
 FUJITRANS (EUROPE) B.V.,34142517
-Fujitsu Components Europe B.V.,33281312
 Fujitsu Technology Solutions B.V.,30089204
 FUL Foods B.V.,77357558
 Fulfilment Solutions B.V.,53521307
@@ -4343,6 +4443,7 @@ FXR B.V.,77326245
 Fyffes,24079630
 Fyffes International SA - Netherlands,86706071
 Fyndr B.V.,77878779
+Fysio Alphen B.V.,85267031
 FysioHolland B.V.,30165675
 Fysiotherapie De Rietlanden B.V.,01135925
 Fysiotherapie de Tochten B.V.,96071370
@@ -4357,6 +4458,7 @@ G.C. de Jong Construction B.V.,22031684
 G.J. van Olst B.V.,20074975
 G2 Surveys B.V.,71322183
 G3 Worldwide Mail,27190356
+G4S Beheer B.V.,33145682
 GA International Inc.,58125248
 GAC Netherlands B.V.,24191700
 Gadeta B.V.,64786560
@@ -4368,6 +4470,7 @@ Galaxy Specialties Europe B.V.,93499256
 Galderma Benelux B.V.,34277838
 Galileo B.V.,17146233
 Galvamé Metaalveredeling B.V.,24158637
+GameGeneration B.V.,78315506
 Gamegos B.V.,73286974
 GameHouse Europe B.V.,17146077
 Gamepoint B.V.,27169445
@@ -4397,9 +4500,7 @@ GCC Europe B.V.,24345456
 GCC Groen & Civiele Cultuur B.V.,09177553
 GCE-Group B.V.,76040348
 GCO (Global Conference Organisers) B.V.,23061347
-"GCP Europe Management S.à r.l., Dutch branch",76778827
 GD-iTS Forwarding B.V.,11054730
-GDS Services B.V.,53776402
 GE Aviation Netherlands B.V.,33266425
 GE Healthcare,17064140
 GE Vernova Nederland B.V.,24191939
@@ -4413,6 +4514,7 @@ Gearbox Innovations B.V.,66873932
 Gears of Leo Netherlands B.V.,09153589
 Gebhard B.V.,71543813
 Gebiedsmanagers B.V.,56905815
+Gebr. Van Kessel Wegenbouw B.V.,11016659
 Gebr. van 't Hek B.V.,37109050
 Gebr. Van Vliet B.V.,27235542
 Gebroeders Bakker Zaadteelt en Zaadhandel B.V.,37008098
@@ -4458,6 +4560,7 @@ Geodis C.L. Netherlands B.V.,12037189
 GEODIS FF Netherlands B.V.,24193709
 GeoICT Opleidingen B.V.,51710471
 GeoJunxion B.V.,24284810
+Geokapti B.V.,86007203
 Geolog North Sea B.V.,60896221
 Geonius Geotechniek B.V.,14048726
 GeoPhy B.V.,59182679
@@ -4472,6 +4575,7 @@ Geris B.V.,14101428
 Gerlach & Co. Internationale Expediteurs B.V.,12030332
 Gerwil Crewing B.V.,32143103
 Get Components Group B.V.,67545947
+Get Payrolling B.V.,51279088
 Getaround B.V.,72687398
 Get-E International B.V.,63711443
 Getir B.V.,75897903
@@ -4482,7 +4586,9 @@ Geva Sol B.V.,28103930
 Gezondheidscentrum Plato,37123115
 Gezondheidscentrum Vijfhoek B.V.,77730089
 GezondheidsGilde Chiropractie B.V.,88895335
+GF Netherlands B.V.,42021885
 GfK Netherlands B.V.,64327744
+GGM Consulting B.V.,93622732
 GGN Mastering Credits B.V.,17240971
 GGzE,17141715
 GGZ-Reflection Haaglanden B.V.,58919031
@@ -4492,6 +4598,7 @@ Giada Technology B.V.,75489678
 Giant Europe B.V.,39042936
 Giant Europe Manufacturing B.V.,39062535
 Giant Leap Technologies B.V.,34219450
+Gibbs Hill B.V.,67307906
 Gibson Europe B.V.,34180426
 GIDARA Energy Investments B.V.,82955360
 GIDARA Energy Technology Solutions B.V.,27372897
@@ -4509,11 +4616,13 @@ Gilead Sciences Netherlands B.V.,34249498
 Gili Amsterdam B.V.,57407436
 Gili Utrecht B.V.,57560870
 Ginkgo Bioworks Netherlands B.V.,63747871
+GISI Global Treasury Holdings B.V.,97655066
 GitHub B.V.,61237523
 GitLab B.V.,60034831
 Givaudan Nederland B.V.,32043950
 GK Design Europe B.V.,33190417
 GKN Fokker Aerospace B.V.,23088399
+GL Link (Europe) B.V.,64356337
 Glassworks Amsterdam Ltd,61618411
 GlaxoSmithKline B.V.,27141630
 Glencore International Import B.V.,24436992
@@ -4530,6 +4639,7 @@ Global Drilling B.V.,91188172
 Global Energy Services B.V.,28075847
 Global Experience Specialists (GES) Limited,58489746
 Global Factories Total Engineering and Manufacturing B.V.,27301594
+Global Food Group B.V.,55990347
 Global Fruit Point Services B.V.,24385603
 Global International B.V.,34092319
 Global IT & Services B.V.,17239055
@@ -4553,6 +4663,7 @@ Global VAT Compliance,27377928
 Global-C Nederland B.V.,37123711
 GlobalOrange B.V.,34271366
 Globalscan B.V.,08187278
+Globus Medical B.V.,66693608
 Gloconsol B.V.,24404594
 Glory Global Solutions (Netherlands) B.V.,34307397
 Glosec NL B.V.,62649183
@@ -4562,11 +4673,11 @@ Glycostem Therapeutics B.V.,30226371
 GMG Europe B.V.,85492884
 GMP+ International B.V.,27364542
 GMS Management Solutions Netherlands B.V.,73844780
+GN Audio Benelux B.V.,20113074
 GN Hearing Benelux B.V.,09033081
 G-Nius,17143400
 Go Daddy Netherlands B.V.,34330982
 Go Gracht Service C.V.,34202679
-GO Sharing B.V.,76717321
 GoBoony B.V.,62857452
 GoCancel B.V.,83708847
 Gocase Int Coöperatief U.A.,65322525
@@ -4574,6 +4685,7 @@ GoCloudNow,76977897
 Godavari Biorefineries B.V.,34325188
 Godrej Consumer Holdings (Netherlands) B.V.,34388379
 Goedegebuur Vlees Rotterdam B.V.,24163213
+Goedegebuure Slaaptechniek B.V.,30283043
 Goes Handling B.V.,73981745
 GOFO Logistics Solution B.V.,78487633
 GoGlobal Netherlands B.V.,81248954
@@ -4590,7 +4702,6 @@ Gomibo Platforms Technology B.V.,96169052
 Gomocha B.V.,61927201
 Good Will Instrument Euro B.V.,60878401
 GoodHabitz B.V.,17217883
-Goodix Technology (Netherlands) B.V.,76153029
 Goodman Netherlands B.V.,17086670
 Goodmesh B.V.,72830220
 Goodpack Europe B.V.,30217273
@@ -4600,6 +4711,7 @@ Google Netherlands B.V.,34198589
 Gooiland Elektro B.V.,32033463
 GoPro B.V.,70263949
 GoReefers South Africa B.V.,24344939
+Gorilla Services,63707217
 Gorka HBP B.V.,72016930
 GorKam B.V.,83617752
 Gorman-Rupp Europe B.V.,01054500
@@ -4607,6 +4719,7 @@ Gormley Chiropractie,27271827
 Gortemaker Algra Feenstra architects B.V.,29033487
 GoSpooky B.V.,66046343
 GOT Technologies B.V.,58183973
+Gotink Catering B.V.,38015173
 GOTO EUROPE B.V.,76958167
 GOUDA REFRACTORIES B.V.,29011939
 Goudappel B.V.,38017479
@@ -4628,7 +4741,6 @@ Grain Data Consultants B.V.,73229326
 Grain Finance B.V.,89212797
 Grandis Engineering B.V.,60646195
 GrandVision Retail Holding B.V.,34237823
-GrandVision Supply Chain B.V.,54122511
 Graniet Import Benelux B.V.,14627636
 Grant Fortress B.V.,73807206
 Grant Thornton Accountants en Adviseurs B.V.,28105565
@@ -4637,7 +4749,6 @@ Grant Thornton Expatriate Services B.V.,28096260
 Grant Thornton Specialist Advisory Services B.V.,22031267
 Grants Office B.V.,80045162
 Grapevine Nederland B.V.,55180361
-GraphPolaris Holdings B.V.,93300131
 Graphtec Europe B.V.,82114137
 Gras Horeca B.V.,52891364
 GRASP Innovations B.V.,75183986
@@ -4663,7 +4774,6 @@ Greencovery B.V.,71549374
 Greenfields B.V.,05073258
 GreenFlux Assets B.V.,55511171
 Greenhost,62576593
-Greening Components B.V.,59720301
 Greenleaf Europe B.V.,14093051
 GREENROAD B.V.,37092698
 GreenShift B.V.,95880011
@@ -4691,15 +4801,13 @@ Grolleman Vrieshuis Exploitatie Maatschappij B.V.,38023985
 Grolsche Bierbrouwerij Nederland B.V.,06060381
 Grondboorbedrijf Haitjema B.V.,05040374
 Groot Ship Design B.V.,04079099
-Groothandel M.H. Bal,27245374
+Groove Quantum B.V.,92696112
 Group 2000 Nederland B.V.,06061483
 Group Moovs B.V.,28066374
-GROUP9 B.V.,52504875
 GroupA B.V.,24371308
 Group-IB Europe B.V.,78559863
 Groupon Goods Netherlands B.V.,60734752
 Groupon Netherlands B.V.,14130545
-Growatt New Energy B.V.,73162027
 Growers Packers B.V.,70239746
 Growing Minds B.V.,51924722
 Growteq B.V.,73695971
@@ -4717,17 +4825,18 @@ GSH Klusbedrijf,62743279
 GSK Vaccines B.V.,70232091
 GSR - Vereniging voor Gereformeerd Voortgezet Onderwijs in de Randstad,76402282
 G-Star Raw C.V.,51877058
+GTM-Advanced Structures B.V.,24369125
 GTS Investments B.V.,53438949
 GTT Netherlands B.V.,34124296
 Guapa B.V.,57717729
 Gucci Netherlands B.V.,33302171
 Guerrilla B.V.,34189949
-Guesty NL B.V.,69375798
 Guidehouse Netherlands B.V.,30161191
+Guideways B.V.,96540885
 Guidion Nederland B.V.,34235335
 Guido de Groot Design B.V.,33290101
+GUILLEMOT NETHERLANDS B.V.,88538559
 Gulf Turbo Solutions B.V.,92327664
-Güller Güller Architecture Urbanism,24466419
 GumGum Netherlands B.V.,54711746
 Gunnebo Doetinchem B.V.,09076282
 Gunnebo Safe Storage Nederland B.V.,24327755
@@ -4739,7 +4848,6 @@ GustoMSC B.V.,53601343
 GUT AMSTERDAM B.V.,88077179
 Gutami Solar Development B.V.,75414082
 Güven Supermarkt B.V.,70265208
-"Guy Carpenter, Netherlands Branch",61835293
 GVA Textielveredeling B.V.,09136361
 GVT Intermodal Freightmanagement B.V.,57635420
 GXO LOGISTICS NETHERLANDS B.V.,16057665
@@ -4748,7 +4856,6 @@ GXO LOGISTICS SERVICES NETHERLANDS B.V.,33293385
 Gyes B.V.,87045710
 Gymnastiek- en Turnvereniging De Hazenkamp,09105821
 GymPass B.V.,63430975
-Gyron Crew B.V.,18070710
 H & H Select B.V.,24437257
 H & M Hennes & Mauritz Netherlands B.V.,33208311
 H&M Hennes & Mauritz Services B.V.,73243299
@@ -4769,11 +4876,13 @@ H4A Industrie Service B.V.,22064486
 Haagsche Rugby Club (HRC),27083963
 Haagse Transvaal Bereidingsapotheek B.V.,89204689
 Haagstad Multi Service B.V.,27181560
+Haan Industrial Services B.V.,14634548
 Haas-Mondomix B.V.,32090739
 Haba Trading B.V.,52866289
 Habeo+ Hogeschool B.V.,20097716
 Habets Industrial Components & Surface Technology B.V.,14037850
 HABO B.V.,29028801
+HABO GWW B.V.,27162618
 Hack Rentmeesters B.V.,72010355
 HackerOne B.V.,58601325
 Hacousto Holland B.V.,27194770
@@ -4786,6 +4895,7 @@ Haicheng Mobile Company (Netherlands) B.V.,77657519
 Haiku Tech Europe B.V.,14067752
 Hail & Cotton International B.V.,30138211
 Hairtec Kliniek B.V.,86158406
+Hairworld Istanbul B.V.,66559367
 Haitima Valve B.V.,14086803
 Haiwode Trading B.V.,64439704
 Hajari Multitasking B.V.,05058450
@@ -4845,7 +4955,7 @@ Hape Electric B.V.,39032486
 Happeo B.V.,87199181
 Happiest Minds Technologies Pvt. Ltd.,58867910
 Happitech B.V.,62365835
-Hardt B.V.,66815266
+Harbour Energy Netherlands Holdings B.V.,94262497
 Hari's Treasure B.V.,34318216
 Harlem Next B.V.,70543070
 Harley-Davidson Retail B.V.,74709224
@@ -4883,10 +4993,12 @@ HaynesPro B.V.,31047540
 Hays Services B.V.,64139298
 Hazera Seeds B.V.,24144712
 HB RTS Holding B.V.,50077406
+HBF Techniek B.V.,94320357
 HBG Betonstaal B.V.,78050138
 HBM Machines B.V.,24352948
 HBN Au Pair Services B.V.,74460269
 HC Health B.V.,61804177
+HC to Green B.V.,92054692
 HCL Technologies B.V.,58805206
 HD Advisory & Services B.V.,61757969
 HD HYUNDAI and SHELL Base Oil Europe B.V.,99580829
@@ -4896,6 +5008,7 @@ HDM Pipelines B.V.,52533026
 HE Space Operations B.V.,28059038
 HE Tubing Netherlands B.V.,58110046
 HEAD Uitzendbureau B.V.,24428815
+HeadFirst B.V.,34091804
 Headlands Technologies Europe B.V.,72524804
 Health Net TPO,41211943
 Healthcare for Internationals Limburg B.V.,82947708
@@ -4910,6 +5023,7 @@ Heatmaster,24249007
 HeatMatrix Group B.V.,17235788
 HeatTeQ Refractories Services B.V.,34328553
 HeatTransformers B.V.,72999489
+Heema B.V.,75103834
 Heembouw Architecten B.V.,28070011
 Heerema Engineering Solutions B.V.,74177826
 Heerema Marine Contractors Nederland SE,58180362
@@ -4924,6 +5038,7 @@ Heijmans Utiliteit Metaal B.V.,17109863
 Heijmans Woningbouw B.V.,28093405
 Heineken Group B.V.,34258660
 Heineken International B.V.,33103545
+Heineken N.V.,33011433
 Heineken Nederland B.V.,33127977
 Heineken Nederlands Beheer B.V.,33103437
 Heineken Netherlands Supply B.V.,74457659
@@ -4938,6 +5053,7 @@ Hello Energy B.V.,64546292
 Hello Straw B.V.,63127377
 HelloCode B.V.,64906019
 HelloFresh Benelux B.V.,54601312
+HelloFresh New Ventures B.V.,95592539
 Helloprint B.V.,64710815
 Helly-Hansen Distributie B.V.,14048191
 Helmond,17272669
@@ -4967,12 +5083,16 @@ Hermion B.V.,17237316
 Héroult Marine Modules B.V.,23086358
 Heroyam B.V.,85832650
 Hertz Automobielen Nederland B.V.,34049337
+HES Bulk Terminal Rotterdam B.V.,24117182
 HES International B.V.,71112200
 Hesta Eindhoven B.V.,17167908
+Hestocon Certification Services,64813673
 Het Branche Bureau B.V.,32094401
 Het Bureau Interim B.V.,08093917
 Het Ceintuur Theater B.V.,60447176
 Het Droompaleis B.V.,65968379
+Het Koninklijk Concertgebouw N.V.,33014504
+Het Nederlandse Rode Kruis,40409352
 Heuschen & Schrouff Foods Group B.V.,14043299
 Heusden,17278565
 Heusschen*Copier Stad + Landschap,14089954
@@ -4983,6 +5103,7 @@ HewSaw International B.V.,75944081
 Hexing Europe B.V.,87096730
 Hexion VAD B.V.,65974875
 Hey Honey B.V.,70656657
+HG International B.V.,39063985
 HHOYA B.V.,18132271
 Hiab Benelux B.V.,65633881
 Hibino Europe B.V.,76463818
@@ -4998,6 +5119,7 @@ Hightech ICT B.V.,71191690
 Hightekers B.V.,59617667
 HIHCL Amsterdam B.V.,34384203
 HIHCL HP Amsterdam Airport B.V.,51762676
+Hikari Miso Trading (EU) B.V.,42155515
 Hikrobot Europe B.V.,92001890
 Hikvision Europe B.V.,34359062
 HIL International Lawyers & Advisers B.V.,34150071
@@ -5022,13 +5144,11 @@ Hirexa Solutions B.V.,68736428
 HIRO-MicroDataCenters B.V.,69049165
 Hirose Electric Europe B.V.,34196753
 Hisamitsu Netherlands B.V.,99009250
-Hitachi Astemo Netherlands B.V.,53118561
 Hitachi Construction Machinery (Europe) N.V.,20030174
 Hitachi Consulting Belgium BVBA,33295838
 Hitachi Energy The Netherlands B.V.,74422634
 Hitachi High-Tech Europe GmbH,42010966
 Hitachi Rail GTS Netherlands B.V.,50907514
-Hitachi Rail GTS Support B.V.,69635676
 Hitachi Vantara Nederland B.V.,11027590
 Hitec Holding B.V.,55481892
 Hitec Power Protection B.V.,06078910
@@ -5048,7 +5168,6 @@ HLB Blömer accountants en adviseurs B.V.,30128316
 HLTech Legal Technology & Consulting B.V.,84721200
 HMB Meubelen B.V.,81227728
 HMC Westeinde,61262935
-HMD Mobile International Oy,68761457
 HMH Holding B.V.,82719322
 HMM (Netherlands) shipping B.V.,24266952
 HMS Industrial Networks B.V.,11060009
@@ -5061,8 +5180,9 @@ HOCHTIEF Infrastructure GmbH Nederland,63492296
 Hodes Weill NL B.V.,85769002
 Hoerbiger Benelux B.V.,14025151
 Hofman Dujardin Architecten B.V.,59749199
+Hofsecure,72468440
 Hofstetter B.V.,53447344
-Hogan Lovells International LLP,34360441
+Hogan Lovells Cadwalader International LLP,34360441
 Hogeschool der Kunsten Den Haag,41156013
 Hogeschool Inholland,37099586
 Hogeschool van Amsterdam,34215054
@@ -5114,6 +5234,7 @@ Hoogheemraadschap Hollands Noorderkwartier,37161516
 Hoogheemraadschap van Rijnland,51137747
 Hoogwegt International B.V.,09033303
 Hopmans FlexStay B.V.,61873268
+Hoppe Schiedam B.V.,55448682
 Hoppenbrouwers Techniek,18034290
 Hopper Engineering and Consultancy B.V.,75453088
 Hopper Netherlands B.V.,84054778
@@ -5121,7 +5242,6 @@ Hoppinger,24300171
 HORAIZON technology B.V.,62892789
 Horecagroep Breda Holding B.V.,64158942
 Horizon3 AI B.V.,98906003
-Horlings Accountants & Belastingadviseurs B.V.,37080345
 Horrex Horren,24199054
 HORSES2FLY B.V.,60596392
 Hortimare B.V.,52431355
@@ -5150,11 +5270,14 @@ Hotelchamp B.V.,63134292
 Hotelschool The Hague,41150185
 Hotmart B.V.,60335777
 Hotmart Technology Holding B.V.,60332433
+Hotpay B.V.,98533983
 Hotraco Agri B.V.,12027894
 Hottinger Bruel & Kjaer Benelux B.V.,08183075
 Houcon Cargo Systems B.V.,23081496
 House of Bratz B.V.,75244853
 HousingAnywhere B.V.,58882693
+Houten,30279619
+Houtense MC Apotheken B.V.,60217529
 Houthoff Coöperatief U.A.,34216182
 Howden M&A (Germany) GmbH,74880071
 Howden Netherlands B.V.,06057845
@@ -5172,7 +5295,7 @@ HQ Pack B.V.,17050109
 HQ Precision Cleaning B.V.,54925975
 hqVirtual B.V.,54113539
 HR Europe B.V.,53660404
-HR Savvy OÜ B.V.,58213988
+HR Savvy B.V.,58213988
 HR Via Care B.V.,24057494
 HRC International B.V.,14078909
 HRM Loket B.V.,08208011
@@ -5185,6 +5308,7 @@ HSO Nederland B.V.,28082490
 HSOS Industrial Services B.V.,24476282
 H-Stream B.V.,14084401
 HSU.nl,58935010
+HSWE Investments B.V.,71143343
 HTL-DHT B.V.,17022476
 HTM Personenvervoer N.V.,27014495
 HTNS Benelux B.V.,50615955
@@ -5193,7 +5317,6 @@ Huafon Chemicals Europe B.V.,77509412
 Huawei Technologies (Netherlands) B.V.,34219858
 Huawei Technologies Coöperatief U.A.,34270027
 HUB Organoids B.V.,90780833
-Huboo Technologies B.V.,82468575
 HubSpot Netherlands B.V.,86156349
 Hudl B.V.,64473120
 Hudson River Biotechnology B.V.,63335611
@@ -5205,6 +5328,7 @@ Huhtamaki Finance B.V.,33148484
 Huhtamaki Molded Fiber Technology B.V.,01053692
 Huhtamaki Nederland B.V.,01051894
 Huisartsenpraktijk Feijenoord B.V.,54749751
+Huisman Etech Experts B.V.,10031181
 Huisman Fabrication Personnel B.V.,84355212
 Huisman Personnel Services B.V.,55783368
 Huispedia,71325824
@@ -5233,6 +5357,7 @@ Hydraloop Systems B.V.,71713190
 Hydrauvision Rijnmond B.V.,24341283
 Hydro Extrusion Drunen B.V.,17205924
 HydroThane STP B.V.,17228914
+Hydryx B.V.,92281524
 HyET Electrolysis B.V.,83894160
 HyET Hydrogen B.V.,09206356
 HyET Lithium B.V.,86706748
@@ -5246,7 +5371,6 @@ Hyperion Technologies B.V.,58607013
 Hypersoniq B.V.,80892949
 Hypertherm Europe B.V.,23093035
 Hypoport B.V.,34177144
-hyposhaker B.V.,62716743
 Hypotheek Visie Centrale B.V.,17074312
 Hyster,10011311
 HYUNDAI EVERDIGM EUROPE,95314075
@@ -5304,10 +5428,14 @@ Icecat N.V.,30259744
 ICEE International B.V.,69306958
 IceMobile Agency B.V.,34359257
 Icepay B.V.,27348492
+icetubs B.V.,87358891
+Iceventures B.V.,34154076
+ICEYE Netherlands B.V.,42031864
 iChoosr B.V.,30266372
 ICL Europe Coöperatief U.A.,51376490
 ICL Fertilizers Europe CV,34290445
 iClusion B.V.,63939207
+ICM Polymers,88052931
 Iconic People Holland B.V.,87347652
 Iconic Works B.V.,96927763
 Iconica Development B.V.,85042641
@@ -5335,6 +5463,7 @@ IDTrust B.V.,73764272
 IDTV Film & Video Productions B.V.,33173279
 IEO Transformatoren B.V.,20010279
 IF Image Factory B.V.,57776458
+IF Technology,09065422
 Ifco Funderingsexpertise B.V.,29032656
 "Ifla, International Federation of Library Associations and Institutions",40407191
 iFlavours B.V.,34116601
@@ -5369,7 +5498,6 @@ IKRA Bakkerij B.V.,64582868
 ILIAS A&D B.V.,34162643
 IlionX Group B.V.,24335617
 illumina Netherlands B.V.,17188953
-Ilumno Licensing Coöperatief U.A.,70113963
 ILX Management,60634464
 im | innovating B.V.,18021428
 IM Efficiency Technologies B.V.,62117556
@@ -5411,6 +5539,7 @@ IMS Space Consultancy GmbH,68619774
 In Summa Innovation B.V.,18074640
 In Synergy B.V.,83971246
 In2Care Trading B.V.,59036613
+In2Dialog B.V.,88334716
 In2Intel B.V.,75572958
 inaho Europe B.V.,81071515
 Inalfa Development & Support Services B.V.,14101967
@@ -5436,7 +5565,7 @@ Independer,34117387
 Index Hospitality Systems B.V.,16059423
 INDG Digitale Communicatie B.V.,02065160
 India Palace Restaurant B.V.,74145614
-"Indian Restaurant """"Koh-I-Noor""""",33166283
+"Indian Restaurant ""Koh-I-Noor""",33166283
 Indie B.V.,33285532
 Indofil Industries (Netherlands) B.V.,60309598
 Indorama Holdings B.V.,55703917
@@ -5447,6 +5576,7 @@ Indurex B.V.,97502278
 Industrial Ceramic Linings B.V.,24364595
 Industrial Material Supply Centre,63804395
 INDUSTRIO B.V.,75753820
+indysource B.V.,70243859
 InEight NL B.V.,82013470
 I-NETsoftware B.V.,08074966
 Infa Techniek B.V.,18125767
@@ -5461,9 +5591,9 @@ Infinitas Technology B.V.,76181103
 Infinite Acres Holding B.V.,64757404
 Infinite Process Solutions B.V.,59647094
 Infinite Simulation Systems B.V.,31050053
+Infinity Analysis & Consultancy B.V.,67965660
 Infinity Global Europe B.V.,56693818
 Infinity Power Holding B.V.,76234312
-Infinity Recycling B.V.,73308846
 Infinium Consulting B.V.,37149913
 Info Support B.V.,30135370
 Info.nl Holding B.V.,33263663
@@ -5477,9 +5607,7 @@ Infor (Barneveld) B.V.,01077394
 Infor (Netherlands) B.V.,71181822
 InforIT B.V.,17158488
 Informa Markets B.V.,30076951
-Informatica Software Nederland B.V.,64688127
 Information Development Europe B.V.,93073259
-Infostrada Statistics B.V.,30130355
 Infosys BPM Limited,55214290
 Infosys Limited,34158909
 Infotopics AfT B.V.,83106723
@@ -5490,6 +5618,7 @@ ING Bank N.V.,33031431
 ING Bank Personeel B.V.,27193847
 ING Groep N.V.,33231073
 Ingenieursbureau Geodelta B.V.,27232426
+Ingenieursbureau IOB B.V.,24230842
 Ingenieursbureau Kok & van den Heuvel B.V.,76325784
 Ingenieursbureau List B.V.,68782209
 Ingenieursbureau-XYZ B.V.,09165634
@@ -5511,9 +5640,10 @@ Initio Cell B.V.,87140225
 Initium IT B.V.,74001884
 Ink Retouch EU B.V.,87603128
 Ink Strategy B.V.,68479514
+Ink.Fish Kitchen B.V.,97725617
+InKaart.nu,53624254
 INKEF Capital B.V.,50127837
 Inkloud Europe B.V.,61131121
-Inkoopcombinatie Nederland B.V.,57215812
 Inkubis B.V.,20134640
 inlumi B.V.,30163413
 Inmark Europe B.V.,61540501
@@ -5571,13 +5701,13 @@ insightsoftware Netherlands B.V.,30230944
 "InsingerGilissen, a Quintet Private Bank (Europe) S.A. branch",80510132
 InSites Consulting B.V.,24488573
 Insmed Netherlands B.V.,63209020
-INSPX,70517266
 Installatiebedrijf Gebr. Janssen B.V.,16070037
 InstallTech B.V.,11046782
 Instamat Warmtetechniek B.V.,08059442
 Instant Development B.V.,62663844
 Instant NanoBiosensors B.V.,89644921
 InsTech Netherlands B.V.,69008434
+Institut de Sélection Animale B.V.,16080941
 Institute for DiagNostic Accuracy Consulting B.V.,73331260
 Institute for Housing and Urban Development Studies B.V.,41125933
 Instruqt B.V.,71834346
@@ -5588,6 +5718,7 @@ Intal B.V.,37123126
 INTECSEA B.V.,27177463
 Integer Technologies B.V.,84670150
 Integra Klimaatplafonds B.V.,34338211
+Integrated Laser Photonics B.V.,98077465
 Integrated Mechanization Solutions B.V.,06091119
 Integri Marine and Offshore Services B.V.,83507337
 Integris Composites B.V.,67216927
@@ -5607,15 +5738,17 @@ Inter IKEA Systems B.V.,27232886
 Inter IKEA Treasury B.V.,90478401
 Intercept B.V.,58096973
 Interchange Detacheren B.V.,74556681
+Interdobs B.V.,24384758
 Interdos Pharma B.V.,24273897
 Interface European Manufacturing B.V.,50970364
+Interface International B.V.,09035655
 Interflon B.V.,20084409
 Interfood B.V.,17052481
 Interfood Global B.V.,17079506
 Interforce Networks B.V.,28084412
 Intergas Verwarming B.V.,04068371
+InterGlobe Aviation Limited,91898765
 Intergraph Benelux B.V.,34052453
-Interior Overstock B.V.,75745712
 InterMetro Industries B.V.,20124347
 Intermission Film Europe B.V.,71393129
 Intermodal Telematics B.V.,59281553
@@ -5629,6 +5762,7 @@ International Baccalaureate Organization (IBO),50776355
 International Brands Group B.V.,70093539
 International Confederation of Midwives,27286042
 International Congress and Convention Association (ICCA).,40409074
+International Dental Center B.V.,84643250
 International Development of Technology B.V.,20119511
 International Direct Sourcing B.V.,62992112
 International Flavors & Fragrances I.F.F. (Nederland) B.V.,32001848
@@ -5643,7 +5777,7 @@ International Solid Waste Association,74279807
 International Step by Step Association,34113137
 International Travel Support Centre B.V.,23080118
 International Wellness Resorts B.V.,52086755
-"Internationale Montessori Vereniging """"Association Montessori Internationale"""" A.M.I.",40531711
+"Internationale Montessori Vereniging ""Association Montessori Internationale"" A.M.I.",40531711
 Internationale School Eerde B.V.,08113245
 Internova Professional Lighting B.V.,20079768
 Intero Integrity Services,30128245
@@ -5694,6 +5828,7 @@ Invest International Development B.V.,83526773
 Invest International Public Programmes B.V.,83526617
 Investion Management B.V.,68443684
 Invest-NL N.V.,76635457
+Invisix Measuring Systems B.V.,97757772
 Involvation Interactive B.V.,30252101
 Invue Security Products B.V.,32069087
 iO on-site B.V.,56564899
@@ -5708,7 +5843,6 @@ IP Handlers B.V.,56568282
 IP Parking B.V.,17180180
 IPAC eu Coöperatie U.A.,63093847
 Ipcos B.V.,11042994
-Ipcos DOF B.V.,72015306
 IPearl,61214337
 IPknowledge B.V.,24359806
 IPP-PRS Holding B.V.,14625500
@@ -5718,11 +5852,11 @@ iProspect Nederland B.V.,34281510
 IPS Group B.V.,24318308
 IPS Group Holding B.V.,70367965
 iPS powerful people,34097674
+Ipsen Farmaceutica B.V.,33221355
 Ipsos B.V.,33187718
 IPSS Engineering B.V.,09204626
 i-psy PsyQ Brijder B.V.,27321698
 IPT B.V.,18090416
-"iptiQ EMEA P&C S.A., Nederlandse vestiging",84296089
 iptiQ Life S.A.,60611952
 IPTP LTD,34275840
 iPublications B.V.,32115766
@@ -5738,7 +5872,6 @@ IQVIA Solutions B.V.,39062857
 Ir. Olav's Globetrotters B.V.,69438234
 Irdeto B.V.,34073774
 IReckon B.V.,50026607
-I-Refact B.V.,59584203
 Iris Ohyama Europe B.V.,33305122
 IRM Europe B.V.,55519520
 IRM Systems B.V.,53363019
@@ -5748,13 +5881,16 @@ IRS International B.V.,82466750
 Is Technology Investments B.V.,94405603
 Isbank AG / Amsterdam Branch,33299065
 I-SEC International Security B.V.,34222467
+ISIFLO,09023510
 iSIGHT Partners Europe Holdings B.V.,51905418
 ISIS - Innovative Solutions in Space B.V.,27293068
 Isispace II B.V.,53231279
 Isko International B.V.,55080243
 Isle Utilities B.V.,62928082
+ISNL B.V.,97958026
 Isobionics B.V.,14098887
 iSolve Technologies Europe B.V.,75385953
+iSprout B.V.,87408287
 ISR Support Europe B.V.,80473512
 Isteq B.V.,58490973
 ISVWorld B.V.,30282408
@@ -5764,12 +5900,12 @@ IT Solutions Worldwide B.V.,72768916
 IT Visors ECM B.V.,50443712
 IT&Care B.V.,17099969
 Italiaans Restaurant La Madonnina,34138806
-ITAM solutions B.V.,17215145
 IT-Button.com B.V.,66237165
 ITC Infotech India Limited,34354341
 i-team Professional,58299416
 ITEC B.V.,81433271
 Itility B.V.,17192936
+itizi B.V.,65679083
 IToday B.V.,66775809
 Itonomy B.V.,65821882
 IT-People B.V.,60276142
@@ -5815,6 +5951,7 @@ J. de Jonge Shared Service B.V.,67261159
 J. de Ridder B.V.,31028649
 J. Kobussen Holding B.V.,58501134
 J. Lensveld & Zonen B.V.,24203293
+J. van Walraven Holding B.V.,30065779
 J. Wiertsema Notariaat B.V.,34376291
 J.A. Benschop Electriciteitswerken B.V.,30073853
 J.A.M. de Rijk B.V.,20031758
@@ -5865,7 +6002,7 @@ JCR Europe B.V.,87579952
 JD Engineers B.V.,01084602
 JD Sports Fashion B.V.,57824193
 JDA Software Netherlands B.V.,17123108
-JDE Peet's N.V.,73160377
+JDE Peet's B.V.,73160377
 JDriven B.V.,51739070
 Jean Heybroek B.V.,30094746
 Jedlix B.V.,64589897
@@ -5905,6 +6042,7 @@ JLA Loading Technology B.V.,58922075
 JLG EMEA B.V.,34158044
 JOA Ontwerp/Advies B.V.,27263148
 Joanknecht Assurance B.V.,17058227
+Job-agency B.V.,95095438
 Jobpertunity B.V.,61705632
 John Deere Fabriek Horst B.V.,12020529
 John Fluevog Shoes Europe B.V.,70006652
@@ -5916,6 +6054,7 @@ Johnson Controls Systems & Service B.V.,20104886
 Johnson Health Tech. Netherlands B.V.,27284558
 Joinson & Spice B.V.,51449781
 Jois B.V.,83374779
+Joloda B.V.,12059857
 Jomec Business and Legal Consulting B.V.,24463696
 Jomec International Business Support B.V.,27262060
 Jona International Transport B.V.,59457171
@@ -5941,6 +6080,7 @@ JTB Netherlands,33249941
 JTC Institutional Services Netherlands B.V.,34292344
 JTEKT Europe Bearings B.V.,23035139
 JTV Rotterdam B.V.,54105854
+Judo Bond Nederland,40410022
 Julius Clinical Research B.V.,30244124
 Juma International B.V.,58573909
 Jumbo Supermarkt,16044409
@@ -5994,15 +6134,16 @@ Kalsec Europe Ltd.,17118934
 Kaltun North Europe B.V.,53871421
 Kamer van Koophandel,59581883
 Kamet Trading B.V.,32109762
+Kaminski Advies B.V.,86918850
 Kanefusa Europe B.V.,17106559
 KANholland B.V.,72001402
 Kanon Loading Equipment B.V.,08013878
 Kantar Netherlands B.V.,33134494
 Kanters Special Products B.V.,17076311
 Kao Business Services B.V.,69257434
-Kaon Interactive Europe B.V.,76645932
 Kapsch TrafficCom B.V.,51239663
 Kardan N.V.,34189974
+Karhu Holding B.V.,24235272
 Karl Lagerfeld Europe B.V.,55253563
 Karl Lagerfeld Group B.V.,55008887
 Karl Lagerfeld International B.V.,53647785
@@ -6024,6 +6165,7 @@ Kayak WFS B.V.,55826563
 Kazakhmys Holding Group B.V.,60683880
 Kazemi Tandartspraktijken B.V.,27307660
 KazMunaiGaz Finance Sub B.V.,34249875
+KB Segro B.V.,84718048
 KC International Netherlands B.V.,34299160
 KCAP B.V.,24178521
 KCI the engineers B.V.,24167697
@@ -6038,13 +6180,16 @@ Keesing Media Group B.V.,34194861
 Keesing Reference Systems B.V.,33230429
 Keijzer Drijer Priester & van der Stoel,24256809
 Keiron Printing Technologies B.V.,80101062
+Keldow Enterprises B.V.,24259636
 Kellogg Brown & Root Services B.V.,28094533
 Kelly Managed Services (Nederland) B.V.,27268082
+Kelp Blue Biotech B.V.,81744382
 KEMA B.V.,73117455
 KEMBIT Operations B.V.,54390362
 Kemira Rotterdam B.V.,24188834
 Kemppi Benelux B.V.,20075273
 Kenbri Fire Fighting B.V.,24308115
+KENC Engineering B.V.,08131007
 Kendrion N.V.,30113646
 Kenes Education B.V.,52475557
 Kenners B.V.,64792447
@@ -6054,11 +6199,12 @@ kentivo,56442661
 Kenvue Netherlands B.V.,18027271
 Kenya Airways,56020864
 Kenz-Figee Group B.V.,54136288
+Kepa B.V.,88206920
 KERN Engineers B.V.,81776896
+Kernpraktijken Fysiogroep Zaandam,72773634
 Kerridge Commercial Systems (Nederland) B.V.,65432770
 Kerry (NL) B.V.,33284663
-Kerry Logistics (Netherlands) B.V.,04078209
-Kersten Beheer en Onderhoud B.V.,09099095
+Kersten Energie en Beheer B.V.,09099095
 Ketel One Worldwide B.V.,34294626
 Keter Benelux B.V.,18077759
 Ketjen Netherlands B.V.,32073705
@@ -6069,6 +6215,7 @@ Keva Europe B.V.,74520385
 Kevin's Garages Supply B.V.,83848495
 Kewell Europe B.V.,91013925
 Kewpie Trading Europe B.V.,33216470
+Key Arg B.V.,89388496
 Key Quantum International B.V.,75032198
 Key Technology B.V.,11026956
 KeyGames Network B.V.,14077784
@@ -6112,6 +6259,7 @@ Kinderdagverblijf De Maan Rotterdam B.V.,54583985
 Kinderdagverblijf Sam & Kids B.V.,61991554
 Kinderopvang Knotwilg B.V.,77470826
 KINETI B.V.,69124809
+Kineto B.V.,42092048
 Kinetron,18026551
 King Environmental Services Limited,64091899
 Kingdom Culture Communication,76279111
@@ -6147,15 +6295,16 @@ Kleyn Group B.V.,11032895
 Kleynen Consultants B.V.,72989793
 KLG Europe Venlo B.V.,12017610
 Klikkie B.V.,68840853
-Klimhal Amsterdam B.V.,34229447
 Kling Biotherapeutics B.V.,81812256
 Klip B.V.,29018732
 Klippa App B.V.,74785834
 KLK Kolb Specialties B.V.,06005765
+KLN Logistics Holding B.V.,04078209
 Klook Travel Technology B.V.,71097937
 Klup B.V.,65923685
 KLUSUP B.V.,57214999
 Kluwer Law International,27152618
+KMG EP Netherlands Energy Coöperatief U.A.,34284345
 KMG International N.V.,24297754
 KMNL Lodestar Shipping B.V.,34315904
 KMS B.V.,34112710
@@ -6213,6 +6362,7 @@ Koninklijke Boon Edam International B.V.,37094070
 Koninklijke Brill B.V.,28000012
 Koninklijke Bunge B.V.,24020546
 Koninklijke Douwe Egberts B.V.,01045536
+Koninklijke Drukkerij Em. de Jong bv,18022186
 Koninklijke DSM N.V.,14022069
 Koninklijke Euroma B.V.,08027912
 Koninklijke Fabriek Inventum B.V.,30001132
@@ -6238,17 +6388,16 @@ Koninklijke VIV Buisman B.V.,01047742
 Koninklijke Vopak N.V.,24295332
 Konnektus B.V.,30288396
 Konnektus Support B.V.,65748204
+Konutherm B.V.,08125528
 Koopman International B.V.,33217959
 Koopmans Meel B.V.,01057569
 Kopano B.V.,65860012
 Koplus B.V.,52746801
 Koppert B.V.,27216926
-KopShop B.V.,66873452
 Körber Supply Chain NL B.V.,61904783
 KORE Wireless Nederland B.V.,52861791
 Korean Air,33137655
 Korean Register B.V. i.o.,63305682
-Korn Ferry (NL) B.V.,33282348
 Korn Ferry Advisory (NL) B.V.,30096468
 Korper ICT B.V.,71899391
 korth tielens architecten B.V.,34319200
@@ -6301,7 +6450,6 @@ Kropman Installatietechniek B.V.,09204509
 Krosakiharima Europe B.V.,34352309
 Kruitbosch Zwolle B.V.,05014212
 KrypC Technologies Europe B.V.,69531285
-KS Industries B.V.,23086991
 KSB Industries B.V.,28058288
 KSZ Transport B.V.,61523925
 KTBA Netherlands B.V.,18047485
@@ -6332,9 +6480,11 @@ Kureha Europe,32065765
 Kuriyama Europe Coöperatief U.A.,63332531
 Kuros Biosciences B.V.,30197637
 KUSAUTO EUROPE B.V.,66364043
+Kuunders Technoworks,62988662
 Kuwait Petroleum (Nederland) B.V.,24025263
 Kuwait Petroleum Europe B.V.,24148084
 KV Enterprises B.V.,24351012
+Kvadrat Shade Services B.V.,06054791
 KV-Delicatessen,23051922
 KVE Composites B.V.,27239456
 KVE Composites Repair B.V.,27185151
@@ -6374,7 +6524,6 @@ LAG Velsen B.V.,98856561
 Lagerwey Wind B.V.,08151204
 Lagom Automation B.V.,73759805
 Lainsburgh Europe B.V.,57312672
-Lake3D B.V.,75129825
 Lallemand Netherlands B.V.,30245452
 Lam Research International B.V.,09151553
 Lamb Weston B.V.,22026293
@@ -6409,7 +6558,6 @@ Laurentius Stichting voor Katholiek Primair Onderwijs,41160449
 Lawrence Equipment Europe B.V.,50418491
 LBC Tank Terminals Group B.V.,83453784
 LC Packaging International B.V.,29014906
-LCC North Central Europe B.V.,16078359
 LCDH Holland B.V.,73969095
 LCL (The Netherlands) B.V.,51541297
 Ldesign Media,86167979
@@ -6446,6 +6594,7 @@ Legadex B.V.,34303161
 legalparc B.V.,72730285
 Legamaster International B.V.,08044740
 Leger des Heils Welzijns- en Gezondheidszorg,41208154
+Legian Legends B.V.,27199724
 LegionellaDossier Tech B.V.,80989187
 Legrand AV Netherlands B.V.,34221210
 Leiden Cryogenics B.V.,28056762
@@ -6458,8 +6607,6 @@ LEKKER international B.V.,60449055
 Leli Holland B.V.,78361931
 Lely Industries N.V.,24220073
 Lely International N.V.,24441877
-Lely Nederland N.V.,24441878
-Lely Services B.V.,59364335
 Lely Technologies,27184864
 Lelypharma B.V.,39082752
 Lelystad Platform B.V.,67915833
@@ -6508,10 +6655,11 @@ LHIC Netherlands II B.V.,52452409
 Libertatis Ergo Holding B.V.,28071688
 Liberty Bishop (Netherlands) Ltd,75105551
 Liberty Blume B.V.,98248359
-Liberty Global Benelux Services B.V.,95681124
 Liberty Global Corporate B.V.,80203779
+Liberty Global Holding B.V.,34242712
 Liberty Global Technology Services B.V.,80203582
 Libra Energy B.V.,37140128
+Lidya Globus B.V.,92455603
 Liebherr-Nederland B.V.,31030145
 Life Fitness (Atlantic) B.V.,24254910
 Life Fitness Shared Services Center,24292381
@@ -6520,7 +6668,6 @@ Life Technologies Europe B.V.,29040249
 Lifecell Ventures Coöperatief U.A.,34298299
 Lifely B.V.,66180074
 LifeQ B.V.,69311544
-Lifetri Uitvaartverzekeringen N.V.,69933332
 L-IFT B.V.,62421174
 Liftinstituut Holding B.V.,34157357
 Liftoff-MCE B.V.,86199722
@@ -6534,7 +6681,6 @@ Lightspeed Netherlands B.V.,17229470
 Lightyear Layer,78271363
 Ligo B.V.,63699060
 Lijfkracht B.V.,59430729
-Like Minds Consulting B.V.,66102170
 Lily Maas,01090497
 Lily Maas Logistics B.V.,87795418
 Limagrain Nederland B.V.,22000154
@@ -6549,6 +6695,7 @@ Linde Gas Benelux B.V.,24269483
 Linden IT B.V.,56679920
 Lindex B.V.,24198586
 Lindor Machinefabrieken B.V.,23074334
+Lindor Products B.V.,23074331
 Lindsay International Holdings B.V.,34262200
 Lindt & Sprüngli (Netherlands) B.V.,73086614
 Lineage Dutch Coöperatief U.A.,68781113
@@ -6575,12 +6722,15 @@ Lipton Teas and Infusions B.V.,81254075
 Lipton Teas and Infusions Netherlands B.V.,81871058
 LIQAL B.V.,60310057
 Liquid Enterprises B.V.,24407492
+Liquit Software B.V.,64053326
 Liroy B.V.,27186427
+Lisman Vorkheftrucks N.V.,30041674
 Lismar Engineering B.V.,33278604
 LITASCO Benelux B.V.,24328460
 Litecad B.V.,04070505
 Lite-On Technology (Europe) B.V.,33300776
 Littelfuse Netherlands B.V.,72434341
+Little India Amsterdam B.V.,84539380
 Liugong Machinery Europe B.V.,34371519
 Liveaboard.com B.V.,58348336
 LiveDrop B.V.,83120564
@@ -6597,9 +6747,11 @@ Lleverage B.V.,94442045
 Lloyds Bank GmbH,72211342
 Lloyd's Register EMEA,24350455
 LM Wind Power R&D (Holland) B.V.,33256041
+lnfinity 2 Capital B.V.,73308846
 LNRS Data Services B.V.,33293475
 loadmaster.ai B.V.,91802881
 LOBSTER Innovations B.V.,82171025
+Local Bookkeeping B.V.,84836369
 Locamation B.V.,06057207
 Lockheed Martin Global Inc.,34379390
 Locsense B.V.,77655508
@@ -6644,19 +6796,18 @@ Lovapharm Consulting B.V.,57989060
 Lovechock B.V.,58032622
 Lovevery Europe B.V.,78165008
 Lovink Enertech B.V.,09100466
-Lowell Financial Limited,73389579
 Lowland Nederland B.V.,34214161
 Loxodon B.V.,56428731
 Loyal Cargo Services B.V.,71842764
 Loyens & Loeff N.V.,24370566
 Loyyo B.V.,78623707
-LR B.V.,77518101
 LRQA Nederland B.V.,24247948
 LS ELECTRIC Europe B.V.,34359767
+LS MnM Inc.,42108582
 LSI - Netherlands B.V.,61284912
 LT Foods Europe B.V.,66787726
 LTD NL B.V.,69556318
-LTIMindtree Limited,34215231
+LTM Limited,34215231
 LTP Import Export,71397930
 "Lubbers, Boer & Douma B.V.",57535744
 Luchthaven Hotel Beleggingsmaatschappij BV,33293945
@@ -6707,7 +6858,6 @@ Lynx B.V.,34253246
 Lyondell Chemie Nederland B.V.,24314683
 LyondellBasell Industries Holdings B.V.,24344658
 Lytho B.V.,28052701
-Lyv B.V.,64601862
 M & I Broadcast Services B.V.,32051488
 M & S Logistics B.V.,24294179
 M Moser Associates B.V.,73319074
@@ -6727,6 +6877,7 @@ Maarschall Group B.V.,08182316
 Maas en Kleiberg Subsidieadvies B.V.,64573648
 Maas International Holding B.V.,17140971
 Maas Marine & Industrial Equipment B.V.,24293650
+Maas Projecten B.V.,93142153
 Maass Special Alloys Nederland B.V.,62767526
 Maastricht Aachen Airport B.V.,66013283
 Maastricht Aviation Aircraft Services B.V.,14056157
@@ -6748,13 +6899,11 @@ Mace Macro Europe Limited,57964858
 Mace Management Services B.V.,58358242
 Macee B.V.,58546758
 Macee Solutions B.V.,68965044
-Mach 2 Pharmafreight B.V.,73746851
 Mach development B.V.,34210018
 Machine Fabriek Elburg B.V.,08060939
 Machine2Learn B.V.,69485844
 Machinefabriek Boessenkool B.V.,06002557
 Machinefabriek G. Naaktgeboren Rotterdam B.V.,24119154
-Machinefabriek Gebrs. Frencken B.V.,17047541
 Machinefabriek Heerbaart B.V.,06084094
 Machinefabriek Kreber B.V.,24226178
 Machinefabriek West-End B.V.,28011121
@@ -6763,6 +6912,7 @@ Macrogen Europe B.V.,69716099
 Macroscoop B.V.,27139432
 Macs B.V.,14058272
 Madaster Shared Services B.V.,78153301
+Maden Food B.V.,88503763
 Madern Automation B.V.,62216546
 Madison People International B.V.,27247337
 Maersk Line Netherlands B.V.,24139123
@@ -6770,13 +6920,13 @@ Maersk Logistics & Services International B.V.,56203810
 Maersk Logistics and Services Netherlands B.V.,24154050
 Maestr B.V.,82530912
 Maestra B.V.,70240833
-Maeve Aerospace B.V.,78556112
-"Magazijn """"De Bijenkorf"""" B.V.",33116577
+"Magazijn ""De Bijenkorf"" B.V.",33116577
 Magic & Young,28109586
 Magic Bodyfashion B.V.,34129298
 Magister,01111167
 Magnet Forensics Europe B.V.,71801472
 Magnet.me NL B.V.,63642328
+Magneto B.V.,74519824
 MAGNETO special anodes B.V.,24270706
 Magnit Global Netherlands BN B.V.,30135361
 Magno IT B.V.,76650669
@@ -6805,6 +6955,7 @@ Makers of Sustainable Spaces,69961050
 MakeSense Derivatives B.V.,51997665
 Makis Holding B.V.,34180691
 Makita Nederland B.V.,17038197
+Makker Hoortoestellen Retail B.V.,80829295
 Makmende Media B.V.,34243945
 Mako Derivatives Amsterdam B.V.,71935568
 Malaysian Timber Council,74994530
@@ -6819,7 +6970,6 @@ Mammoet Europe Holding B.V.,33129474
 Mammoet Global Support B.V.,59486244
 Mammoet Heavylift B.V.,20039060
 Mammoet Holding B.V.,30105738
-Mampaey Offshore Industries B.V.,23060331
 Management Precision,27329900
 Management Service Holland B.V.,90243714
 Mandarin Oriental Holdings B.V.,33236431
@@ -6833,6 +6983,7 @@ Manpower Flexibility B.V.,84274042
 Manpower Flexwork B.V.,84272333
 Manpower Talentworkers B.V.,84276754
 ManpowerGroup Staff B.V.,33142697
+Mans Infra Techniek B.V.,94078343
 Manschap B.V.,08156026
 Mansource B.V.,68813090
 MantiSpectra B.V.,80657451
@@ -6855,7 +7006,6 @@ Marble Finance B.V.,82936943
 March Networks B.V.,18083803
 Mardissah B.V.,78533465
 MAREFSOL B.V.,17221892
-Marel Customer Center B.V.,88473015
 Marel Further Processing B.V.,16059374
 Marel GDC B.V.,81542739
 Marel Holding B.V.,34285879
@@ -6866,7 +7016,7 @@ MareVisie B.V.,28108221
 Marflex Europe B.V.,24230201
 Marflex Holding B.V.,24225227
 Margies’s Streetkitchen & Bar,57537259
-"Mariene Informatie Service """"Maris"""" B.V.",27157480
+"Mariene Informatie Service ""Maris"" B.V.",27157480
 Marie-Stella-Maris Water B.V.,54045835
 Marimecs Office B.V.,39095772
 MARIN Academy B.V.,09135106
@@ -6875,7 +7025,6 @@ Marine Care B.V.,24281287
 MarineSecure B.V.,82948445
 Marinetrans Benelux B.V.,34319475
 Maritime & Transport Business Solutions B.V.,24377619
-Maritime Construction Services B.V.,63385031
 MarketAxess NL B.V.,69592888
 MarketAxess Post-Trade B.V.,69597774
 Marketech Netherlands B.V.,69097941
@@ -6892,6 +7041,7 @@ Marquis Legal B.V.,73811858
 Marquis Technologies B.V.,71046364
 Mars Nederland B.V.,16021492
 Marsh,24120005
+"Marsh Re (Belgium) S.A., Netherlands Branch",61835293
 Marshall Aerospace Netherlands B.V.,34253044
 MarshBerry International Coöperatief U.A.,76571300
 Martime B.V.,95200029
@@ -6899,6 +7049,7 @@ Martin Frank International B.V.,27159451
 Marubeni Foods Investment Asia Coöperatief U.A.,34386500
 Maruha Nichiro Corporation. Amsterdam representative office,34246230
 Marvell Netherlands B.V.,34233879
+MarvelXai B.V.,96622970
 Marvesa Oils & Fats B.V.,24495280
 Marvesa Supply Chain Services B.V.,67410286
 marXact B.V.,68076622
@@ -6906,13 +7057,16 @@ Maschem B.V.,56666497
 Mascot Online B.V.,56913117
 Masdar Solar & Wind Coöperatief U.A.,34297721
 Mason Garments B.V.,58453016
+Masr Fruit International B.V.,24479979
 Massarius B.V.,56916116
 Massive Splash B.V.,65883187
 Mastek Systems B.V.,71642862
 Master Network Solutions B.V.,34231952
+Mastercard Nederland,50304348
 Masters in Finance B.V.,58039589
 MasterShip Software B.V.,17098598
 Matchcare B.V.,09096118
+MatcHR B.V.,72759291
 MatchWornShirt B.V.,69115494
 Materiaal Metingen Europe B.V.,24157143
 MATERIAL PLUS EU B.V.,85740780
@@ -6933,7 +7087,6 @@ Maverick Derivatives B.V.,68805039
 Mavim B.V.,52751406
 Mavitec B.V.,37102725
 Max Bögl Nederland B.V.,28089096
-Max Brown Hotel B.V.,34260817
 Max Europe B.V.,39093032
 MAX HRM B.V.,67734839
 MAX HRM Group B.V.,82227195
@@ -6952,7 +7105,6 @@ Maxwell Labs B.V.,68307977
 Maxxis Europe B.V.,71722785
 Maxxis Tech Center Europe B.V.,17174729
 Mayflower Netherlands B.V.,52279685
-Maykers B.V.,70537070
 Maykin Media,64214648
 Mayumana Healthcare B.V.,53748921
 Mayur Restaurant,33134870
@@ -6990,7 +7142,6 @@ Meaf Machines B.V.,22025279
 Mean Well Europe N.V.,34246510
 "Measurabl, Inc.",76350126
 Measuremen B.V.,54844460
-Meatable B.V.,71904255
 Mecal Applied Mechanics,06091001
 MECAL Semiconductor Product Development B.V.,51804646
 MECAL Wind Turbine Design B.V.,51809168
@@ -7009,7 +7160,6 @@ Medi Group B.V.,56240481
 Media Buying Systems B.V.,34186621
 Media Distillery International B.V.,60426616
 Media Markt - Saturn Holding Nederland B.V.,30096621
-Media2B B.V.,61744557
 MediaBlue,53271238
 Mediabrands Netherlands B.V.,33175011
 Mediahuis Nederland B.V.,34283848
@@ -7027,7 +7177,6 @@ Mediq Groep,56038062
 Medir International B.V.,24391546
 Medis Medical Imaging Systems B.V.,28075744
 Medisch Centrum Rotterdam Kralingen B.V.,24407629
-Medische Haartransplantatie Klinieken B.V.,74565745
 Mediservice B.V.,56457324
 Mediterra Capital B.V.,73015253
 Mediterranean Shipping Company (Nederland) B.V.,24237526
@@ -7041,7 +7190,6 @@ MeduProf-S B.V.,09195920
 Medweb B.V.,34217136
 Meelunie B.V.,33037079
 Meens Bierbrouwerij B.V.,14034012
-Meerwijk Allister Groep B.V.,32105517
 Meetingselect B.V.,34262991
 Mega Energie B.V.,77949803
 "Mega International Commercial Bank CO., Limited",33223354
@@ -7069,6 +7217,8 @@ MendriX B.V.,30189917
 Menicon B.V.,04040621
 Menicon Holdings B.V.,34248933
 Menlo Coaching B.V.,67038476
+Mental Support Rotterdam B.V.,71378685
+Mentech Innovation B.V.,66736439
 Mentha Capital B.V.,32119772
 Mentor B.V.,64647323
 Mentor Medical Systems B.V.,28062039
@@ -7076,7 +7226,6 @@ Mentorjam B.V.,78105587
 Menzies Aviation (Freighter Handling) B.V.,54261635
 Merapar Technologies Netherlands B.V.,65577159
 Mercantum Medical Care B.V.,32069836
-Mercateo Nederland B.V.,54496810
 Mercedes-Benz Capital Investments B.V.,59229594
 Mercedes-Benz Customer Assistance Center Maastricht N.V.,33014909
 Mercedes-Benz Financial Services Nederland B.V.,30079040
@@ -7093,7 +7242,6 @@ Mercury Engineering B.V.,34311486
 Mercury Trade Credit Nederland B.V.,62733869
 Meridia Land B.V.,62431331
 Meridian Capital NL B.V.,53569660
-Meridian IT B.V.,01093603
 Merino Consulting Services B.V.,58077812
 Merit Medical Nederland B.V.,17095988
 Merkator B.V.,30250256
@@ -7101,7 +7249,6 @@ Merkle Nederland CRM,24171390
 Merlin Security Services B.V.,30259118
 Meroda Cosmetics B.V.,82596131
 Merus B.V.,98602152
-Merus N.V.,30189136
 Merwede Valves B.V.,24368342
 Mesh B.V.,77669886
 Mesoline B.V.,72152729
@@ -7109,6 +7256,7 @@ Messagebird B.V.,51874474
 Mesta B.V.,54314437
 Mesut Supermarkt,72902655
 Metaaltechniek Handelsonderneming B.V.,31039479
+Metaalwarenindustrie Lichtenvoorde B.V.,08019413
 MetaChef B.V.,76311392
 Metaco Europe B.V.,67880584
 MetaFactory B.V.,63064707
@@ -7145,12 +7293,14 @@ Meyer Chiropractic B.V.,95845984
 Meyn Food Processing Technology B.V.,35015165
 M-Factory B.V.,67049664
 MGA Entertainment (Netherlands) B.V.,34238137
+MGC Consultancy,77266137
 MGC Specialty Chemicals Netherlands B.V.,81482701
 MGE-RB (Roermond) Management Co B.V.,34130585
 MH Hydraulics B.V.,24232116
 MH Poly Consultants & Engineers B.V.,24429486
 MHC Mobility B.V.,02037615
 MHI International Investment B.V.,34268419
+MHP Trade B.V.,71930973
 MI Company B.V.,65761855
 MI Group B.V.,51942933
 MIB Management Services B.V.,30251748
@@ -7206,9 +7356,9 @@ MindAffect B.V.,59347198
 Mindbus B.V.,27247757
 Mindray Animal Medical Technology Netherlands B.V.,85749044
 Mindray Medical Netherlands B.V.,34280223
-MindShare B.V.,34176517
 Mindwize B.V.,34166529
 Minerva Meettechniek B.V.,52794016
+MiniMed Netherlands B.V.,96317922
 Ministerie van Economische Zaken,52813150
 Ministerie van Sociale Zaken en Werkgelegenheid,27365117
 Minivalve International B.V.,08084350
@@ -7259,6 +7409,7 @@ MLA+ B.V.,54416469
 MLP Newco B.V.,75591480
 MM Flowers Europe B.V.,58781803
 MM Metal Recycling B.V.,66349389
+MMBS Holding B.V.,30236174
 MMD-Monitors & Displays Nederland B.V.,17237322
 MM-Guide B.V.,30126062
 Mmid Full Service Design Team B.V.,27249749
@@ -7278,6 +7429,7 @@ Mobile Operating B.V.,17213276
 Mobile Payments Solutions B.V.,34155422
 MobileTrack B.V.,27298244
 Mobiquity B.V.,34270669
+Moby Bikes Netherlands B.V.,85188565
 Mocean Forecast B.V.,70698708
 MOCEAN Offshore B.V.,58143998
 Moco Group B.V.,80740154
@@ -7308,8 +7460,10 @@ Mölnlycke Health Care,30147276
 Moltek Consultants Ltd.,55665675
 Momentive Performance Materials Silicones B.V.,20089608
 Momo Medical B.V.,68346832
+monaliro B.V.,84060050
 Monday Merch B.V.,86827677
 Mondcare Den Haag B.V.,27350459
+Mondelez Nederland B.V.,34087364
 Mondelez Nederland Services B.V.,34283945
 Mondi Heerlen B.V.,14039569
 Mondi Maastricht N.V.,14061186
@@ -7336,27 +7490,27 @@ Monument London B.V.,34162704
 Monumental Works B.V.,83429891
 MOOFpeople Payroll Solutions B.V.,59004401
 Moog B.V.,28075621
+MOOK Febo B.V.,70175594
 Moongy B.V.,59758104
 Moonlight Bedding B.V.,82176981
 MoonPay Europe B.V.,93501153
 Moonwatt B.V.,94912254
 Moore DRV,24492873
+Moore MKW Audit B.V.,08150987
+Moos Accountants B.V.,84439661
 Moove Connected Mobility B.V.,24439644
 Mora Produktie B.V.,14622196
 More Optimal B.V.,68902107
 More Recruitment B.V.,57270155
 Morgan Cargo (Netherlands) B.V.,64099598
-Morgan Clark & Co. B.V.,50459767
 Morimura Bros. (Europe) B.V.,32044630
 Morito (Europe) B.V.,24153822
 Morningstar Holland,34139006
 Moro Fashion B.V.,78717167
-Morpara B.V.,68552432
 Morphotonics B.V.,60781246
 Morrison Express Netherlands B.V.,24346605
 Morssinkhof Plastics Zeewolde B.V.,39082855
 Mosa Meat,66104742
-Mosadex E-health B.V.,56810504
 Most.dev B.V.,73239585
 Mosten Media B.V.,71523839
 Motek Medical B.V.,34263969
@@ -7369,9 +7523,11 @@ Motivz B.V.,76867838
 Motorola Solutions Netherlands B.V.,17068204
 MotoShare P2P B.V.,63919524
 Motus People B.V.,85778656
+Mount Analytics B.V.,90564324
 Mount Consulting B.V.,76468186
 Mouthaan Boekdruk en Offset B.V.,23051520
 Movado Group Nederland B.V.,34242495
+Movares Nederland B.V.,30124367
 Move Mobility B.V.,56161719
 Move to Impact B.V.,81952716
 Move4U Web Applications B.V.,59834552
@@ -7379,6 +7535,7 @@ MoveWell,66881013
 Movexx International B.V.,11056889
 Movianto Nederland B.V.,55836151
 Movic B.V.,30243164
+Moxba B.V.,06043203
 MP Liften B.V.,37089951
 MP Motorsport B.V.,20123519
 MPC Energy Solutions N.V.,78205123
@@ -7392,7 +7549,6 @@ MPloyee B.V.,12065735
 M-Ployee HR Solutions B.V.,63027909
 MPR Accountants & Consultants B.V.,73956791
 Mprise Agriware B.V.,24396187
-Mprise B.V.,30227907
 M-Products B.V.,27235593
 MPX Administratie & Advies B.V.,61613207
 MQD B.V.,59162104
@@ -7421,7 +7577,6 @@ MTD Holding B.V.,17187610
 MTEX Holland B.V.,24190259
 mtrl,67316905
 MTU Maintenance Lease Services B.V.,59043733
-MUD Jeans International B.V.,55383904
 Muehlhan B.V.,24218090
 Muehlhan Wind Service B.V.,85026816
 MUFG Bank (Europe) N.V.,33132501
@@ -7442,6 +7597,7 @@ MultiChoice Group Holdings B.V.,72799498
 MultiFlexx B.V.,02059256
 Multilayer B.V.,77188985
 Multimedia Education B.V.,33291946
+Multi-Post Nederland B.V.,23067595
 MultiSafepay B.V.,34156361
 Multitex Bedding B.V.,62066749
 Munksgaard Chiropraktie Zaandijk B.V.,34208153
@@ -7478,7 +7634,6 @@ Myon Forwarding & Customs B.V.,24319661
 MySocialDatabase.com B.V.,58951326
 MySolution B.V.,30202683
 Mystar Computer B.V.,17103906
-Mystiek Productions,52263266
 N G Foods B.V.,82395322
 N.V. ADO Den Haag,27180758
 N.V. Afvalzorg Holding,34081570
@@ -7518,6 +7673,7 @@ Navaio B.V.,69516219
 Navan Netherlands B.V.,71801375
 Navan Netherlands Labs B.V.,73188794
 Navbea B.V.,85677477
+Naviam Netherlands B.V.,52889300
 Navico Group EMEA B.V.,33230020
 Navigram Technologies B.V.,30160981
 NavInfo (Europe) B.V.,17262361
@@ -7543,6 +7699,7 @@ NEC Benelux,33189166
 NEC BIO B.V,89641698
 Nectaerra B.V.,68046405
 Nector Holdings B.V.,80425232
+NED Engineering B.V.,67315178
 Nedair Freight B.V.,51834979
 Nedal Aluminium B.V.,30019387
 Nedap N.V.,08013836
@@ -7571,6 +7728,7 @@ Nedscaper B.V.,75951282
 Nedspice EMEA B.V.,24107228
 Nedstar B.V.,70866414
 NedTrain,30134311
+NedZink B.V.,17067114
 Nedzon Engineering B.V.,24253107
 Neele-Vat Services B.V.,24348291
 Neele-Vat Transport B.V.,24262281
@@ -7581,7 +7739,6 @@ NEFAB PACKAGING NETHERLANDS B.V.,38018450
 NEG at Work B.V.,65209133
 Nekst IT B.V.,58226729
 Nelipak B.V.,12021271
-Nelissen & Van Alten Juristen B.V.,87725819
 Nelson Schoenen B.V.,34022079
 NEM Energy B.V.,86238922
 Nemo Healthcare B.V.,17273687
@@ -7627,10 +7784,10 @@ Netherlands Hexaware Technologies,34233511
 Netlink B.V.,30114672
 NetMatch B.V.,02062109
 NetQloud B.V.,67740073
-Netra Agro B.V.,20065860
 Nettleton House B.V.,77808584
 Netvice B.V.,61755990
 Network Intelligence Europe B.V.,80060153
+Network Point B.V.,91802431
 Network Republic Europe B.V.,34347670
 Network4Cars Trading B.V.,28094651
 Neuberger Berman Asset Management Ireland Limited (Dutch branch),74108166
@@ -7651,7 +7808,6 @@ New Electric B.V.,57661413
 New Growth Plus B.V.,51379473
 New Skies Satellites B.V.,30146277
 NewAmsterdam Pharma Company N.V.,86649051
-NewArmstrong B.V.,66153026
 Neway Valve (Europe) B.V.,54109922
 Neways Advanced Applications B.V.,32068209
 Neways B.V.,17056612
@@ -7680,8 +7836,10 @@ Newtone Belastingadviseurs B.V.,83796797
 Newzoo B.V.,64850269
 Nexent Bank N.V.,33256675
 Nexfil Europe B.V.,60647574
+Nexia DHW B.V.,93680244
 Nexio Projects NL B.V.,73779474
 Nexperia B.V.,66264111
+NexPoint Materials B.V.,20079272
 NEXT architects B.V.,57425434
 Next Drive B.V.,57151644
 Next Generation Sensors B.V.,70007497
@@ -7713,6 +7871,7 @@ NiceDay Healthcare Nederland B.V.,77868056
 Nicemakers B.V.,71935215
 Nichicon Europe B.V.,24339112
 Nichirei Holding Holland B.V.,24174746
+Nickoot France B.V.,24173071
 NICo-Lab B.V.,64531775
 NIDEC EUROPE B.V.,08172600
 Nidec Europe Sales B.V.,77872088
@@ -7732,6 +7891,7 @@ Niigata Power Systems (Europe) B.V.,24126986
 NIIT Limited UK - Netherlands Branch,62249355
 Nijhoff Architecten B.V.,56707347
 Nijhuis Water Technology B.V.,09091123
+Nijman/Zeetank Holding B.V.,24218512
 Nijwald B.V.,08162755
 Nike Retail,32060874
 Nikon Europe B.V.,34139593
@@ -7770,6 +7930,7 @@ NLC Ventures Netherlands,57340943
 nLighten HQ B.V.,84107588
 NLIST Engineering B.V.,85451290
 NLMK International B.V.,34261788
+NLMTD B.V.,71707867
 NM Beauty Industries B.V.,63969769
 Nmbrs B.V.,34150521
 NMC Special Products B.V.,23083612
@@ -7784,6 +7945,7 @@ NNcourage B.V.,55224741
 NNPC Management B.V.,62423711
 NNR Global Logistics Netherlands B.V.,50395173
 No Brothers Nederland B.V.,09184607
+NOBAMA Care B.V.,69050317
 Nobel Biocare Distribution Center B.V.,30220841
 Nobel Recruitment B.V.,75447940
 Nobian Chemicals B.V.,31038214
@@ -7822,12 +7984,11 @@ Noordwijkse Golfclub,40445956
 Noordzee International B.V.,39074598
 Noorman Hendriks Partners B.V.,02042874
 NoPalm Ingredients B.V.,90711815
-Nordcloud B.V.,65075455
 Norden Shipping and Engineering B.V.,89498216
 Nordex Netherlands B.V.,81210671
 Nordic Group B.V.,34084966
 Nordic Hydropower Aktiebolag,62907239
-Nordiqes B.V.,84274131
+Nordkraft B.V.,94018847
 Nordson B.V.,14059594
 nordvpn S.A.,80418260
 Norgine B.V.,30127007
@@ -7838,6 +7999,7 @@ Norit Nederland B.V.,31020246
 NORNORM B.V.,78348110
 Norsk Hydro Holland B.V.,21015516
 Nortek Oceanografische Instrumenten en Diensten B.V.,27250791
+North Actionsports B.V.,27148142
 North Sea Tankers B.V.,24437985
 Northern Linen B.V.,09102545
 Northern Trust Fund Managers (Ireland) Limited Netherlands Branch,74608991
@@ -7873,6 +8035,7 @@ Novar Nederland B.V.,62896245
 Novartis,09016995
 Novastar Technology Europe B.V.,68823649
 Nova-X Europe B.V.,77281659
+Novenda Technologies B.V.,75129825
 Novidon B.V.,09140767
 NovioQ B.V.,69616957
 NovioTax B.V.,65951654
@@ -7920,6 +8083,7 @@ Nudus B.V.,89240871
 Nuevoscope Technologies B.V.,87690705
 Nulab Netherlands B.V.,69903425
 Numafa Cleaning and Automation B.V.,53842405
+Numbered Studio B.V.,81354789
 Numidia B.V.,54253977
 NUNA International B.V.,34274912
 Nunhems Netherlands B.V.,13014340
@@ -7942,18 +8106,22 @@ nVent Holding NL B.V.,06079419
 NVIDIA Dutch B.V.,57653232
 NWC B.V.,66624630
 NWO Nederlandse Organisatie voor Wetenschappelijk Onderzoek,27367015
+NX Logistics (Nederland) B.V.,93598297
 NXFiltration,64959910
 NXP B.V.,17070622
 NXP Semiconductors N.V.,34253298
 NXP Semiconductors Netherlands B.V.,17070621
 NXT Capital B.V.,75312026
 NXT LVL Accountants B.V.,69192154
+Nxt Museum B.V.,99273071
 Nyk Holding (Europe) B.V.,33224444
 Nyrstar Budel B.V.,17256263
 Nyrstar Netherlands (Holdings) B.V.,17087444
 O III Architecten B.V.,14041630
 O My Bag B.V.,69094527
 O&J Automotive Netherlands B.V.,91447704
+O.M TechSolutions B.V.,90977106
+O3 Partners N.V.,96066717
 o9 Solutions Netherlands B.V.,74239015
 Oaky B.V.,59032936
 Oasen N.V.,29010639
@@ -7982,16 +8150,16 @@ OCI Nitrogen B.V.,34388021
 OCI Personnel B.V.,57740151
 Ockto B.V.,66060923
 OCLC B.V.,28115418
+OCP Asset Management B.V.,69408645
 OCP Fund Management B.V.,72859121
-OCP Residential B.V.,69408645
 OCRE Offshore Services B.V.,57982163
 OCS Consulting B.V.,17101996
 Octagon Professionals International B.V.,27360428
 Octatube Engineering B.V.,27222430
+Ocuma B.V.,81761511
 Odd.Bot,72959916
 Odd-e Netherlands B.V.,68559755
 Odido Netherlands B.V.,33265679
-Odin Onderwijs B.V. (Cloudwise),06073970
 Odin Warehousing & Logistics B.V.,34210313
 Odin-RVB Chemicals B.V.,27175568
 Odoo Experts B.V.,70360618
@@ -8044,6 +8212,7 @@ Oliford Holdings B.V.,60911611
 Olink Proteomics B.V.,66837839
 Olive Traiteur,88318214
 Oliver B.V.,17257650
+Oliver James Associates B.V.,58599606
 Oliver James Professionals B.V.,69912513
 Oliver Marketing B.V.,58771816
 Oliver Wyman B.V.,33273224
@@ -8069,21 +8238,20 @@ Omniplan Development B.V.,59490012
 Omnitek B.V.,50007858
 Omoda Servicekantoor B.V.,20141524
 Omori Europe B.V.,63699508
-OMRON Electronic Components Europe B.V.,34161316
 Omron Europe B.V.,34068729
 Omron Healthcare Europe B.V.,34210306
 OMVE Netherlands B.V.,30116818
 Omvlee Neve B.V.,68998074
 Omya Netherlands B.V.,20084275
 ON2IT B.V.,11062209
-ONC.Europe B.V.,68719604
-"Onderlinge Verzekerings-Maatschappij """"Noord Nederlandsche P&I Club"""" U.A.",02011217
+"Onderlinge Verzekerings-Maatschappij ""Noord Nederlandsche P&I Club"" U.A.",02011217
 Onderlinge Waarborgmaatschappij DSW Zorgverzekeraar U.A.,24168208
 Onderwijs Innovatie Groep B.V.,27149998
 Onderwijsstichting Esprit / Amsterdam Internationaal Community School (AICS),41213992
 One Acre Stichting,60856998
 One Chiropractic Studio B.V.,74268457
 One Diversified Netherlands B.V.,71745483
+One Evolve AI B.V.,42118977
 ONE Institute TWO B.V.,87117517
 One People Services B.V.,51112094
 One Solution B.V.,83095756
@@ -8095,6 +8263,7 @@ ONE-Dyas B.V.,33211110
 OneEightyOne B.V.,54813352
 Onego Shipping & Chartering B.V.,24370008
 O'Neill Europe B.V.,28036121
+OneLane Staffing & Corporate Services B.V.,87895129
 Onelinq B.V.,63548046
 Onera B.V.,68563388
 Onesecondbefore,71183949
@@ -8105,7 +8274,6 @@ OneTrust Netherlands,91737826
 OneWelcome B.V.,52035476
 ONGC Nile Ganga B.V.,24259746
 Onguard B.V.,51086751
-Onior Group B.V.,57725292
 Online Payment Platform,50124498
 Online Recruit Group B.V.,32145061
 Onlogic B.V.,51190486
@@ -8124,6 +8292,7 @@ Oogwereld B.V.,17192171
 Oojo International B.V.,90522192
 "Oolders, Heijning & Voogelaar B.V.",33248757
 Oomen Architecten B.V.,20046556
+OOS Energy Rig Management Services,72408782
 Oostendorp Apparatenbouw B.V.,11013389
 Oostmann Groep B.V.,64301303
 Ooze B.V.,95098542
@@ -8138,6 +8307,7 @@ Open Vantage B.V.,77774558
 Open Web IT B.V.,64636046
 OpenDeur B.V.,78400759
 OpenUp Technologies B.V.,76848337
+Openzeka Netherlands,42076609
 Opera Amsterdam B.V.,34169393
 Operator Groep Delft B.V.,27227223
 OpGroen Assuradeuren B.V.,91898374
@@ -8147,14 +8317,13 @@ OPNT B.V.,68202857
 Opple Lighting B.V.,59334010
 OppoSuits B.V.,63661314
 OPSEC INTERNATIONAL B.V.,74814990
-Opsens B.V.,85522562
 OPT/NET B.V.,70932301
 Optelec Nederland B.V.,24319004
 OPTEX SECURITY B.V.,80418317
-OPTEX Technologies,27141718
 Opticon Sensors Europe B.V.,34064005
 Optics11 B.V.,52469417
 Optics11 Life B.V.,90256832
+Optima Mobility Holding B.V.,34201725
 Optimax Access Ltd,78345766
 Optimizely B.V.,34301195
 Optimum Media Direction Nederland B.V.,30139037
@@ -8185,6 +8354,7 @@ Oranjedak B.V.,17113671
 ORBIS SE Vestiging Netherlands,87491400
 Orbisk B.V.,74306219
 Orbital Eye B.V,55618898
+OrbusNeich Medical B.V.,32116966
 Orbys B.V.,08106153
 Orderchamp B.V.,72677872
 Ore Energy B.V.,87899728
@@ -8200,6 +8370,7 @@ Orient Overseas Container Line Limited,50485601
 Oriental City Amsterdam B.V.,74125958
 Origin Fruit Direct B.V.,24067257
 Origio Benelux B.V.,34246551
+Orim Energy B.V.,61297976
 Orion Engineering B.V.,17069713
 Orion Project Services B.V.,58923624
 OrionGrip B.V.,82488169
@@ -8207,6 +8378,7 @@ OrionPartners B.V.,72698306
 ORIX Corporation Europe N.V.,24272679
 Orlaco Products B.V.,09087596
 Ormco B.V.,31041706
+Ormer ICT Outsourcing B.V.,24447629
 ORMIT B.V.,30095919
 Oro Agri International B.V.,52113892
 Orodent B.V.,64321223
@@ -8246,13 +8418,13 @@ OTTO Work Force IV B.V.,58273980
 Our House Amsterdam B.V.,67621295
 Outtask B.V.,65506286
 Outtrader B.V.,89477650
-Ovation,62985051
 Overdie Metals B.V.,37110466
 Overstappen.nl Holding B.V.,34331885
 Overvast Holding B.V.,33189602
 Ovid Technologies B.V.,33193212
 OviDrive B.V.,82404305
 Ovotrack B.V.,30189996
+Owens-Corning Veil Netherlands B.V.,08037383
 Owlin B.V.,55427669
 Ownership Capital B.V.,56076932
 OWOW Projects B.V.,62932969
@@ -8303,6 +8475,7 @@ Palladyne International Asset Management B.V.,32116875
 Pallas health research and consultancy B.V.,24294937
 Pally Biscuits B.V.,30188895
 Palmax Benelux B.V.,64687309
+Palm-Co B.V.,72113367
 PalmSens B.V.,55590705
 Palo Alto Networks (Netherlands) B.V.,54620074
 PAL-V Operations B.V.,66876699
@@ -8312,15 +8485,15 @@ Panasonic Global Treasury Center B.V.,34247389
 Panasonic Holding (Netherlands) B.V.,33188358
 Panda Flex B.V.,76710726
 Panda International B.V.,55940056
-Pandora Intelligence B.V.,62668447
+Pandriks Bake Off B.V.,53254597
 Pan-Invest B.V.,27216361
 Panora B.V.,52527123
-Panorama Laboratories B.V.,74605852
 Panta Rhei Consult B.V.,89488695
 Panteia B.V.,27199369
 PanTerra GeoConsultants B.V.,28047512
 PanTerra Geoscience B.V.,28110831
 PanTerra Laboratory Services B.V.,28110843
+Pantheon Bouw B.V.,42047991
 Panton B.V.,08135511
 Papilio Services Netheriands B.V,30209156
 Paqell B.V.,53009258
@@ -8362,7 +8535,6 @@ Partou B.V.,30225440
 Parts On Demand B.V.,61579416
 Pas Reform B.V.,09056136
 PASSER LARS B.V.,86581333
-Passionate People B.V.,69095876
 PassiveLogic Netherlands B.V.,90155998
 PastBook B.V.,55299814
 Patagonia Consultants B.V.,24437336
@@ -8412,7 +8584,7 @@ Peak Payroll Services B.V.,51196689
 Peaks B.V.,68262620
 Pearl Abyss Europe B.V.,69433127
 Pearl Music Europe,34170535
-Pebble,76968634
+PECG B.V.,42067487
 Pectcof B.V.,54989906
 PeelPioneers B.V.,68244673
 Pegamento B.V.,32106184
@@ -8421,7 +8593,6 @@ Pegasystems B.V.,34301840
 PEGAVISION NETHERLANDS B.V.,96576596
 Peinemann Mobilift Groep B.V.,24175469
 Pellikaan Bouwbedrijf B.V.,18022549
-Peloton E.U.B.V.,34182884
 Pelt & Hooykaas B.V.,24035786
 Penfield Digital B.V.,72803916
 Penn Color International B.V.,16066788
@@ -8438,6 +8609,7 @@ Pepe Jeans Europe B.V.,33272219
 PepsiCo Nederland B.V.,30098485
 Pera People Science B.V.,68983298
 Peralex B.V.,89701666
+Perceptra Technologies B.V.,98209159
 Perceptyx B.V.,71636420
 Perciv B.V.,87714019
 perClass B.V.,69285543
@@ -8457,6 +8629,7 @@ Perpetual Next B.V.,75197766
 Perseuss B.V.,34356955
 Persistent Systems Limited,24417793
 Personeel Specialisten I B.V.,09155986
+Personeel.com B.V.,90258614
 Personio SE & Co. KG,87101416
 Personly B.V.,83516220
 Persorent Infra B.V.,57316279
@@ -8489,6 +8662,7 @@ Phaidon International (Netherlands) B.V.,87148285
 Pharmaceutical Design B.V.,34376581
 Pharmaceutical Research Associates Group B.V.,04031409
 Pharmachemie B.V.,34016881
+Pharmanovia Benelux B.V.,18124078
 Pharmathen Global B.V.,67055400
 Pharmed B.V.,17056358
 Pharmeon B.V.,34127514
@@ -8520,7 +8694,6 @@ Phoenix ME (Netherlands) Ltd,91066204
 Photon Bridge B.V.,78118964
 Photonfirst Production & Packaging B.V.,59887605
 PhotonFirst Technologies B.V.,34258514
-PHOTONIS Netherlands B.V.,01152556
 Photopia ICT B.V.,71682252
 Photosynthetic B.V.,71575529
 Phycom B.V.,09193250
@@ -8542,6 +8715,7 @@ Pieters Projectbureau B.V.,34063154
 Piggy Netherlands B.V.,58334904
 PINCH B.V.,52457559
 Pindrop B.V.,32113552
+Pink RF B.V.,63712091
 Pinkcube E-commerce B.V.,58115072
 Pinkerton Holding,27105449
 PinkRoccade Local Government B.V.,27322975
@@ -8556,7 +8730,6 @@ Pixery B.V.,91410576
 Plalloy MTD B.V.,14041908
 PlanB Europe B.V.,60100095
 Planet Payment Netherlands B.V.,33216013
-Planet X FX B.V.,54565359
 PLANETROMEO B.V.,34254182
 PLANN ingenieurs B.V.,67378536
 Planning & Service Ingenieurs,60977280
@@ -8565,16 +8738,16 @@ Planpulse B.V.,74493736
 Plant Solutions Noord-Oost B.V.,02332820
 Plant Solutions Zuid-Oost B.V.,17237981
 Plant-E B.V.,09206037
+Plante Moran Benelux B.V.,99930285
 Planys B.V.,75035456
+Plastilose Operations B.V.,99101149
 Plat4mation B.V.,58858334
 Plate Websites B.V.,61848271
-Platform 161 Holding,34313166
 Platinion B.V.,66185599
 Platinum Marine Services B.V.,85546356
 Plauti B.V.,60006048
 Plaxis B.V.,24239980
 Plaxonic Europe B.V.,84545062
-PLAYERUNKNOWN PRODUCTIONS B.V.,81656335
 Playseats B.V.,09150630
 Playtika Netherlands B.V.,90507525
 PlayToTV Projects B.V.,57027080
@@ -8609,6 +8782,8 @@ Poki B.V.,34263673
 Polaroid Film B.V.,08182413
 Polaroid International B.V.,59065982
 Polaroid Therapeutics B.V.,84223308
+PolarReal Debt & Capital Advisory B.V.,72363622
+Polars B.V.,89982223
 Polarsteps,61821578
 Polat Beauty & Wellness Holding B.V.,80484174
 Police Dogs Centre Holland B.V.,17129883
@@ -8626,10 +8801,8 @@ Polymetcore Holding B.V.,88534073
 "PolyOne S.à r.l., Netherlands branch",72287497
 Polyscope Polymers B.V.,14089640
 Pon Bicycle Holding B.V.,30174093
-Pon Equipment B.V.,33200496
 Pon Holdings B.V.,08017970
 Pon IT B.V.,24227191
-Pondera Consult B.V.,08156154
 Pon's Automobielhandel B.V.,31038797
 Ponthus B.V.,59094591
 Pontis Engineering B.V.,53992873
@@ -8676,6 +8849,7 @@ pr.co B.V.,34362319
 Practical B.V.,57443130
 Pragma Netherlands B.V.,67261701
 Pragmatist B.V.,61701645
+Praktijk Berestein B.V.,70726760
 Praktijk Chiropractie Ede,09199673
 Praktijk Chiropractie Hilversum B.V.,32052257
 Praktijk Chiropractie Stegeman,73927902
@@ -8685,6 +8859,7 @@ Praxis Automation Technology B.V.,28045940
 Praxis Works EU B.V.,86308092
 PRé,32099599
 Pré Pain B.V.,06075288
+PRECEYES B.V. a ZEISS company,63927756
 Preen Power B.V.,95898638
 Premium Foods B.V.,68958986
 Premium Inc. B.V.,09155930
@@ -8721,7 +8896,6 @@ Pro Kaakchirurgie B.V.,74194550
 Pro Liquid B.V.,64689425
 Pro6com B.V.,24468967
 Proactis B.V.,34175496
-ProActive Software Nederland B.V.,34268115
 Probability B.V.,60904577
 Probat B.V.,35000213
 Procentec B.V.,27165526
@@ -8779,10 +8953,10 @@ Promo Bears,56843232
 PromOcean The Netherlands B.V.,33230865
 Promodomo B.V.,71992375
 Promove Rugzorg B.V.,95108939
+Promptwatch B.V.,97074756
 Pronova Laboratories B.V.,17126800
 Proof of Condition Solutions B.V.,68650779
 Proofpoint Netherlands B.V.,73735949
-Properfect Restyling VOF,70884048
 Propharma Group The Netherlands B.V.,28108787
 Proponent Netherlands B.V.,65975812
 ProQR Therapeutics I B.V.,63634511
@@ -8794,6 +8968,8 @@ Prosus N.V.,34099856
 Prosus Services B.V.,34122136
 Protechnicon B.V.,17185942
 PROTECT Services B.V.,29029628
+PROTECT.NGO Stichting,94067155
+Protempo B.V.,10023226
 ProteoNic B.V.,27264246
 Protestantse Theologische Universiteit (PThU),08205747
 Prothya Biosolutions Netherlands B.V.,62999338
@@ -8815,7 +8991,6 @@ Proxima Beta Europe B.V.,78651980
 Prust Holding B.V.,17057679
 Prysmian Netherlands B.V.,58087850
 PS Project Development & Engineering,66297826
-PSP Projecten B.V.,81354762
 PSV N.V.,17104199
 Psybizz B.V.,62713787
 PSY-ray International B.V.,59085010
@@ -8857,9 +9032,9 @@ Pyton Communication Services B.V.,24279396
 PZEM N.V.,22031457
 Q Park B.V.,27159273
 Q Squared Solutions B.V.,63869535
-Q*BIRD B.V.,85254541
 Q.A.T.I. B.V.,82649618
 Q3 Heavy Lift B.V.,66393086
+QAD Netherlands B.V.,30152748
 Qafka B.V.,90397754
 Qatar Airways Group (Q.C.S.C.),51485427
 QatarEnergy Marketing B.V.,58294287
@@ -8916,6 +9091,7 @@ Quality by Design B.V.,59018429
 Quality Inspection Services B.V.,20142829
 Quality Positioning Services (Q.P.S.) B.V.,31035323
 Quality Produce International (Q.P.I.) B.V.,27172813
+Quality Royal B.V.,59563273
 Qualogy B.V.,31032306
 Qualtrics Netherlands B.V.,83137777
 Qualys Netherlands B.V.,67815294
@@ -8939,6 +9115,7 @@ Quanza B.V.,34160592
 Quasset B.V.,53670361
 Quatronic B.V.,71077715
 Quatt B.V.,82048037
+"Qube Research & Technologies Paris SAS, Netherlands Branch",98590308
 QUBITRIUM B.V.,91146313
 Queensite B.V.,84168390
 Quest Integrity NLD B.V.,34164199
@@ -9029,7 +9206,7 @@ Raxio Group B.V.,82270333
 RAYANET,78613760
 Ray-Links B.V.,82699755
 Razorleaf B.V.,84850582
-RB Hygiene Home Netherlands B.V.,72867655
+RB+ Consultancy B.V.,18089599
 RB2 B.V.,37141751
 RBB Economics,27271323
 RBC Projects B.V.,14103282
@@ -9072,6 +9249,7 @@ RED B.V.,67317847
 Red Bear Tech B.V.,84309687
 Red Bee Media B.V.,69880379
 Red Bull Nederland,31044812
+Red Detachering B.V.,60845309
 Red Hat B.V.,32110594
 Red Point Alloys B.V.,27126259
 RED Tax Specialists B.V.,51554089
@@ -9096,6 +9274,7 @@ REEDEREI NORD B.V.,59019352
 Reef Projectmanagement B.V.,17092021
 REEL GmbH,34169301
 Referral Factory B.V.,71193529
+Refined Technologies EU B.V.,70663270
 Refinitiv Netherlands B.V.,34126374
 ReFleet B.V.,63821354
 Reframing Studio B.V.,33296586
@@ -9110,11 +9289,10 @@ Regnology Netherlands B.V.,73006610
 Regus Amsterdam B.V.,33244831
 ReHash Technologies B.V.,64653935
 Reho Dodewaard B.V.,72447214
+re-ing B.V.,96470801
 Reinier de Graaf Groep,41159777
 Reith Laser B.V.,10029257
 RelationalAI B.V.,71181423
-Relay42 Development B.V.,80416691
-Relay42 Netherlands B.V.,51634155
 Release Management B.V.,69258236
 Relevant Online B.V.,65890981
 Reliance IT Services B.V.,32137246
@@ -9144,6 +9322,7 @@ Renewi Nederland B.V.,17089397
 Renewi Support B.V.,24390763
 Renewtech B.V.,75699877
 Renger Insurance B.V.,64350614
+Renkum,09215649
 Renolit Nederland B.V.,36013690
 Renoman,85028940
 Rentcars B.V.,73217603
@@ -9151,12 +9330,13 @@ Rentman B.V.,60733144
 Renual Software B.V.,62041614
 Repa Conveyor Equipment B.V.,37095157
 Repair Care International B.V.,18045289
+"Reparatie-, Installatie- en Garagebedrijf Markerink B.V.",09050440
 Repay Payroll N.V.,75500175
 Repligen Europe B.V.,20073278
+REpowered B.V.,76565041
 Reprehendo B.V.,64570886
 Repsol Sinopec Brasil B.V.,27380332
 Republic M! B.V.,27340246
-RepubliQ B.V.,52582078
 Res2 B.V.,34116904
 Resato Hydrogen Technology B.V.,83608826
 Rescop B.V.,17180604
@@ -9167,10 +9347,10 @@ Resleeve B.V.,81628722
 ResMed Nederland B.V.,27272071
 Resn Europe Limited,53972643
 Resolve Salvage & Fire (Netherlands) B.V.,68215495
+Resonate Labs B.V.,98891340
 ReSource Sustainable Technologies B.V.,93574428
 Resources Global Professionals (Europe) B.V.,30166240
 Resources Management & Finance B.V.,30128212
-Respace B.V.,81753403
 Respiro B.V.,75528835
 Response B.V.,16043753
 Restaurant Asia Wijchen B.V.,10019149
@@ -9263,6 +9443,7 @@ Road B.V.,70011346
 Roadmap B.V.,54267412
 RoadSoft Nederland B.V.,66962293
 Roamler B.V.,52686310
+Robeco Institutional Asset Management B.V.,24123167
 Robeco Nederland B.V.,24143763
 Robert Bosch B.V.,33190908
 Robert Half International B.V.,34266343
@@ -9293,6 +9474,7 @@ Rodamco Nederland B.V.,33289687
 Rodon International B.V.,58918019
 ROGER365.io B.V.,82264996
 Rogier Wieland Studio,27364073
+Róhe Frames B.V.,82281734
 Rohill Engineering B.V.,09084362
 ROHR-IDRECO Dredge Systems B.V.,55601642
 Rojo Consultancy B.V.,53572750
@@ -9340,6 +9522,7 @@ Rotterdam Multiservices (RD Multiservices) B.V.,51786621
 Rotterdam Olefins & Polyolefins B.V.,97826677
 Rotterdam School of Management,41129558
 Rotterdam Trading Office B.V.,51030020
+Roularta Media Nederland B.V.,32055487
 Rousselot B.V.,01050139
 RoutiGo B.V.,68526075
 Roveg Fruit B.V.,30166109
@@ -9348,10 +9531,12 @@ RoviSys Nederland,63117819
 Royal Air Maroc,33132445
 Royal Coster Diamonds B.V.,33180723
 Royal Diamonds Amsterdam B.V.,34266796
+Royal Fish B.V.,62067478
 Royal Huisman Shipyard B.V.,05036419
 Royal HZPC Group B.V.,01084958
 Royal Ingredients Group B.V.,68643551
 Royal Lactalis Leerdammer B.V.,23073850
+Royal Pride Holland B.V.,18082234
 Royal Reesink B.V.,08005560
 Royal Roos B.V.,55924425
 Royal Schiphol Group N.V.,34029174
@@ -9412,6 +9597,7 @@ S.T.R.S. B.V.,75218267
 S.V.Z. International B.V.,20067726
 S.W.I.F.T.(Society for Worldwide Interbank Financial Telecommunication SCRL),28029574
 S2IX B.V.,92892493
+S2IX International,73325066
 s360 Digital NL B.V.,88425975
 SA Group B.V.,95874305
 Saab Air Traffic Management Nederland B.V.,81122373
@@ -9422,7 +9608,6 @@ Sabaas B.V.,62804901
 SABIC Capital B.V.,14105349
 SABIC Europe B.V.,14073237
 SABIC Global Technologies B.V.,14095340
-SABIC Innovative Plastics B.V.,20079272
 SABIC Limburg B.V.,14072225
 Sabre Marketing Nederland B.V.,33268357
 SACA Europe B.V.,73142883
@@ -9431,8 +9616,7 @@ SafeSize B.V.,61772968
 SafetyCulture B.V.,85785342
 Safi Sana Holding B.V.,30285039
 SAG Group B.V.,89411315
-Sage + Archer B.V.,69611033
-Sagesse Jeugdhulp,71169377
+Sahin B.V.,86678876
 Saia Agrobotics B.V.,75339269
 SAIC MOTOR Europe B.V.,75259877
 Saikai Trading B.V.,63584166
@@ -9478,6 +9662,7 @@ Samyang Logistics Europe B.V.,97347205
 Sana Commerce EMEA B.V.,67709834
 Sanctuary Kliniek B.V.,84826282
 Sanctuary Kliniek Holding B.V.,59443871
+Sanday B.V.,30173391
 Sanday Groep B.V.,30208051
 Sanders & Creemers Flex Services B.V.,94409587
 Sanders US Tax Services B.V.,66499461
@@ -9487,7 +9672,6 @@ Sandvik Benelux B.V.,24214689
 Sandvik Mining and Construction B.V.,53449320
 Sanjia Netherlands B.V.,08161006
 Sanko International B.V.,66147174
-Sankyu (Europe) B.V.,24256651
 Sanofi B.V.,32050737
 Sanofi Foreign Participations B.V.,33302572
 Sanoma Learning B.V.,34215694
@@ -9503,6 +9687,7 @@ Santova Logistics B.V.,24457789
 Santrade Ltd.,24225792
 Sany Benelux B.V.,89533658
 SAP Nederland B.V.,16053535
+"Sappé Reiniging, Onderhoud en Renovatie B.V.",01047218
 Sappi Netherlands B.V.,14631721
 Sapporo Europe B.V.,74186892
 SARCLE Europe B.V.,74803638
@@ -9517,12 +9702,12 @@ Satelligence B.V.,65413105
 Satelligence B.V.,81534787
 Satmex International B.V.,52230996
 Sato Europe GmbH Benelux,64173682
-Satriun B.V.,53235665
 Satter Phalaenopsis B.V.,11068007
 Satyam Computer Services LTD,17162457
 Saulx B.V.,71852166
 Sauter Building Control Nederland B.V.,34226001
 Saval B.V.,20062192
+Savills Consultancy B.V.,33220695
 Savision B.V.,30219223
 Saxion Hogescholen,38024938
 Saxo Bank A/S,34357130
@@ -9539,13 +9724,11 @@ SBS Corp B.V.,82709793
 SBS Europe B.V.,95826890
 "SBS Nexthird Co, LTD. European Branch Office",34136358
 SC Staffing B.V.,31045618
-Scailable B.V.,77315073
 Scale Logic Europe,34143597
 Scale Up Nation B.V.,67697038
 Scaler B.V.,86048171
 Scan Modul B.V.,30076824
 Scandinavian Tobacco Group Eersel B.V.,17009046
-Scania Finance Nederland B.V.,27004973
 Scania IT Nederland B.V.,05062402
 Scania Logistics Netherlands B.V.,56552793
 Scania Production Meppel B.V.,05046846
@@ -9567,7 +9750,6 @@ Scheer Nederland B.V.,55679285
 Scheidt & Bachmann Nederland B.V.,18090524
 Scheldebouw B.V.,22035330
 Schelstraete Delacourt Associates B.V.,24253488
-Schenker Global Management & Services GmbH,71585559
 Schenker Logistics Nederland B.V.,24015922
 Scherpthe B.V.,63412462
 Schiedam,50991663
@@ -9585,6 +9767,7 @@ Schlumberger Petroleum Services C.V.,27145133
 Schneider Electric Logistic Centre B.V.,34126413
 Schneider Electric Systems Netherlands N.V.,31014519
 Schneider Electric The Netherlands B.V.,34034429
+Schöck Nederland B.V.,32065885
 Schoeller Allibert Services B.V.,57193118
 Scholt Energy Sourcing B.V.,50103962
 Schoolvision B.V.,34254662
@@ -9624,6 +9807,7 @@ SCS Training & Consultancy B.V.,34203187
 SCW Systems B.V.,58763368
 SD Guthrie International Europe B.V.,62152726
 SD Worx HCM B.V.,24396261
+SD Worx Nederland B.V.,62997734
 SD Worx Payrolling B.V.,14069215
 SDC Engineering B.V.,58198393
 SD-Insights B.V.,64128601
@@ -9656,7 +9840,6 @@ SecureOne International B.V.,17284956
 Securify B.V.,58043624
 Securify Inline B.V.,76849236
 Securitas B.V.,33224882
-Securitas Direct B.V.,17158925
 Security Tools International B.V.,70211477
 Sedef Impex Groenten & Fruit B.V.,24308923
 Sedico B.V.,33251397
@@ -9670,6 +9853,7 @@ Seenons B.V.,76467244
 SEFE Energy Limited,55351727
 Segway Discovery Europe B.V.,77884760
 Segway-Ninebot Europe,65533305
+"SEIKO Benelux, branch of Seiko Watch Europe S.A.S.",87531313
 Seine (Holland) B.V.,51537435
 SEKISUI ALVEO B.V.,13015670
 Sekisui Europe B.V.,34067480
@@ -9706,12 +9890,12 @@ Sense Company International B.V.,55023622
 Sense Health B.V.,59317132
 SenseGlove B.V.,63119986
 Sensia Netherlands B.V.,74224921
+Sensip-Dx B.V.,78391660
 Sensitech EMEA B.V.,28067704
 Sensity B.V.,73175501
 Sensixs Design B.V.,56543875
 Sensor Netherlands B.V.,59743581
 Sensorfact B.V.,72284404
-Sensorfy B.V.,62584715
 Sensoterra International B.V.,81100981
 Sensys Gatso International B.V.,34064750
 Sensys Gatso Netherlands B.V.,34065996
@@ -9733,6 +9917,7 @@ SERES EUROPE B.V.,89632680
 Serket B.V.,69822549
 Serromah Shipping B.V.,24195751
 Serverius B.V.,34367179
+Service Technisch Beheer (STB) B.V.,17074021
 ServiceHouse B.V.,62009761
 ServiceNow Nederland B.V.,53045998
 ServiceShift B.V.,72535180
@@ -9757,7 +9942,6 @@ SF Intra-city Delivery (Netherlands) B.V.,88031187
 SFDC Netherlands B.V.,30211409
 SFG B.V.,60209526
 SFI Markets B.V.,56475160
-SFL Canusa International B.V.,66965640
 SGI-Aviation Services B.V.,34270649
 SGS Nederland B.V.,24226722
 SGS Packaging Netherlands B.V.,32117469
@@ -9776,7 +9960,6 @@ Shared Services Europe B.V.,60744510
 Shareforce B.V.,75158221
 ShareValue B.V.,53517334
 Sharewell HDD B.V.,75198169
-Sharewire B.V.,27262758
 Sharp Jusda Logistics (Netherlands) B.V.,74581686
 ShawCor International Coöperatie U.A.,58209727
 Shekoy Chemicals Europe B.V.,28117965
@@ -9853,10 +10036,10 @@ Sier Disposables B.V.,09210159
 Siere Handel B.V.,39099457
 Siers Infraconsult B.V.,06045980
 Sif Netherlands B.V.,13027369
-Siflower Communication Holland B.V.,83060669
 Sig Combibloc B.V.,06058479
 SIG Netherlands Solutions B.V.,76420728
 Sigmax Government Products B.V.,08176866
+Signet Ingrediens B.V.,90368029
 Signicat B.V.,24444001
 Signify Holding B.V.,17054234
 Signify N.V.,65220692
@@ -9883,6 +10066,7 @@ Simmons & Simmons LLP,51088282
 Simona Electroplast B.V.,23048173
 Simon-Kucher & Partners B.V.,34365127
 Simpl.Energy B.V.,89660986
+Simplex Trading B.V.,42117335
 Simply Green B.V.,66885965
 Simptel B.V.,75987252
 SimStudio International Consultants B.V.,76076326
@@ -9892,6 +10076,7 @@ Simu Engineers B.V.,84501626
 Simwave B.V.,66427576
 Simytech Uitzend- en Detacheringsbureau Hengelo B.V.,08127318
 Sineria Holland B.V.,61343862
+SinExit,71147896
 Singapore Airlines Ltd,33134631
 Single Cell Discoveries B.V.,71626336
 Single Quantum B.V.,54424089
@@ -9927,6 +10112,7 @@ Sjaak van der Vijver B.V.,27345463
 Sjaak van Schie B.V.,27260928
 Sjartec Technische Groothandel B.V.,28019528
 SJJ Solutions B.V.,71377352
+SJV Marine Tech B.V.,42032205
 SK Enmove Europe B.V.,34354653
 SK picglobal Europe B.V.,99758199
 SKAAL B.V.,68059043
@@ -9935,7 +10121,6 @@ Skeye B.V.,57161283
 SKF B.V.,30047921
 Skill Nation B.V.,64493318
 SkillFull B.V.,76231771
-Skilllab B.V.,70768668
 SkillShift B.V.,88540588
 SkillsTown B.V.,62780506
 Skillz-up Professionals B.V.,80898459
@@ -9945,13 +10130,13 @@ Skopei Digital B.V.,70587310
 Skydreams B.V.,24330161
 SkyGeo Netherlands B.V.,61630896
 Skyhaus B.V.,73729574
+Skyline Air Services B.V.,57078815
 SkylineDx B.V.,58599797
 SkyNRG B.V.,50242423
 SkyShowtime Limited,86308688
 SkySpecs B.V.,72077336
 SkyTeam Airline Alliance Management Coöperatie U.A.,34345101
 Skytree B.V.,61020796
-Skyworkz B.V.,71738185
 Slalom Netherlands B.V.,76125386
 Slangen + Koenis B.V.,30074297
 Sledge Hammer Engineering International B.V.,24270960
@@ -9959,13 +10144,14 @@ Sleepdienst Adriaan Kooren B.V.,24066028
 Sleepy P Ranch B.V.,66408520
 Sleeve Technology B.V.,17246503
 Slick Stitch B.V.,83369120
+Sligro Food Group Nederland B.V.,16032202
 Slim Development B.V.,55004342
 Slim met Energie B.V.,55033490
 Slimmer AI,01145626
 Slimmer AI Labs B.V.,82155283
 Slimstock Holding B.V.,38024648
 SLJ Investment Partners B.V.,62856642
-SLK Software Netherlands B.V.,34258286
+SLR Consulting Netherlands B.V.,28073917
 SLTN Personeel B.V.,32064916
 Sluis Cigar Machinery B.V.,05029396
 SmallRig Europe B.V.,90715365
@@ -9973,6 +10159,7 @@ Smallsteps B.V.,60901934
 Smarlet RPM B.V.,27327203
 Smart Asset Integrity Solutions B.V.,24314380
 Smart Compliance Solution B.V.,82951632
+Smart Global Enterprises & Trading B.V.,89547462
 Smart Medical and Trade B.V.,72705558
 SMART Photonics B.V.,54843219
 Smart Robotics B.V.,75859602
@@ -10006,21 +10193,22 @@ Smiths Detection Benelux B.V.,69323593
 Smits van Burgst Raadgevend Ingenieursbureau,27092121
 SMS Cycling B.V.,08119294
 SMS Global Logistics B.V.,69452954
+SMS Implementation Engineers B.V.,20088708
 SMS Intermediair B.V.,17093277
 SMST Designers & Constructors B.V.,01059469
 SMT Services B.V.,65860667
 SMT Shipping (Netherlands) B.V.,50582550
 SMT Zorg & Zorgadvies B.V.,70366640
-Smurfit Kappa Nederland B.V.,14628280
 Smurfit Kappa Paper Services B.V.,32065886
-Smurfit Kappa Parenco B.V.,09042723
 Smurfit Kappa Recycling B.V.,16084803
+Smurfit Westrock Parenco B.V.,09042723
 SN Power Invest Netherlands B.V.,60009586
 Snap B.V.,67777538
 Snappet B.V.,55161510
 SNBC Europe B.V.,17062599
 SnelStart Software B.V.,37054131
 Snijders Intelligent Automation,23051631
+Snippet Technologies Holding B.V.,81928580
 Snippet Technologies IT B.V.,84247800
 SNOT B.V.,58899634
 Snowflake Computing Netherlands B.V.,73059277
@@ -10036,6 +10224,7 @@ Social Circle B.V.,52911217
 Social Finance NL B.V.,71759735
 Social Traffic B.V.,34210533
 Sockeye Creative Inc.,64795373
+SOCOTEC Geotechnics B.V.,17068712
 Sodaq B.V.,57681201
 SodaStream International B.V.,20083292
 Soderberg Transport,77080793
@@ -10056,6 +10245,7 @@ S-OIL Corporation,54165261
 S-OIL EUROPE B.V.,96023244
 SoilBeat Holding B.V.,90362969
 SOIL-Data B.V.,93327897
+Soilmates International B.V.,68643748
 Sojitz Aviation and Marine B.V.,34159452
 Sojitz Corporation of Europe B.V.,83595384
 Sojitz Global Investment B.V.,55868673
@@ -10070,13 +10260,11 @@ Solarix Concepts B.V.,73282944
 SolarOplossing B.V.,75473127
 SolarPlaza International B.V.,52919129
 SolarTurn B.V.,53545702
-Solarus Smart Energy Solutions B.V.,77904419
 SolaX Power NL Company B.V.,73047597
 Solenis Netherlands B.V.,60529075
 Solera Nederland B.V.,30173899
 Solibri Benelux B.V.,83107290
 Solico Engineering B.V.,66511291
-Solid Professionals Interim B.V.,30242744
 Solid Sands B.V.,61176249
 Solid Trading B.V.,37152948
 Solid Young Professionals B.V.,72377437
@@ -10105,12 +10293,10 @@ Somatics Incubator B.V.,72189185
 Somnox B.V.,67150179
 Sonac Vuren B.V.,59079266
 Sonatrach Petroleum Investment Corporation B.V.,33237812
-Songbook B.V.,82785767
 Songtradr EMEA B.V.,33296421
 Sonion Nederland B.V.,14098797
 Sonneborn Refined Products B.V.,54991439
 Sonneveld Group B.V.,23020789
-Sono Hospitality B.V.,86411470
 Sonoco Metal Packaging EMEA Finance B.V.,82029393
 Sonos Europe B.V.,32107881
 SonoScape Medical Netherlands B.V.,70727295
@@ -10119,7 +10305,6 @@ Sonova Retail Support Centre B.V.,69114544
 Sonum B.V.,50740067
 Sony Europe B.V.,71682147
 Sony Music Entertainment Netherlands B.V.,32037174
-Soolutions E-commerce B.V.,60162589
 Sooqr B.V.,32077937
 Soosan Cebotics Co. Ltd.,24287006
 Sopheon N.V.,34083605
@@ -10131,6 +10316,7 @@ Sorama B.V.,50232053
 Sorba Projects B.V.,08032950
 SOS International Amsterdam,33171493
 SoSafe B.V.,86607715
+Sosytraining B.V.,83762043
 Soterion Benelux B.V.,77632206
 SoundCell B.V.,86904434
 Soundclaims B.V.,68416636
@@ -10174,6 +10360,7 @@ Speakeasy Netherlands B.V.,61444480
 Speaksee B.V.,70051224
 Specialized Europe B.V.,09089900
 Specno B.V.,83440445
+Specs Netherlands B.V.,98484745
 Specsavers International B.V.,02334162
 Spectades B.V.,51618877
 SPECTR B.V.,76571548
@@ -10196,6 +10383,8 @@ Spiers New Technologies B.V.,70728550
 Spin Master International B.V.,52118339
 Spinn Holding B.V.,61809845
 Spinnin Records B.V.,32075851
+Spiral Hydrogen,42018890
+Spirax-Sarco Netherlands B.V.,58660976
 SPK Europe B.V.,24274318
 Splash Palace B.V.,33273995
 Splashtop B.V.,77876342
@@ -10204,6 +10393,7 @@ Splunk Services Netherlands B.V.,56965761
 SPM Instrument B.V.,18113234
 Sport Medisch Centrum Amsterdam,54792479
 Sport Services B.V.,18044416
+Sportmonks B.V.,74390856
 Sports Ingredients B.V.,75841878
 SPOSEA B.V.,65075471
 Spotify Netherlands B.V.,34388788
@@ -10212,7 +10402,6 @@ Spotzer Digital B.V.,34254009
 SPR Solutions Inc. B.V.,86323261
 Sprank B.V.,24366430
 Spring Today B.V.,67807712
-Springer Nature AI Lab B.V.,82155275
 Springer Nature B.V.,23051097
 Springest B.V.,30239037
 SpriteCloud B.V.,27351758
@@ -10237,6 +10426,7 @@ SRC-Search B.V.,64235602
 SRG International B.V.,20077743
 S-RM B.V.,85918768
 SSC Plus B.V.,33278320
+SSC Space Netherlands B.V.,28076579
 SSE Fire Protection B.V.,76068048
 St. Anny Food B.V.,11031788
 Staad B.V.,58575170
@@ -10308,10 +10498,12 @@ Stedin Netbeheer B.V.,24289101
 Steeds Advies B.V.,81278608
 Steelcase Benelux B.V.,61489328
 SteelTrace B.V.,69242054
+Steenfabriek Hedikhuizen B.V.,16074468
 Steenfabriek Spijk B.V.,10145486
 Steenfabriek Tolkamer B.V.,09004469
 Steenland Chocolate B.V.,24354029
 Stefanini Netherlands B.V.,70063915
+Stekz B.V.,61744557
 Stellantis e-Transmissions Nederland B.V.,17133684
 Stellantis Financial Services Nederland B.V.,64256766
 Stellantis N.V.,60372958
@@ -10324,17 +10516,17 @@ Stentit B.V.,66850193
 Ster innovation and consultancy B.V.,80871976
 Sterc B.V.,56757131
 STERIS,09052974
-Sterrk Detachering B.V.,70490503
 Steward Redqueen B.V.,27170153
 Sthree Holdings B.V.,24295090
 SThree Interim Services B.V.,58612122
 Stibbe B.V.,33170864
 Stibo Systems B.V.,56248733
 stichd B.V.,16068007
-"Stichting """"Article 19""""",41205236
-"Stichting """"Institute for International Criminal Investigations Foundation""""",27248986
+"Stichting ""Article 19""",41205236
+"Stichting ""Institute for International Criminal Investigations Foundation""",27248986
 Stichting 3X3 Unites,66588588
 Stichting ABA ROLI Netherlands,88069842
+Stichting ACAPS,95352473
 "Stichting Accare, Universitaire en Algemene Kinder- en Jeugdpsychiatrie Noord-Nederland",41020275
 Stichting Access To Medicine Foundation,34185938
 Stichting Access To Nutrition Foundation,58279199
@@ -10355,6 +10547,7 @@ Stichting Amsterdam UMC,64156338
 Stichting Aqua for All,27248417
 Stichting Arabische Wereld Zending,41150377
 Stichting Arctic Basecamp Foundation,77753666
+Stichting Arkin,34310392
 Stichting Artistiek Personeel Nederlandse Reisopera,06089534
 Stichting ASVZ,24369841
 Stichting Autoriteit Financiële Markten,41207759
@@ -10420,7 +10613,6 @@ Stichting European Urological Foundation,41058571
 Stichting Europeana,27307531
 Stichting EuroQol Research Foundation,41121799
 Stichting Fair Wear Foundation,34111374
-Stichting Fairfood International,34141098
 Stichting Flevoziekenhuis,41023790
 Stichting Fotografie Museum Amsterdam,34153678
 Stichting Foundation for International Law for the Environment,72770368
@@ -10461,6 +10653,7 @@ Stichting Hogeschool Rotterdam,41129830
 Stichting Hogeschool Utrecht,30140523
 Stichting Hubrecht Organoid Technology,58706542
 Stichting Humanitas voor Dienstverlening aan Mensen met een Hulpvraag,41202793
+Stichting Humankind,41208044
 Stichting HvL,28104270
 Stichting I.E.A. Secretariaat Nederland,41158871
 Stichting IDH,53521129
@@ -10502,7 +10695,6 @@ Stichting Jeugdtandzorg West,27184170
 Stichting Jiangsu Investment & Trade Promotion,53157907
 Stichting Joint Impact Model,86538861
 Stichting Joint Implementation Network,41013072
-Stichting Joods Maatschappelijk Werk,41197282
 Stichting Katholiek Voortgezet Onderwijs Breda en omgeving / Skvob,41102332
 Stichting Kickstart AI,84274026
 Stichting Kidsrights,34192528
@@ -10512,6 +10704,7 @@ Stichting Koningin Wilhelmina Fonds voor de Nederlandse Kankerbestrijding,411971
 Stichting Kunstinstituut Melly,41131511
 Stichting Kunstmuseum Den Haag,27179947
 Stichting Laurens,41126751
+Stichting Le Guess Who?,51954222
 Stichting Levazorg,72306432
 Stichting Liberation Route Europe,52154203
 Stichting Liliane Fonds,41081480
@@ -10521,6 +10714,7 @@ Stichting Maastricht Convention Bureau,41077223
 Stichting Maritiem Research Instituut Nederland,09051790
 Stichting MasterPeace,34386933
 Stichting Mayday Rescue Foundation,64492915
+Stichting MeanderGroep Zuid-Limburg,41071981
 Stichting Medewerkers Rotterdams Philharmonisch Orkest,55480241
 Stichting Mediamatic,41010819
 Stichting Medical Credit Fund,34348645
@@ -10531,13 +10725,13 @@ Stichting Movement on the Ground,64782719
 Stichting MPS,41169395
 Stichting Museum Catharijneconvent,41187306
 Stichting Nationaal Museum van Wereldculturen,41169362
+Stichting Nationaal Testcentrum Circulaire Plastics,72936037
 Stichting Nationale Opera & Ballet,33263417
 Stichting Naturalis Biodiversity Center,41169515
 Stichting Nederlands Helsinki Comité,41182679
 Stichting Nederlands Instituut voor Beeld en Geluid,41194855
-"Stichting Nederlands Instituut voor Internationale Betrekkingen """"Clingendael""""",41152832
+"Stichting Nederlands Instituut voor Internationale Betrekkingen ""Clingendael""",41152832
 Stichting Nederlands Woning Waarde Instituut NWWI,30265403
-Stichting Nederlandse Reisopera,41031563
 Stichting Nederlandse Wetenschappelijk Onderzoek Instituten,41150068
 Stichting Netherlands Advisory Board on impact investing,81042582
 Stichting Netherlands eScience Center,55671721
@@ -10559,6 +10753,7 @@ Stichting Openbaar Voortgezet Onderwijs Tilburg,18085696
 Stichting Openbaar Voortgezet Onderwijs Utrecht en Omstreken,30199604
 Stichting OpenGeoHub,71844570
 Stichting Operatie Mobilisatie,41126815
+Stichting Opora,87222965
 Stichting Orange Babies,34110520
 Stichting Organized Crime and Corruption Reporting Project,87152568
 Stichting P.R.I.M.E. Finance Disputes Center,52998614
@@ -10643,7 +10838,7 @@ Stichting War Child,41215393
 Stichting War Child Alliance,91420784
 Stichting WASTE,41172933
 Stichting Webster Leiden Campus,41166638
-Stichting Wellant  (Wellantcollege MBO Houten),27177194
+Stichting Wellant (Wellantcollege MBO Houten),27177194
 Stichting Wemos,41201644
 Stichting Wetlands International,09099028
 Stichting Wetsus,01094160
@@ -10659,7 +10854,10 @@ Stichting Women's Wallet,34231558
 Stichting World Benchmarking Alliance Foundation,53744993
 Stichting World Press Photo,41199738
 Stichting World Society for the Protection of Animals afdeling Nederland,40531234
+Stichting Z-CERT,67374972
 Stichting ZDHC Foundation,62332252
+Stichting Zorggroep Ter Weel,41114350
+Stifting Fryske Akademy,41000640
 Stijlgroep Landschap en Stedelijke Ruimte B.V.,24246124
 Stip Hilversum,32105543
 Stipt Employment Services B.V.,58791647
@@ -10673,17 +10871,16 @@ Stolt-Nielsen B.V.,24109799
 Stolt-Nielsen B.V.,24109799
 Stone Interim Professionals B.V.,60545879
 Stoov B.V.,62149342
-Stopaq B.V.,02327624
 Stora Enso Amsterdam B.V.,33056923
 Storimans Wijffels Architecten B.V.,18035689
 Störk-Tronic NL B.V.,62778358
-Story of AMS B.V.,68202482
 StoryTEQ B.V.,61117528
 STP Tax B.V.,34289463
 Straatman Mooring Systems B.V.,23037465
 Straightforward,60821337
 Straight-Line Leadership Group B.V.,68253427
 Stranded Flight Solutions B.V.,59479787
+Strandpaviljoen Paal 17 B.V.,37133547
 Stratasys Netherlands B.V.,86839535
 Strattner B.V.,74658360
 Stratus Energy B.V.,58149929
@@ -10695,7 +10892,6 @@ Streamax Europe B.V.,77879147
 Streamit B.V.,17192664
 Streamvector EU B.V.,82514151
 Streetlife B.V.,28073827
-Strik,85390615
 Strik advocaten en belastingadviseurs B.V.,34112514
 Strik B.V.,32098871
 STRIK B.V.,97693928
@@ -10712,13 +10908,14 @@ Struyk Verwo Infra B.V.,20039138
 Stryker EMEA Supply Chain Services B.V.,30269011
 Stryker European Operations Limited,72589833
 Stryker Nederland B.V.,17095884
+STS Specialist Technical Engineering Services B.V.,73387401
 StudeerSnel B.V.,56829787
 Studio 191 De Pijp B.V.,69832021
 Studio Drift B.V.,76559084
 Studio IDEFIX B.V.,97968323
 Studio Klinker v.o.f.,88454274
 Studio Nauta B.V.,90529561
-Studio SAAM,74227939
+Studio SAAM B.V.,98909681
 Studio Sabine Marcelis B.V.,70199205
 Studio V.i. B.V.,87699524
 Studio Vijf890 B.V.,24295007
@@ -10728,6 +10925,7 @@ Studio XAG B.V.,73825700
 StudyPortals B.V.,76939219
 StudyPortals Holding B.V.,18086860
 Studytube B.V.,51290901
+Stulz Groep B.V.,33100502
 STX Commodities,34273978
 STX Service Europe B.V.,52852091
 Styx B.V.,77335139
@@ -10742,7 +10940,6 @@ Sudee Solutions B.V.,80187986
 Sue B.V.,17101631
 Suit Supply B.V.,34118243
 Sulphur Experts B.V.,37116613
-Sulzer Chemtech Nederland B.V.,11014300
 Sulzer Turbo Services Rotterdam B.V.,24167957
 Sulzer Turbo Services Venlo B.V.,12015297
 Sumitomo Heavy Industries (Europe) B.V.,90852419
@@ -10760,16 +10957,17 @@ Sun Pharmaceutical Industries (Europe) B.V.,34277465
 Sun Test Systems B.V.,32034471
 Sunbeam B.V.,53044444
 Suncom Energy B.V.,76293289
+Sunda B.V.,70455325
 Sundai Europe B.V.,77731077
 Sungevity Netherlands B.V.,52977110
 Sungrow Benelux B.V.,81243936
 Sunmight Europe B.V.,85695130
 Sunny Koeriersdienst,69543860
 Sunoco Amsterdam Terminal B.V.,64731820
+Sunoil Employment B.V.,04085990
 Sun-Power Agro Uitzendbureau B.V.,12052356
 Sunprojects B.V.,50402102
 Sunrise Medical HCM B.V.,17091027
-Sunrock Development B.V.,71093346
 Sunrock Investments B.V.,55571190
 Sunshine Sea,57600791
 Suntech Power Development B.V.,72026464
@@ -10784,6 +10982,8 @@ Super73 B.V.,76631761
 SuperHeroes Amsterdam B.V.,34356615
 Superimpose Architecture B.V.,83023410
 Superknowa B.V.,34254179
+Supermetrics Development B.V.,80416691
+Supermetrics Netherlands B.V.,51634155
 SuperSaaS B.V.,54329779
 Superscript Services B.V.,80491405
 Superunion B.V.,33178192
@@ -10873,9 +11073,9 @@ Synthomer Middelburg B.V.,22047104
 Synthon B.V.,10036060
 Syntrium Nederland B.V.,84666846
 Synvina C.V.,67120199
-SYS B.V.,76739597
 SYSINTEQ B.V.,09150358
 Sysmex Nederland B.V.,20063483
+SysPro Risk Solutions B.V.,82402655
 Systematic Design B.V.,24283972
 Systemic B.V.,70540136
 SYSTEMIQ Nederland B.V.,78214971
@@ -10894,6 +11094,7 @@ T.W.S. Transit World Service B.V.,24162570
 T0K10 B.V.,66836328
 T2T Consulting B.V.,58853758
 TAAL Tech India Private Limited,76316319
+Taalschool Rijswijk,73147834
 Tachyon Security B.V.,34108038
 Tacx B.V.,27072269
 Tacx International B.V.,27133005
@@ -10940,7 +11141,6 @@ Tandartsenpraktijk J.J.H.M. van Heesch B.V.,24319927
 Tandartsenpraktijk Karselaan,34369688
 Tandartsenpraktijk Liem-Oei,34377936
 Tandartsenpraktijk Mazairac B.V.,56750692
-Tandartsenpraktijk Nieuwe Steen B.V.,69085625
 Tandartsenpraktijk Ribic B.V.,80259588
 Tandartsenpraktijk Rotterdam Noord B.V.,24346497
 Tandartsenpraktijk Sonsbeekpark B.V.,71269061
@@ -10948,9 +11148,10 @@ Tandartspraktijk Assenberg,52386287
 Tandartspraktijk Blaauwhof B.V.,51664925
 Tandartspraktijk Brummelhuis Oldenzaal B.V.,08145679
 Tandartspraktijk Daneshvar B.V.,27345128
+Tandartspraktijk de Clercqstraat,34340547
 Tandartspraktijk Eemsmond B.V.,64654001
 Tandartspraktijk Elinkwijk B.V.,59246049
-Tandartspraktijk Genzale,42023347
+Tandartspraktijk Genzale B.V.,42023347
 Tandartspraktijk Grinberg B.V.,58934421
 Tandartspraktijk Het Nieuwe Diep B.V.,93952619
 Tandartspraktijk i-Dental,93254121
@@ -10973,6 +11174,8 @@ Tandheelkundig Centrum Zuiderburen,51518384
 Tandheelkundig Expertise Centrum Maastricht B.V.,89048881
 Tandkliniek Goes B.V.,87553279
 Tandkliniek Hooghe Hoed,51848988
+Tandprothetische Praktijk Broekhuis B.V.,72041102
+Tandzorg.nl B.V.,85922048
 Tangelo Software B.V.,24295006
 Tangram Architekten B.V.,33258187
 TANIQ B.V.,27291266
@@ -11025,11 +11228,11 @@ Taylor Technologies B.V.,80237193
 Taylor-Listug Operating B.V.,50925539
 TBAuctions Netherlands B.V.,34373620
 TBEA Cable B.V.,92227074
+TBR B.V.,02331393
 TBRM-Engineering Solutions B.V.,17281805
 TBWA\NEBOKO B.V.,33208187
 TCC Dutch Holdings B.V.,73050423
 TCC Global N.V.,30129285
-TCCF B.V.,68060351
 tcf. services B.V.,50183516
 TCI Biotech Netherlands B.V.,76481255
 TCI Risk Management B.V.,84115076
@@ -11052,6 +11255,7 @@ Team Rockstars IT B.V.,17200588
 team.blue nl B.V.,27366574
 Team6 Game Studios B.V.,65925017
 Teamleader Nederland B.V.,63326426
+Teampraktijk Krog,66373115
 Tebi B.V.,82179204
 Tebulo Facilities B.V.,37064979
 TecAlliance Netherlands B.V.,14621420
@@ -11062,6 +11266,7 @@ Tech2Change B.V.,82944261
 Techathone Systems B.V.,62898760
 Techcross Europe,67137199
 Techlab B.V.,71056793
+Techleap Community B.V.,99047381
 TechNature B.V.,67350623
 Technetix B.V.,30109705
 Technia B.V.,08095732
@@ -11082,6 +11287,7 @@ Techno Infra B.V.,57301484
 Techno West B.V.,22026891
 Technobis crystallization systems B.V.,34336601
 Technochem Services B.V.,12044188
+Technological Energy N.V.,66197139
 Technology2Enjoy Consulting Services B.V.,24294669
 Technomed Europe,14049781
 Technopolis B.V.,33282859
@@ -11096,7 +11302,6 @@ Teifi Digital B.V.,92293220
 Teijin Aramid B.V.,09109421
 Teijin Holdings Europe B.V.,09117449
 Teijin Kasei Europe B.V.,12029432
-TEKHNE B.V.,59034955
 Teklink Europe B.V.,09127620
 Teko Techniek B.V.,93496303
 Tekstbeeld B.V.,21017199
@@ -11108,9 +11313,9 @@ Teledyne DALSA B.V.,17143771
 Telemagic B.V.,34139585
 Teleon Surgical B.V.,61725242
 Teleperformance Netherlands B.V.,33287824
-Teleplan International N.V.,10044356
+Teleplan International B.V.,10044356
 TeleSol IT B.V.,82568774
-Telespazio Belgium,27335813
+Telespazio BeNeLux SRL,27335813
 Teletrax B.V.,62179535
 Telexis B.V.,24300047
 Telfeed B.V.,77057996
@@ -11119,10 +11324,7 @@ Telius B.V.,34179870
 Tellart B.V.,60609567
 Tellet B.V.,91450322
 Tellow B.V.,72550414
-Telnyx Netherlands B.V.,82622124
-Telstar B.V.,83310975
 Tembo 4x4 e-LV B.V.,71098240
-Tembo Paper Straws B.V.,76198340
 TEMBOGROUP B.V.,05043147
 Temenos Holland B.V.,34130500
 Temper B.V.,63682281
@@ -11151,15 +11353,18 @@ Tenaris Connections B.V.,34105340
 Tenaz Energy Netherlands B.V.,86401211
 TenBrasWestinga - architectuur interieur stedenbouw B.V.,32102633
 TenCate Geosynthetics Holding B.V.,08167177
+TenCate Grass Holding B.V.,08211238
 Tencent International Service Europe B.V.,70972966
 Tenderapp B.V.,64977110
 Tenderworks B.V.,63049031
 Tenergy Portfolio Services B.V.,01104644
 TenneT TSO,09155985
 Tenpay Global Europe B.V.,72082860
+Tenpu B.V.,89925858
 Tentech B.V.,27162791
 Tentoo,34286792
 Tenways Technovation Europe B.V.,85385115
+Tepe International Investment B.V.,83920781
 Teqplay B.V.,61880213
 Ter Hoek Vonkerosie Rijssen B.V.,08133984
 Teradata Netherlands B.V.,34274817
@@ -11192,7 +11397,6 @@ Tetra Pak Cheese and Powder Systems B.V.,01090891
 Tetra Pak Processing Systems B.V.,33135877
 Tétris Design & Build B.V.,53323017
 Teva Pharmaceuticals Europe B.V.,30110625
-Tex Technology Europe B.V.,89886976
 Texas Instruments Holland B.V.,06022045
 Textkernel B.V.,59663863
 TFC Nederland B.V.,24325859
@@ -11201,7 +11405,6 @@ TGW Systems B.V.,66629608
 Thai Union Trading Europe B.V.,68246609
 Thales DIS Technologies B.V.,33295992
 Thales Nederland,06061578
-The 4th Paradigm Europe B.V.,77080483
 The Angel Foundation B.V.,66576679
 The Antenna Company Nederland B.V.,58035761
 The Asia Connection B.V.,56229275
@@ -11230,7 +11433,6 @@ The Gap Partnership Netherlands B.V.,61160938
 The Global Association of Central Counterparties - CCP12 (Amsterdam),85855529
 The Greenery B.V.,16086757
 The Hague Academy for Local Governance,27293917
-The Hash Eatery B.V.,64656608
 The Hyve B.V.,55415849
 The International Butler Academy B.V.,30244919
 The Internet & Cable Company (TICC) B.V.,33299871
@@ -11304,7 +11506,6 @@ thetruthworks B.V.,76218058
 thinkproject BeNeLux B.V.,59756519
 ThinkWings Netherlands B.V.,63275953
 Thinkwise Software B.V.,60653523
-Thirdera NLD B.V.,84619503
 Thirona B.V.,60119063
 This is Development B.V.,65736419
 This Play Media B.V.,77925378
@@ -11324,10 +11525,10 @@ ThreatFabric B.V.,63539330
 Threeforce B.V.,24360819
 Threshold Inspection & Application Training Europe B.V.,20093617
 THRIVE Chiropractic B.V.,66261627
+ThroughPut Marketing B.V.,42102623
 THS B.V.,02333810
 Thuja Capital Management B.V.,30213645
 Thunderbyte.AI B.V.,76591581
-Thunderhead B.V.,53457099
 Thus Meddens Mudde Technology B.V.,74991833
 thyssenkrupp Materials Nederland B.V.,16017990
 TIAS Business School B.V.,18062669
@@ -11390,6 +11591,7 @@ TM Claims Service Europe Limited,34108588
 TM Construction B.V.,24445732
 TM Filters B.V.,67163610
 TMA B.V.,30174292
+TMA Logistics B.V.,67656285
 TMC Applied Science B.V.,17200644
 TMC Data Science B.V.,17200636
 TMC Digital & IT B.V.,56333447
@@ -11430,6 +11632,7 @@ Tom B.V.,61666548
 Tom Tailor Benelux B.V.,33213574
 TomDavid Architecten,70552762
 Tommy Hilfiger Europe B.V.,33290078
+TOMOE EUROPE B.V.,99235250
 Tomoegawa Europe B.V.,33175669
 TOMS EMEA B.V.,56381441
 TomTom Global Content B.V.,16079560
@@ -11452,6 +11655,7 @@ Top Group International B.V.,24319943
 TOPCHIRO Den Bosch B.V.,82428360
 TOPCHIRO Eindhoven B.V.,88178706
 TopChiro Rotterdam B.V.,80913733
+TopChiro Veldhoven B.V.,80897894
 TOPCHIRO Weert B.V.,85691399
 Topcon Europe Medical B.V.,24380056
 Topcon Europe Positioning B.V.,24379990
@@ -11471,9 +11675,12 @@ TopzorgGroep B.V.,20139549
 Toray Advanced Composites Netherlands B.V.,06001690
 torq.partners B.V.,84789867
 Torrgas Projects B.V.,55701442
+Torrgreen Holding B.V.,69590400
+TORWASH B.V.,75921243
 Tosca Medisch Interim OK B.V.,57228507
 TOSEC,05014381
 Tosoh Europe BV,33145098
+Total Care Logistics B.V.,68813058
 Total Concept Group B.V.,58604480
 Total Design B.V.,33245156
 Total Impact Capital Europe B.V.,80784216
@@ -11485,11 +11692,11 @@ TotalEnergies Gas Mobility B.V.,76517918
 Touchdown Aviation B.V.,34249209
 TouchTribe B.V.,53736516
 Tover B.V.,77596722
+Tover Health Tech B.V.,96453419
 TOWA Europe B.V.,58915656
 Tower Research Capital Europe B.V.,71179569
 Towers Watson Netherlands B.V.,34308104
 Toxys B.V.,61077976
-Toynamics BeNeLux B.V.,80773974
 Toyota Motor Finance (Netherlands) B.V.,33194984
 TP ICAP (Europe) S.A.,74720554
 TP Industrial Yarns B.V.,32057374
@@ -11506,6 +11713,7 @@ Track32 B.V.,74406833
 TrackTik Europe B.V.,72951184
 Tract B.V.,91510686
 Tractebel Engineering B.V.,27233771
+TracXon B.V.,85320773
 Trade Compliance Europe B.V.,09130113
 Trade Plus B.V.,67825281
 TradeDoubler B.V.,20100140
@@ -11515,9 +11723,11 @@ Tradeweb EU B.V.,69899355
 Tradin Organic Agriculture B.V.,32039960
 Traffic Builders B.V.,39075117
 Traffic Raptors B.V.,78179513
+Traffic Service Nederland B.V.,11028475
 Traffic4u B.V.,02071911
 Trafigura Beheer B.V.,33236939
 Trafigura Services Netherlands B.V.,71666095
+TrainTool B.V.,53801016
 TRAJECT Services B.V.,56517467
 Transavia Airlines,34069081
 Transcor B.V.,27301891
@@ -11526,12 +11736,15 @@ TRANSFERZ B.V.,65145615
 TransitionHERO B.V.,73926132
 Transoft Solutions (Europe) B.V.,24327536
 Transparent Business Solutions B.V.,78091624
+Trans-People B.V.,80141684
 TransPerfect Translations B.V.,34251476
 Transpetro International B.V.,53561767
 Transport & Offshore Services Crew B.V.,24364953
 Transport Industry Development Centre B.V.,17075367
 Transporting Wheels B.V.,60912332
+Transtal Shipping B.V.,84851554
 Transworld Oil Computer Centrum B.V.,10022606
+Traton Financial Services Nederland BV,27004973
 Travel Guide With Offline Maps B.V.,64675874
 Travel Hotel B.V.,34364529
 Travel Plaza (Europe) B.V.,33166600
@@ -11544,12 +11757,14 @@ Traxion Delivery B.V.,32082259
 Traxion Nederland B.V.,65609263
 TreasurUp B.V.,82785252
 Treatwell Salonized NL B.V.,64876233
+Tredence B.V.,42059059
 Tree C.. Technology B.V.,30118462
 Tree Composites B.V.,80032966
 Treecon B.V.,63925044
 TreeHouse B.V.,24426419
 Trefoil Trading B.V.,24155006
 Trella Holding B.V.,73587176
+Trelleborg Dordrecht B.V.,23060331
 Trelleborg Ridderkerk B.V.,24000404
 Tremoot B.V.,85752304
 Trendyol B.V.,81107404
@@ -11557,6 +11772,7 @@ Trengo B.V.,72043687
 Trento Engineering B.V.,14054927
 TRESANTI B.V.,62907905
 Trespa International B.V.,24270677
+Tresprimos B.V.,52196380
 Trésviri Cost Engineering Solutions B.V.,62508741
 TRG Global B.V.,60844493
 Tribal Music Group B.V.,91041325
@@ -11584,6 +11800,7 @@ Triple A - Risk Finance B.V.,34251771
 Triple IT B.V.,37081955
 Triple Jump B.V.,34248256
 Triply B.V.,70761892
+Tri-Sen Systems Corporation,52075699
 Triticum Exploitatie B.V.,14066301
 Triton Navigation B.V.,34217181
 Trits B.V.,32136659
@@ -11593,6 +11810,7 @@ TRIUS Projecten B.V.,83019960
 Trivident B.V.,57485941
 Trivium Packaging B.V.,75308789
 Trivium Packaging Netherlands B.V.,38006815
+TriVolt Energy B.V.,72151161
 TRM Oncology B.V.,27263407
 Tronex B.V.,06061247
 Tronox International B.V.,67086497
@@ -11605,6 +11823,7 @@ TRS Staffing Solutions B.V.,34073103
 TRT Equestrian Netherlands B.V.,67637671
 True Legends IT Professionals,64750426
 True North Partners,75261286
+True North Partners Nederland B.V.,93924607
 True Partner Capital Netherlands B.V.,81893434
 True Partner Technology Netherlands B.V.,81060440
 TrueFullstaq B.V.,34131108
@@ -11661,13 +11880,12 @@ TUX mobility B.V.,77781031
 Tuyn's Optiek B.V.,28024449
 Tvilight Projects B.V.,28052105
 TVR Studios B.V.,88405958
+Tweede Kamer der Staten-Generaal,82966036
 Twente Additive Manufacturing B.V.,73143189
 Twilio Netherlands B.V.,73420514
 Twin Peaks Hospitality B.V.,60333006
-Twin Sport B.V.,30205502
 Twintec Nederland B.V.,11032674
 Twin-Tech Engineering B.V.,69802874
-Twintos B.V.,66640504
 Twitter Netherlands B.V.,56672179
 Two Fish B.V.,34216924
 TWTG R&D B.V.,60320192
@@ -11713,6 +11931,7 @@ Ukomst B.V.,51236028
 UL International (Netherlands) B.V.,09103568
 UL TS B.V.,28086600
 U-Logs B.V.,84039787
+Ulrich Architectuur B.V.,70535337
 Ulstein Design & Solutions B.V.,24316678
 Ultimaker B.V.,56793138
 Ultimate Software B.V.,64031829
@@ -11720,7 +11939,6 @@ Umbra B.V.,34180896
 UMCG Universitair Medisch Centrum Groningen,01169570
 uMOB B.V.,82484724
 Unc Inc B.V.,64721868
-Unconstrained Robotics B.V.,64165914
 Undagrid B.V.,60455861
 Under Armour Europe B.V.,34237352
 Undeveloped B.V.,61079049
@@ -11729,7 +11947,7 @@ Unexus B.V.,74840266
 UnfoldX B.V.,82008620
 UNGA B.V.,34139221
 Uni Phoenix B.V.,74566288
-Unibail-Rodamco-Westfield N.V.,70898618
+Uniarch Clinical Engineering B.V.,92039200
 Unica Datacenters B.V.,06022065
 Unicharm Molnlycke Baby B.V.,02066738
 Unicharm Mölnlycke Incontinence B.V.,02066743
@@ -11752,6 +11970,7 @@ Unipat B.V.,27089246
 Uniper Benelux N.V.,27028140
 Uni-Program B.V.,22031399
 UNIQLO EUROPE LTD Dutch Branch,70787077
+Unique Bridal,89545192
 Unique ID B.V.,75519038
 Unique Nederland B.V.,39031551
 Unique System B.V.,24332536
@@ -11766,7 +11985,9 @@ Unit040 Ontwerp B.V.,17196056
 UNIT4 Business Software Netherlands B.V.,73574066
 Unit4 Group Holding B.V.,82220123
 UNIT4 MKB Software B.V.,24309362
+Unite Procurement Nederland B.V.,54496810
 "United Airlines, Inc.",34115686
+United Direct Marketing Services B.V.,34274482
 United Dutch Breweries B.V.,30227677
 United Fruits Group B.V.,64373576
 United Group MC B.V.,65337786
@@ -11778,6 +11999,7 @@ United Offshore Services,20086568
 United Parcel Service Nederland B.V.,34089270
 United Petfood Nederland B.V.,17095607
 United Petfood Nederland Nieuwkoop B.V.,52486079
+United Repair Centre International B.V.,84805404
 United World College Maastricht,14126392
 Unitron InnoTech B.V.,08090157
 Unitura B.V.,81088035
@@ -11785,6 +12007,7 @@ Unity Monetary Services B.V.,34239397
 Univar Solutions,24134696
 Univé Dichtbij Organisatie B.V.,32164165
 Universal Africa Lines B.V.,24161749
+Universal Cosmetics B.V.,75368536
 Universal Electronics B.V.,06067125
 Universal International Music B.V.,31018439
 Universal Music Group B.V.,81106661
@@ -11803,24 +12026,22 @@ University Industry Innovation Network B.V.,62128736
 Uniview Europe B.V.,63820668
 UNLOQ,55050727
 Unovis Asset Management B.V.,75637545
-Unquoted Advisory B.V.,84331909
 Unsworth & Associates B.V.,34117808
 Unusual People B.V.,70658188
 UNV Technology EUROPE B.V.,75721503
 U-People B.V.,56696701
 Upfront B.V.,76913465
 Upinion Netherlands B.V.,51837609
-Upjohn Export B.V.,74464493
 UPM-Kymmene B.V.,33111674
 UPS SCS (Nederland) B.V.,34092797
 Upscale Talent B.V.,82470480
-Uranium One Coöperatief U.A.,34256224
 Urban Gym Group B.V.,73124370
 Urban Jazz B.V.,20130596
 Urban Mobility Systems B.V.,67299008
 Urban Sports Club Netherlands B.V.,64538044
 urban-gro Europe B.V.,84460458
 Urenco Nederland B.V.,06070616
+Urovo Europe B.V.,83126074
 URUS Europe B.V.,02040692
 URW Europa B.V.,32078120
 User Intelligence Netherlands B.V.,34342277
@@ -11850,8 +12071,10 @@ V8 architects B.V.,65250281
 Vaassen Flexible Packaging B.V.,08036742
 Vacanceselect Europe B.V.,37073464
 VACIS B.V.,66864321
+Vacuum Specials B.V.,30143044
 Vaessen-Schoemaker B.V.,38010648
 VAF Instruments B.V.,23029880
+VAG B.V.,80105130
 Valcon B B.V.,55582125
 Valcon B.V.,32128003
 Valcon SEE B.V.,69556008
@@ -11870,14 +12093,13 @@ Valtech B.V.,24300177
 Valtech B2B Commerce B.V.,30138602
 Valto B.V.,57048789
 Value Maritime B.V.,69564353
-ValueBlue B.V.,51910551
 ValueMetrics B.V.,68082088
 Valx B.V.,17240011
-Valyuu B.V.,78352452
 VAM WaterTech,22048246
 VAMED Nederland B.V.,32097935
 Van Aaken Automatisering B.V.,16087818
 Van Aarsen Machinefabriek B.V.,13011306
+Van Abeelen Koeltechniek B.V.,18070797
 Van Aetsveld,32065048
 Van Amerongen CA Technology B.V.,11004608
 Van Amersfoort Racing B.V.,63685124
@@ -11897,9 +12119,11 @@ Van Dam Machine Europe B.V.,30084605
 Van den Bos Flowerbulbs B.V.,27216989
 Van den Bosch Company Services B.V.,33209507
 Van den Brink Automation B.V.,09075471
+Van den Oudenrijn B.V.,29003246
 Van der Ende Pompen B.V.,27230471
 Van der Goes en Groot Ecologisch Onderzoeks- en adviesbureau B.V.,27178617
 Van der Hoeven Horticultural Projects B.V.,27217083
+Van der Laan Mediscore B.V.,24319326
 Van der Lee Engineering B.V.,76068951
 Van der Leun Installatiebouw P2 B.V.,24437396
 Van der Straaten Aannemingsmaatschappij B.V.,22022768
@@ -11914,6 +12138,7 @@ Van Duuren Interport B.V.,34078740
 Van Duyvenvoorde Import B.V.,62149687
 Van Eck Trailers B.V.,74491768
 Van Eeghen Functional Ingredients B.V.,33267274
+Van Geleuken Kabelwerken B.V.,13012559
 "Van Gogh Museum, Stichting",41213987
 Van Gool Elburg Vastgoedspecialisten B.V.,33180131
 Van Halteren Metaal B.V.,31017694
@@ -11926,11 +12151,13 @@ Van Koert Chiropractic Care v.o.f.,58925309
 Van Laar Maritime B.V.,34168184
 Van Lanschot Kempen N.V.,16038212
 Van Leeuwen Buizen Groep B.V.,23038035
+Van Leeuwen Truckservice B.V.,29018034
 Van Lieshout Snacks B.V.,17144342
 Van Loon Retail & Foodservice B.V.,18065735
 Van Nelle Tabak Nederland B.V.,33302272
 Van Noort Gassler & Co Rotterdam B.V.,59216379
 Van Oers Snacks B.V.,16065478
+Van Olphen Company B.V.,70165645
 Van Ommeren Architecten B.V.,84385758
 Van Oord Personeels B.V.,11052639
 Van Oossanen Naval Architects B.V.,53911547
@@ -11948,7 +12175,6 @@ Van Voltra Global B.V.,73836435
 Van Vredenburghweg B.V.,30271417
 Van Wankum Ingredients B.V.,62071378
 Van Wijnen Components B.V.,72236299
-Van Wijnen Engineering Dordrecht B.V.,23044201
 Van Winkoop Spuiterij B.V.,08141454
 Van Zanten Breeding B.V.,28020223
 VANAN B.V.,81561768
@@ -11990,7 +12216,7 @@ VBR Services B.V.,09123253
 VBR Turbine Partners B.V.,09123250
 VC4 B.V.,37144436
 VC4Africa B.V.,53103769
-VCD Business Solutions B.V.,02034284
+VCC Trading Group Netherlands B.V.,75818892
 VCKG Holding B.V.,61876976
 VCSW B.V.,52216721
 VCTS 3 B.V.,62816829
@@ -12023,9 +12249,11 @@ Veed Netherlands B.V.,94375011
 Veegeo B.V.,70305714
 Veerkracht Sloop B.V.,67639542
 Vegger B.V.,78071534
+VEH Products Netherlands B.V.,72867655
 Vehant Technologies B.V.,77001931
 Vekamaf Services B.V.,24186955
 Vekoma Rides Engineering B.V.,12045769
+Velian B.V.,35011527
 Velmon Maintenance Piping & Construction B.V.,34218009
 Velocity Capital B.V.,32071954
 Velocity Electronics,59685131
@@ -12039,9 +12267,9 @@ Veneficus B.V.,51913615
 Vente-Privee.com IT B.V.,66047331
 Venti Capital B.V.,62648586
 Ventilex B.V.,08043003
+Vention Technologies B.V.,67664814
 Ventiv,24448321
 Ventolines B.V.,32128663
-Ventura Systems C.V.,71056386
 Venture Group B.V.,08167024
 Venture IQ B.V.,63459043
 VentureBuilders B.V.,54597862
@@ -12066,6 +12294,7 @@ Verhoeven Grondverzetmachines B.V.,17078717
 Verifone Payments B.V.,34246766
 Verimatrix Amsterdam B.V.,34392050
 Veris Holding B.V.,57116083
+Verisure B.V.,17158925
 Veritas Marine Inspections,76049493
 Veritas Petroleum Services B.V.,58848754
 Veriteer B.V.,75284677
@@ -12113,6 +12342,7 @@ Vialto Partners Netherlands B.V.,85189014
 Viaplay Group Netherlands B.V.,84541067
 ViaSat Netherlands B.V.,66419956
 Viaservice B.V.,27168771
+Viatris Export B.V.,74464493
 Viatris Healthcare B.V.,61553069
 ViaVac Vacuum Lifting,30130509
 Viaware B.V.,57830037
@@ -12131,6 +12361,7 @@ Victoria Amsterdam Hotel Operator B.V.,33245263
 Victory Equestrian Sport B.V.,20053865
 Victron Energy B.V.,39059013
 Victron Solutions B.V.,39074846
+Vida XL Commerce B.V.,97895695
 vidaXL Services B.V.,95301690
 Videojet Technologies B.V.,23081171
 Videoworks Europe B.V.,66672538
@@ -12155,7 +12386,6 @@ VIM Group Brand Implementation B.V.,59111941
 VIMEC,17075873
 VIMN Netherlands B.V.,33255367
 Vimpex International Footwear B.V.,53830822
-Vink Systemen B.V.,28051042
 Vinmar International B.V.,24281570
 VINNO Technology NL B.V.,80804810
 Vinted B.V.,64193632
@@ -12187,6 +12417,7 @@ Viscon Plant Technology B.V.,23054213
 Vish Psychiatrische Praktijk,59020776
 ViSight B.V.,74924567
 VisionBI B.V.,60893125
+Vision-Box Netherlands B.V.,61639516
 VisionLabs B.V.,69469830
 Visionnav Robotics Europe B.V.,87261928
 Visionplanner B.V.,30136344
@@ -12197,20 +12428,19 @@ Visma Connect,30217488
 Visma Idella B.V.,39048695
 Visma Raet B.V.,32097068
 Visma Verzuim B.V.,74711016
-Visma Youserve B.V.,75348799
 Visscher Caravelle B.V.,05050626
 Visscher Caravelle Participaties B.V.,05056416
 Visser & Visser Accountants B.V.,24399629
 Visser & Visser Audit en Assurance B.V.,24399626
 Vistaprint B.V.,12051083
-Vistra Corporate Services B.V.,20061881
+Vistar Media EMEA B.V.,69611033
+Vistra Corporate Sevices B.V.,20061881
 Vistra Employment (Netherlands) B.V.,67109365
 VisualFabriq Revenue Management B.V.,57087156
 Visualise.bio B.V.,94674728
 VISUfarma B.V.,66220912
 Vita Euroland Agriculture B.V.,62495771
 VitalFluid B.V.,61141208
-VitalHealth Software B.V.,62296175
 Vitalias B.V.,63457857
 VitalScientific B.V.,84455853
 VitalSelect B.V.,62553429
@@ -12252,6 +12482,7 @@ VMX Architects B.V.,34330745
 VNG International B.V.,27195046
 Vobesoft B.V.,76416429
 VOC-Consultancy B.V.,30237444
+Vodafone Enterprise Netherlands B.V.,30188151
 Vodafone Libertel B.V.,14052264
 VodafoneZiggo Employment B.V.,52444511
 Voeg Snel B.V.,66281067
@@ -12308,6 +12539,7 @@ Vruchtvlees B.V.,68437978
 Vrumona B.V.,30024744
 Vryhof Anchors B.V.,24241024
 VS&T Valves B.V.,71943668
+VSH Tech B.V.,77031504
 V-Silicon Netherlands B.V.,71667903
 VSL B.V.,27228703
 vSmart B.V.,57957851
@@ -12326,7 +12558,6 @@ VW Consultancy B.V.,82609217
 VWR International B.V.,04038098
 VWS Connect B.V.,54167000
 VX Company IT Services B.V.,32059693
-Vynova Beek B.V.,20058947
 Vysus Netherlands B.V.,80687725
 W&O Accountants en Adviseurs,14127351
 W&O Personeels-B.V.,85574546
@@ -12339,7 +12570,6 @@ W.P. Carey & Co. B.V.,34304842
 W.P. van Acker B.V.,33066198
 W.R. Fibers B.V.,57661065
 Waalstroom Netwerk Notarissen,30253130
-Waard Verzekeringen B.V.,36047736
 Wabco Automotive B.V.,24126110
 Wacker Biotech B.V.,34126525
 Wacker Neuson B.V.,31031861
@@ -12369,7 +12599,6 @@ Wärtsilä Netherlands,05047750
 Wassenburg Medical B.V.,11017159
 Waste Paper Trade C.V.,02331342
 WatchGuard Technologies B.V.,27319362
-WaterBear Network B.V.,73151793
 Waterland Health B.V.,82797609
 Waterland Private Equity Investments B.V.,32074547
 Waterland Projecten B.V.,54870496
@@ -12381,17 +12610,16 @@ Waterschap De Dommel,17277734
 Waterschap Limburg,67682065
 Waterschap Rijn en IJssel,09212548
 Waterschap Rivierenland,30281419
-Waterschapsbedrijf Limburg,50453483
 Waterstudio.nl B.V.,34188681
 WaterWipes B.V.,70780005
 Watts EMEA Holding B.V.,59437308
 Wattson Power B.V.,66171458
 Wave Corporate Finance B.V.,68049528
 Wave5 B.V.,51192616
-Wavemaker B.V.,33228408
 Waves Group Consultancy B.V.,76263495
 WaveTronica B.V.,72808446
 Wavin Diensten B.V.,05025333
+Waymaker Europe B.V.,42072681
 Waypoint Port Services B.V.,61208760
 WCC Development B.V.,30215767
 WCTS B.V.,56706340
@@ -12399,9 +12627,11 @@ WD-40 Company Limited,58533702
 WDJArchitecten B.V.,24291095
 WE ARE PI B.V.,51971186
 We Are Social B.V.,85230154
+We Grow Webshops,82653135
 We4Sea B.V.,65476417
 WEA Noord-Holland B.V.,67658717
 Weagree B.V.,34315268
+Wear Parts Europe B.V.,75926962
 Wearable Works Of Art B.V.,71535624
 WeAreBrain Agency Group B.V.,73256560
 WeAreReasonablePeople B.V.,54105706
@@ -12438,6 +12668,7 @@ Wegwijs Administratie B.V.,88261816
 Wehkamp Retail Group B.V.,27109571
 Weidema van Tol,34145597
 Weir Minerals Netherlands B.V.,12032525
+Weldmij B.V.,01182583
 Well Engineering Partners (WEP) B.V.,04061243
 Well Gear B.V.,63268531
 Well Guidance B.V.,71541535
@@ -12446,11 +12677,11 @@ WellGear D&R B.V.,92742440
 Welling Horeca Groep B.V.,89636309
 Wellinq Medical B.V.,55418511
 Wellknit International B.V.,63479540
-Wellman Recycling,09066911
 Wellness Innovations B.V.,59889861
 WellPerform B.V.,85316202
 Welo Post B.V.,74494112
 Welocate B.V.,64004147
+WeNet B.V.,93316097
 Wenneker.TV B.V.,34323979
 WEPA Nederland B.V.,13029403
 WePayPeople B.V.,34292836
@@ -12475,6 +12706,7 @@ Westmill Foods Europe B.V.,27131098
 WestNova B.V.,72221402
 Westo Prefab Betonsystemen B.V.,04037246
 Westport Fuel Systems Netherlands B.V.,17058344
+Westrock Nederland B.V.,14628280
 "Wetensch. Onderzoek Verkeersveiligheid, Stg. SWOV",41151387
 Wetransfer B.V.,34380998
 WETRAVEL B.V.,70669783
@@ -12491,7 +12723,7 @@ Wheel-parts B.V.,81570732
 Whiffle B.V.,62549987
 WHILL Europe B.V.,72465700
 Whispp B.V.,78082056
-White Lines Holdings B.V.,67307906
+White Construction N.V.,66197147
 White Lioness technologies B.V.,67723179
 White Oak B.V.,68606176
 White Space Energy B.V.,73765341
@@ -12513,9 +12745,11 @@ Wilmar Europe Holdings B.V.,24439170
 Wilmar Europe Trading B.V.,24453143
 Wilshire Associates Europe B.V.,33260953
 Wilton Heat Transfer Services,64739198
+WIMOROST Construction B.V.,24364805
 Winc Academy B.V.,73031178
 Winclove B.V.,33203777
 Windcat Workboats International B.V.,84209070
+Windkracht 5 Consulting B.V.,80543758
 Winford Bilingual School B.V.,73989002
 Wink B.V.,30132076
 Winkels Techniek B.V.,06055740
@@ -12525,17 +12759,18 @@ Wintershall Dea Carbon Management Solutions B.V.,86796917
 Wintershall Dea Global Support B.V.,27079455
 Wintershall Noordzee B.V.,27100034
 Winthrop Technologies Netherlands N.V.,66551102
+WIOSS Witron On Site Services GmbH,70784884
 WIPAK B.V.,14044551
 Wipro Information Technology Netherlands B.V.,34167218
 Wipro Limited,34184353
 Wisdom Lines Europe B.V.,76508285
+Wishful Thinking Software and Solutions B.V. bij afkorting genaamd: W.T.S.S. B.V.,24370931
 Wispex Transit NL B.V.,27263954
 Witcom Engineering Plastics B.V.,32101298
 Withlocals B.V.,58173382
 Wittenborg University of Applied Sciences B.V.,08090958
 Witteveen+Bos,38020751
 Wittur B.V.,39055241
-WLT Netherlands B.V.,30231746
 WM Handel B.V.,80543731
 WMC Energy,65173821
 WMC Global Services B.V.,90350065
@@ -12576,6 +12811,7 @@ Workday B.V.,53679660
 Workersbee Energy B.V.,87226316
 WorkFlex International B.V.,88717941
 WorkFloor B.V.,62047140
+Working Talent B.V.,67095615
 Workiva Netherlands B.V.,58856609
 Workrate Holding B.V.,24423146
 Works B.V.,55808379
@@ -12598,10 +12834,10 @@ Worldline N.V.,81217587
 Worldpay B.V.,60494344
 WorldPay Limited,51838133
 Worldwide Baggage Services B.V.,34103489
-Worldwide Flight Services Holland B.V.,54969565
 Worley Nederland B.V.,24301248
 Worth IT Webdevelopment B.V.,27248299
 Wouter Witzel EuroValve B.V.,08137831
+WP SEO AI B.V.,97296309
 WPP Media B.V.,34108169
 Wrangu B.V.,66214122
 WRI Europe Stichting,65379446
@@ -12630,6 +12866,7 @@ XebiaLabs B.V.,32154286
 Xeelas B.V.,66430437
 Xelion B.V.,27228063
 Xella Cellenbeton Nederland B.V.,11006169
+Xella Kalkzandsteen B.V.,13011639
 Xeltis B.V.,17108431
 Xelvin,12066229
 XEMC Darwind B.V.,24468790
@@ -12645,6 +12882,7 @@ Ximedes B.V.,59479477
 Ximius B.V.,76350800
 Xinhuanet Europe B.V.,62745166
 XINTC B.V.,55958478
+X-Interactive Internetdiensten B.V.,58063846
 XIP B.V.,66101190
 Xite Networks Netherlands B.V.,64027872
 XIVER MEMS Foundry B.V.,92858929
@@ -12653,7 +12891,6 @@ Xlab Cloud Services B.V.,30158924
 Xlence Renovatie B.V.,89771613
 XML International (Netherlands) B.V.,82477620
 Xomnia B.V.,57245886
-XOsight B.V.,74846108
 XPAR Vision B.V.,33255722
 XPEL B.V.,65627555
 XPeng European Holding B.V.,81736061
@@ -12680,6 +12917,7 @@ Yabandpay B.V.,85678988
 Yaghma B.V.,84842857
 Yakult Europe B.V.,33278683
 Yakult European R&D Center B.V.,98333739
+Yam Invest N.V.,24324106
 Yama Products B.V.,30040105
 Yamada Europe B.V.,06053717
 Yamaha Motor Europe N.V.,34084613
@@ -12688,6 +12926,7 @@ Yamato Transport Europe B.V.,24172596
 Yang Ming (Netherlands) B.V.,24355853
 Yanmar B.V.,86915401
 Yanmar Europe B.V.,39064873
+Yap Agency B.V.,88770478
 Yapi Kredi Bank Nederland N.V.,33278349
 YAPIARTI B.V.,68487711
 Yara Nederland B.V.,21015964
@@ -12702,6 +12941,7 @@ YCP Solidiance International B.V.,73816973
 ydatalabs B.V.,84999136
 YDATALYTICS Netherlands B.V.,62593811
 Yehwang Product Imports International B.V.,50060570
+Yellow River Lanzhou Handpulled Noodles Rotterdam B.V.,89544676
 Yellow Step Solar B.V.,51358360
 Yellowbrick B.V.,51509458
 Yellowbrick International B.V.,61575372
@@ -12714,13 +12954,13 @@ Yep Ads B.V.,62360329
 Yeply Netherlands B.V.,84039841
 YER Consultancy B.V.,95284206
 YER Engineering B.V.,61786535
+YER Nederland B.V.,34131598
 YER Professionals B.V.,53573854
 "Yesform Co.,Ltd.",69756163
 YETI Europe B.V.,82237980
 Yili Innovation Center Europe B.V.,59903562
 Yinson Boronia Production B.V.,74100815
 Yinson Production (The Netherlands) B.V.,88586340
-Yiteng Agricultural Science and Technology B.V.,70167311
 YiTT B.V.,84699477
 Ynvolve B.V.,09164735
 Yoast B.V.,55404367
@@ -12745,7 +12985,6 @@ YoungCapital Professionals Talent Development B.V.,61267317
 Youngcapital Staff B.V.,59659653
 Your Majesty,52030725
 Your.Online B.V.,83114971
-YourCampus B.V.,81844646
 Your-Career B.V.,64784541
 Yource B.V.,52683702
 YourFlow B.V.,69952957
@@ -12757,6 +12996,7 @@ YTEC Development B.V.,01148001
 YTS Pump Engineering B.V.,60261390
 Yu Steenwijk Holding B.V.,53532139
 YUCONVR B.V.,89935314
+Yuki Works B.V.,20118844
 Yukiguni Maitake Netherlands Holdings B.V.,91759544
 YUME Hoogeveen B.V.,66779901
 Yumen Bionics B.V.,67172016
@@ -12778,6 +13018,7 @@ ZARGAR,61416800
 Zasco B.V.,24192352
 Zavhy B.V.,82482683
 Zebra Technologies B.V.,01106766
+Zebra-Flex B.V.,65324269
 ZEEKR EU B.V.,88529789
 Zeeland Refinery N.V.,22020666
 Zeelandia H.J. Doeleman B.V.,22009211
@@ -12805,6 +13046,7 @@ Zensar Technologies IM B.V.,09079723
 Zenz Technologies B.V.,57762368
 Zephyr Services B.V.,77904273
 zepp.solutions B.V.,68331401
+Zeppelin Construction Equipment Netherlands B.V.,33200496
 Zeren Group Energy B.V.,86098438
 Zeren Group Holding B.V.,86095889
 Zero Density Netherlands B.V.,91908094
@@ -12834,9 +13076,11 @@ ZIEMANN Cashservice Holding NL B.V.,85804703
 ZIG software B.V.,34104715
 Ziggo B.V.,37026706
 Ziggo Services Employment B.V.,34118291
+Ziggo Tech Services B.V.,95681124
 Zijtveld Grijpers B.V.,32062041
 Zilverline B.V.,34377452
 Zimmer Biomet Nederland B.V.,31041140
+Zineps Platform B.V.,94063079
 Zipper B.V.,74789120
 ZIRA B.V.,82692580
 ZiuZ Research B.V.,53663438
@@ -12844,7 +13088,6 @@ ZIVVER Holding B.V.,62937057
 ZJA B.V.,30108316
 ZM Media B.V.,75668475
 ZmartZone Holding B.V.,67736513
-ZNAPZ B.V.,52889300
 ZoBio B.V.,28103137
 Zoho Corporation B.V.,63503387
 Zoku International B.V.,60864648
@@ -12863,8 +13106,6 @@ Zoomlion Heavy Industry Netherlands B.V.,91901103
 ZooStation B.V.,63536846
 Zoover Media B.V.,08091035
 ZorgDomein Nederland B.V.,34142150
-Zorgfactory B.V.,04061562
-ZorgXchange B.V.,74508008
 ZP Europe B.V.,34216087
 ZPMC Netherlands B.V.,55834043
 Zscaler Netherlands B.V.,67202829

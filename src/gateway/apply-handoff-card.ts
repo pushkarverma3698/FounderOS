@@ -15,6 +15,7 @@ import { childLogger } from "../infra/logger.js";
 import { buildApplyUrl, loadApplySnapshot, readApplyLinkConfig, saveApplySnapshot, type ApplySnapshot } from "../tools/jobhunt/apply-link.js";
 import { classifyFormUrl } from "../tools/jobhunt/form-platform.js";
 import type { ApplySender, SessionBase } from "./apply-session.js";
+import { postHandoffToQueue } from "./apply-handoff-queue.js";
 import { safeHtml } from "./safe-html.js";
 
 const log = childLogger({ module: "gateway:apply-handoff-card" });
@@ -68,6 +69,8 @@ function persistStopped(session: SessionBase, reason: string, platform: string):
 export async function sendPrepFailure(send: ApplySender, session: SessionBase, reason: string, platform?: string | null): Promise<void> {
   const check = classifyFormUrl(session.targetUrl);
   const stopped = persistStopped(session, reason, platform ?? (check.supported ? check.platform : "unsupported"));
+  // Flag on and the app took it: it is one decision there, not a chat message. Off or failed: today's card below.
+  if (stopped.url && (await postHandoffToQueue({ rowId: session.rowId, company: session.company, title: session.title }, reason))) return;
   const kb = new InlineKeyboard();
   if (stopped.url) withHandoffButton(kb, { url: stopped.url, inTelegram: opensInTelegram(session.chatId, stopped.url) });
   if (/^https?:\/\//i.test(session.targetUrl)) kb.row().url(COMPANY_PAGE_LABEL, session.targetUrl);

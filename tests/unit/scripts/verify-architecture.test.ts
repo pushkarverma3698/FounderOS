@@ -13,6 +13,9 @@ import {
   ruleLocBudget,
   ruleRegexRouting,
   ruleOrphanSubsystem,
+  ruleUnawaitedHandler,
+  ruleEnvNotInExample,
+  envVarsRead,
   packageEntrypoints,
   checkRatchet,
   LOC_BUDGET,
@@ -171,5 +174,54 @@ describe("ratchet", () => {
   it("treats a missing baseline entry as zero (new rules start strict)", () => {
     expect(checkRatchet(results(1), {}).ok).toBe(false);
     expect(checkRatchet(results(0), {}).ok).toBe(true);
+  });
+});
+
+describe("R8 unawaited-handler", () => {
+  it("flags void handler(req, res) with no catch (the PR #1425 incident shape)", () => {
+    const v = ruleUnawaitedHandler([f("src/jobs/health.ts", `server(() => {\n  void handleApplyRequest(req, res, deps);\n});`)]).violations;
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatchObject({ rule: "unawaited-handler", file: "src/jobs/health.ts" });
+    expect(v[0]!.detail).toContain("line 2");
+  });
+
+  it("flags a multi-line call whose statement has no catch", () => {
+    const text = `void handle(\n  req,\n  res,\n  deps,\n);`;
+    expect(ruleUnawaitedHandler([f("src/a.ts", text)]).violations).toHaveLength(1);
+  });
+
+  it("passes when .catch( is chained, even across lines", () => {
+    const text = `void handle(req, res).catch((e) => fail(res, e));\nvoid other(request, response, d)\n  .catch(log);`;
+    expect(ruleUnawaitedHandler([f("src/a.ts", text)]).violations).toEqual([]);
+  });
+
+  it("passes with an allow-void tag on the line or the line above", () => {
+    const text = `// allow-void: handler catches everything\nvoid handle(req, res);\nvoid h2(req, res); // allow-void: same`;
+    expect(ruleUnawaitedHandler([f("src/a.ts", text)]).violations).toEqual([]);
+  });
+
+  it("ignores void on calls that are not request handlers", () => {
+    const text = `void dbAlive().then(x);\nvoid tick();\nvoid logLlmCost({ a: 1 });`;
+    expect(ruleUnawaitedHandler([f("src/a.ts", text)]).violations).toEqual([]);
+  });
+});
+
+describe("R9 env-not-in-example", () => {
+  const example = `# comment\nFOO=1\n# BAR=optional\nBAZ=\n`;
+
+  it("collects every read style", () => {
+    const text = `process.env.A_ONE; process.env["A_TWO"]; intEnv("A_THREE", 1); boolEnv('A_FOUR');\n  A_FIVE: z.string(),`;
+    expect(envVarsRead(text).sort()).toEqual(["A_FIVE", "A_FOUR", "A_ONE", "A_THREE", "A_TWO"]);
+  });
+
+  it("flags a var that .env.example does not list", () => {
+    const v = ruleEnvNotInExample([f("src/x.ts", `const a = process.env.FOO; const b = process.env["MISSING_ONE"];`)], example).violations;
+    expect(v).toHaveLength(1);
+    expect(v[0]!.detail).toContain("MISSING_ONE");
+  });
+
+  it("passes for listed vars, commented keys and the runtime allowlist", () => {
+    const text = `process.env.FOO; process.env.BAR; process.env.BAZ; process.env.HOME; process.env.NODE_ENV; process.env.CI;`;
+    expect(ruleEnvNotInExample([f("src/x.ts", text)], example).violations).toEqual([]);
   });
 });

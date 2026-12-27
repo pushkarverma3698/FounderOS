@@ -1,5 +1,7 @@
 # 2026-10-10 — OpenDots migration, Phases 0–1
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## What we did
 - Founder decision: retire FounderOS except the job pipeline; run CopilotKit OpenDots on founderos-vps as the
   chief of staff + agents, reached from the phone; agents get `claude` and `agy`. Plan:

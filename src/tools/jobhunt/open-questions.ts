@@ -7,8 +7,9 @@
  * are listed apart as "answer in /profile".
  */
 
-import { normalizeQuestionKey } from "./candidate-dossier.js";
+import { isReferralQuestion, normalizeQuestionKey } from "./candidate-dossier.js";
 import { namesCompany } from "./company-answer.js";
+import { isConsentLabel } from "./form-answer-synonyms.js";
 import { isEligibilityField } from "./form-brain.js";
 import { selfIdCategoryOf } from "./self-identification.js";
 
@@ -41,6 +42,8 @@ export interface OpenQuestions {
 export const COMPANY_PLACEHOLDER = "[company]";
 const MAX_LABEL_CHARS = 300;
 const CLOSED_SET = new Set(["file", "checkbox", "captcha"]);
+const isClosedField = (fieldType: string | undefined, label: string): boolean =>
+  CLOSED_SET.has(fieldType ?? "") && !(fieldType === "checkbox" && isConsentLabel(label));
 const LETTER = /cover letter|motivation|motivatie|sollicitatiebrief/i;
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -80,22 +83,23 @@ function rank(clusters: Iterable<Cluster>): OpenQuestion[] {
     .sort((a, b) => b.roles - a.roles || Number(a.template) - Number(b.template) || a.label.localeCompare(b.label));
 }
 
-/** `isAnswered(label, options)`: true when the profile or dossier already holds an answer (lookupLearnedAnswer). */
+/** `isAnswered(label, options, fieldType)`: true when the form brain already fills this question. */
 export function collectOpenQuestions(
   sources: readonly QuestionSource[],
-  isAnswered: (label: string, options: readonly string[] | undefined) => boolean,
+  isAnswered: (label: string, options: readonly string[] | undefined, fieldType?: string) => boolean,
 ): OpenQuestions {
   const free = new Map<string, Cluster>();
   const fixed = new Map<string, Cluster>();
   for (const s of sources) {
     const label = s.label.trim().slice(0, MAX_LABEL_CHARS);
-    if (!label || LETTER.test(label) || CLOSED_SET.has(s.fieldType ?? "")) continue;
-    const template = namesCompany(label, s.company);
+    if (!label || LETTER.test(label) || isClosedField(s.fieldType, label)) continue;
+    // Referral asks ("How did you hear about Manychat?") share one global answer/default (T-55), not a per-company template.
+    const template = !isReferralQuestion(normalizeQuestionKey(label)) && namesCompany(label, s.company);
     const shown = template ? maskCompany(label, s.company) : label;
     const key = normalizeQuestionKey(shown);
     if (!key) continue;
     const profileField = isProfileField(s);
-    if (!template && !profileField && isAnswered(label, s.options)) continue;
+    if (!template && isAnswered(label, s.options, s.fieldType)) continue;
     const into = profileField ? fixed : free;
     const id = `${template ? "t:" : ""}${key}`;
     const c = into.get(id) ?? { key, rows: new Set<string>(), wordings: new Map<string, number>(), template };

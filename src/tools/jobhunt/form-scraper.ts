@@ -9,10 +9,12 @@
 
 import type { Page } from "playwright";
 import type { ScrapedField, ScrapedFieldKind } from "./form-brain.js";
+import { recruiteeNewCandidateUrl } from "./recruitee-reveal.js";
 import { classifyFormUrl, classifyFormTarget, resolveFormTargetUrl, type FormPlatform } from "./form-platform.js";
 import { cssEscapeAttr, idSelector, installEvaluateShim, readComboboxOptions, stampSelector } from "./form-combobox.js";
-import { CAPTCHA_WIDGET, probeCaptchaVendor, VENDOR_LABEL } from "./captcha-detect.js";
+import { CAPTCHA_WIDGET, probeCaptchaDetails, VENDOR_LABEL } from "./captcha-detect.js";
 import { revealSmartRecruitersForm } from "./form-smartrecruiters.js";
+import { revealBambooHrForm } from "./form-personio-bamboohr.js";
 
 
 export { classifyFormUrl, classifyFormTarget, resolveFormTargetUrl, type FormPlatform, type PlatformCheck } from "./form-platform.js";
@@ -53,6 +55,8 @@ function isConsentByHeuristic(name: string, id: string, label: string): boolean 
   return /gdpr|consent|privacy|terms|agree|acknowledge|gegevens|toestemming/i.test(`${name} ${id} ${label}`);
 }
 
+const APPLY_REVEAL = /^(apply|apply now|apply directly|i'm interested|solliciteer|solliciteren)$/i;
+
 /** Reveal the application form on platforms that require hydration or an in-page button click. */
 export async function revealPlatformForm(page: Page, platform: FormPlatform): Promise<void> {
   if (platform === "ashby") {
@@ -66,6 +70,7 @@ export async function revealPlatformForm(page: Page, platform: FormPlatform): Pr
   }
 
   if (platform === "smartrecruiters") return revealSmartRecruitersForm(page);
+  if (platform === "bamboohr") return revealBambooHrForm(page);
 
   if (platform === "greenhouse" || platform === "lever" || platform === "workable") {
     await page
@@ -80,30 +85,31 @@ export async function revealPlatformForm(page: Page, platform: FormPlatform): Pr
   // allow-failopen: networkidle is best-effort before checking inputs.
   await page.waitForLoadState("networkidle", { timeout: 6_000 }).catch(() => undefined);
 
-  // Recruitee on the employer's own domain (tsg.careers, 2026-10-20): the job page /o/<slug> holds the form hidden
-  // behind a tab, and only /o/<slug>/c/new shows it.
-  const here = new URL(page.url());
+  // Recruitee on the employer's own domain: /o/<slug> hides the form, /c/new shows it (recruitee-reveal.ts).
   const recruiteeForm = page.locator("form#offer-application-form");
-  // allow-failopen: an unreadable form state leaves the page as it is.
+  // allow-failopen: unreadable form state or links leave the page as it is; the reveal click below runs as before.
   const hiddenForm = (await recruiteeForm.count().catch(() => 0)) > 0 && !(await recruiteeForm.first().isVisible().catch(() => true));
-  if (/^\/o\/[^/]+\/?$/.test(here.pathname) && hiddenForm) {
-    here.pathname = `${here.pathname.replace(/\/$/, "")}/c/new`;
-    await page.goto(here.toString(), { waitUntil: "domcontentloaded", timeout: 30_000 });
+  // allow-failopen: no readable links means the reveal click below runs as before.
+  const hrefs = await page.$$eval("a[href]", (as) => as.map((a) => a.getAttribute("href") ?? "")).catch(() => [] as string[]);
+  const formUrl = recruiteeNewCandidateUrl({ pageUrl: page.url(), hrefs, hiddenOfferForm: hiddenForm });
+  if (formUrl) {
+    await page.goto(formUrl, { waitUntil: "domcontentloaded", timeout: 30_000 });
     // allow-failopen: scrapePageFields runs next and reports what it finds.
     await page.locator('input[name="candidate.name"]').first().waitFor({ state: "visible", timeout: 8_000 }).catch(() => undefined);
     return;
   }
-
   const visibleInputs = await page
-    .locator('input[type="email"]:visible, input[type="text"]:visible, input[type="file"]')
+    .locator('input[type="email"]:visible, input[type="text"]:visible')
     .count()
     // allow-failopen: 0 triggers the reveal click below.
     .catch(() => 0);
 
   if (visibleInputs === 0 || platform === "recruitee") {
-    const clicked = await page
-      .getByRole("button", { name: /^(apply|apply now|i'm interested|solliciteer|solliciteren)$/i })
-      .or(page.getByText(/^(Apply|Apply now|I'm interested|Solliciteer)$/i))
+    // A real button wins over same-text headings: Picnic's hidden modal holds an <h3>Apply Now</h3> that sorts after the button.
+    const buttons = page.getByRole("button", { name: APPLY_REVEAL });
+    // allow-failopen: an unreadable count falls back to the text match.
+    const target = (await buttons.count().catch(() => 0)) > 0 ? buttons : page.getByText(APPLY_REVEAL);
+    const clicked = await target
       .last()
       .click({ timeout: 5_000 })
       .then(() => true)
@@ -112,7 +118,7 @@ export async function revealPlatformForm(page: Page, platform: FormPlatform): Pr
 
     if (clicked) {
       await page
-        .locator('input[name="candidate.name"], input[type="email"], input[type="text"]')
+        .locator('input[name="candidate.name"], input[type="email"], input[type="text"], form input[name="first_name"]')
         .first()
         .waitFor({ state: "visible", timeout: 5_000 })
         // allow-failopen: scrapePageFields runs next regardless.
@@ -175,7 +181,10 @@ export async function scrapePageFields(page: Page, platform: FormPlatform): Prom
     };
     // Labels are read here, in one snapshot: a per-field locator wait cost 30 s for every field without label[for].
     // A placeholder is a hint ("Type your response"), so the field's own question text outranks it.
+    const fileBoxLabel = (e: DomElement): string => // BambooHR unnamed zero-size file input: label is the BodyText by its FileUpload box
+      e.getAttribute("type") !== "file" || e.name || e.id ? "" : clean(e.closest('[data-fabric-component="FileUpload"]')?.parentElement?.querySelector('[data-fabric-component="BodyText"]')?.textContent);
     const labelOf = (e: DomElement): string => {
+      if (fileBoxLabel(e)) return fileBoxLabel(e);
       const viaFor = forLabel(e);
       if (viaFor && !SKIP.test(viaFor)) return viaFor;
       const named = labelledBy(e);
@@ -216,7 +225,7 @@ export async function scrapePageFields(page: Page, platform: FormPlatform): Prom
       const rawType = (e.getAttribute("type") ?? (e.tagName === "TEXTAREA" ? "textarea" : e.tagName === "SELECT" ? "select" : "text")).toLowerCase();
       const isChoice = rawType === "checkbox" || rawType === "radio";
       // Ashby's Location is a bare <input role=combobox placeholder="Start typing..."> with no name or id: stamp a handle the runner can find again.
-      const bare = !isChoice && rawType !== "hidden" && !e.name && !e.id && rect.width > 0 && rect.height > 0 && labelOf(e) !== "";
+      const bare = !isChoice && rawType !== "hidden" && !e.name && !e.id && ((rect.width > 0 && rect.height > 0) || fileBoxLabel(e) !== "") && labelOf(e) !== "";
       if (bare) e.setAttribute("data-fos-field", String(stamped));
       return {
         tag: e.tagName,
@@ -376,14 +385,14 @@ export async function scrapePageFields(page: Page, platform: FormPlatform): Prom
 
   // Bot checks the per-field test above cannot see (Recruitee hCaptcha, Greenhouse reCAPTCHA Enterprise, Workable
   // Turnstile): read the live DOM. Reported so the row goes to hand_off; never solved.
-  const vendor = await probeCaptchaVendor(page);
+  const { vendor, invisibleOnly, visibleChallenge } = await probeCaptchaDetails(page);
   const labelled = vendor ? VENDOR_LABEL[vendor] : "CAPTCHA";
   if (fields.some((f) => f.isCaptcha)) {
-    if (vendor) fields.forEach((f, i) => { if (f.isCaptcha) fields[i] = { ...f, label: labelled }; });
+    fields.forEach((f, i) => { if (f.isCaptcha) fields[i] = { ...f, ...(vendor ? { label: labelled } : {}), visibleChallenge, ...(invisibleOnly ? { invisibleOnly } : {}) }; });
   } else {
     // allow-failopen: a failed probe leaves the per-field result, which is what we had before this check.
     const widget = vendor ? 1 : await page.locator(CAPTCHA_WIDGET).count().catch(() => 0);
-    if (widget > 0) fields.push({ selector: CAPTCHA_WIDGET, type: "captcha", label: labelled, required: false, isCaptcha: true });
+    if (widget > 0) fields.push({ selector: CAPTCHA_WIDGET, type: "captcha", label: labelled, required: false, isCaptcha: true, visibleChallenge, ...(invisibleOnly ? { invisibleOnly } : {}) });
   }
 
   return fields;

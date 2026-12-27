@@ -118,6 +118,20 @@ function getKnownSurfaceForms(dictionaryName: string): ReadonlySet<string> {
 }
 
 /**
+ * The words in `text` that made `term` match: its own name and any aliases.
+ * "ETL" matches the phrase "data pipelines", which a reader cannot link to the
+ * word "ETL" (T-36), so a repair prompt must quote what was actually written.
+ */
+export function matchedSurfaceForms(term: string, text: string, dictionaryName = "tech"): string[] {
+  const entry = getSkillDictionary(dictionaryName).find((e) => e.term === term);
+  if (!entry) return [];
+  const haystack = text.slice(0, MAX_SCAN_CHARS).toLowerCase();
+  return [entry.term.toLowerCase(), ...entry.aliases].filter(
+    (form, i, all) => all.indexOf(form) === i && aliasPattern(form).test(haystack),
+  );
+}
+
+/**
  * Extract the dictionary terms a posting asks for. Returns a de-duplicated,
  * stably ordered list (dictionary order), so two runs over the same text
  * produce byte-identical output.

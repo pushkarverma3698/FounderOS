@@ -26,6 +26,9 @@
  * names unchanged (97% still uncertain, none newly rejected).
  */
 
+import { resolveExplicit, resolveLocale, stripLocale } from "./sponsor-aliases.js";
+import { brandFamilyCandidates, resolveBrandFamily, resolveRunTogether } from "./sponsor-variants.js";
+
 /** normalised name → the canonical registered name it came from. */
 export type SponsorIndex = ReadonlyMap<string, string>;
 
@@ -38,6 +41,8 @@ export interface SponsorMatch {
   /** Plausible register entries a human should disambiguate. */
   readonly candidates: readonly string[];
   readonly evidence: string;
+  /** T-102: a register miss downgraded to `uncertain` because the register file is too old to trust a miss. */
+  readonly staleMiss?: true;
 }
 
 /**
@@ -165,8 +170,28 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
     };
   }
 
-  const queryTokens = identityTokens(normalised);
   const frequency = tokenFrequency(index);
+  const aliased = resolveExplicit(companyName, index);
+  if (aliased) {
+    return {
+      verdict: "sponsor",
+      registered_name: aliased.registered,
+      candidates: [],
+      evidence: `Register match: "${aliased.registered}" (${aliased.via}; ad name "${companyName}").`,
+    };
+  }
+
+  const joined = resolveRunTogether(companyName, index);
+  if (joined) {
+    return {
+      verdict: "sponsor",
+      registered_name: joined.registered,
+      candidates: [],
+      evidence: `Register match: "${joined.registered}" (${joined.via}; ad name "${companyName}").`,
+    };
+  }
+
+  const queryTokens = identityTokens(stripLocale(normalised));
   const candidates: string[] = [];
 
   for (const [key, registered] of index) {
@@ -186,6 +211,30 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
     if (isTokenSubset(keyTokens, queryTokens) && isIdentifying(keyTokens, frequency)) {
       candidates.push(registered);
     }
+  }
+
+  const local = resolveLocale(companyName, candidates, (key) => isIdentifying(identityTokens(key), frequency));
+  if (local) {
+    return {
+      verdict: "sponsor",
+      registered_name: local.registered,
+      candidates: [],
+      evidence: `Register match: "${local.registered}" (${local.via}; ad name "${companyName}").`,
+    };
+  }
+
+  const family = resolveBrandFamily(companyName, index);
+  if (family) {
+    return {
+      verdict: "sponsor",
+      registered_name: family.registered,
+      candidates: [],
+      evidence: `Register match: "${family.registered}" (${family.via}; ad name "${companyName}").`,
+    };
+  }
+
+  for (const registered of brandFamilyCandidates(companyName, index)) {
+    if (!candidates.includes(registered)) candidates.push(registered);
   }
 
   if (candidates.length > 0) {

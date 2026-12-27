@@ -18,6 +18,8 @@ import { runPipelineDigest, runFollowupSweep } from "../tools/jobhunt/pipeline-f
 import { realAutoSendHook } from "../gateway/auto-send-hook.js";
 import { realShadowDeps, runShadowApply, shadowApplyEnabled } from "../tools/jobhunt/shadow-apply.js";
 import { runEveningBatch, EVENING_CRON, EVENING_TIME_ZONE } from "./apply-evening-batch.js";
+import { runMacOfflineAlertJob } from "./mac-offline-alert.js";
+import { LIVENESS_SWEEP_CRON, runLivenessSweep } from "../tools/jobhunt/liveness-sweep.js";
 import { runJobhuntFindingsCheck } from "../evolution/jobhunt-check.js";
 
 const log = childLogger({ module: "jobs-scheduler" });
@@ -56,6 +58,45 @@ export async function runFreeSweepAndShadowApply(): Promise<void> {
   }
 }
 
+/** Hourly (T-53): tailor a CV for every hand_off / needs_you row the shadow pass did not reach. Never throws into the cron. */
+export async function runTailorSweepJob(): Promise<unknown> {
+  const { runTailorSweep } = await import("../tools/jobhunt/tailor-sweep.js");
+  return runTailorSweep();
+}
+
+/** Daily one-line Workday coverage (T-40): boards fetched in the last 24 h against boards on file. */
+export async function runWorkdayCoverageReport(now: Date = new Date()): Promise<string> {
+  const { summariseWorkdayCoverage } = await import("../db/job-run-queries.js");
+  const { workdayCoverageLine, workdayTrackingSince } = await import("../tools/jobhunt/workday-coverage.js");
+  const window = await summariseWorkdayCoverage(new Date(now.getTime() - 24 * 3_600_000));
+  const line = workdayCoverageLine({ ...window, trackedMs: now.getTime() - (await workdayTrackingSince(now.getTime())) });
+  const { latestPlatformHealth } = await import("../db/job-run-queries.js");
+  const { platformHealthLines } = await import("../tools/jobhunt/platform-health.js");
+  const low = platformHealthLines(await latestPlatformHealth(new Date(now.getTime() - 24 * 3_600_000)));
+  const { getSponsorRegister, registerStaleness } = await import("../tools/jobhunt/sponsor-registry.js");
+  const { registerAgeLine } = await import("../tools/jobhunt/sponsor-refresh.js");
+  const age = registerAgeLine(registerStaleness(getSponsorRegister().scrapedAt, now));
+  const text = [line, ...low, ...(age ? [age] : [])].join("\n");
+  log.info({ line, low }, "Workday coverage");
+  await sendToChat(text);
+  return text;
+}
+
+/** Weekly (T-49): re-probe the dead boards, revive the ones that answer, report the rest with replacements. */
+export async function runDeadBoardReportJob(): Promise<unknown> {
+  const { runDeadBoardReport } = await import("../tools/jobhunt/dead-board-report.js");
+  const { boardHealthDeps } = await import("../tools/jobhunt/board-health.js");
+  const { getFreeBoards } = await import("../tools/jobhunt/free-boards.js");
+  const { fetchBoard } = await import("../tools/jobhunt/free-ats-source.js");
+  return runDeadBoardReport({ registry: getFreeBoards, fetch: (b) => fetchBoard(b), health: boardHealthDeps(), send: (t) => sendToChat(t) });
+}
+
+/** Monthly (T-102): re-scrape the IND register into the runtime copy. Never throws. */
+export async function runSponsorRefreshJob(): Promise<unknown> {
+  const { runSponsorRefresh } = await import("../tools/jobhunt/sponsor-refresh.js");
+  return runSponsorRefresh({ send: (t) => sendToChat(t) });
+}
+
 export interface JobsCron {
   readonly name: string;
   readonly expr: string;
@@ -68,6 +109,7 @@ export interface JobsCron {
 
 export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "free-sweep", expr: FREE_SWEEP_CRON, run: runFreeSweepAndShadowApply },
+  { name: "tailor-sweep", expr: "20 * * * *", run: runTailorSweepJob },
   { name: "follow-up", expr: "0 9 * * *", run: runFollowups },
   { name: "pipeline-digest", expr: "0 9 * * 1", run: runPipelineDigest },
   { name: "funding-grower", expr: "0 2 * * *", run: runFundingGrowerSweep },
@@ -77,6 +119,11 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   // 09:30 in appTimeZone(): the server is on UTC, so a bare "30 9" would fire at 15:00 IST.
   // 19:00 Amsterdam, DST-safe because node-cron evaluates the expression in that zone. Off unless APPLY_EVENING_BATCH=on.
   { name: "apply-evening-batch", expr: EVENING_CRON, run: () => runEveningBatch(), timezone: EVENING_TIME_ZONE },
+  { name: "workday-coverage", expr: "35 9 * * *", run: () => runWorkdayCoverageReport(), local: true },
+  { name: "dead-board-report", expr: "15 10 * * 1", run: runDeadBoardReportJob, local: true },
+  { name: "sponsor-register-refresh", expr: "0 3 2 * *", run: runSponsorRefreshJob, timezone: "Europe/Amsterdam" },
+  { name: "liveness-sweep", expr: LIVENESS_SWEEP_CRON, run: runLivenessSweep },
+  { name: "mac-offline-alert", expr: "*/30 * * * *", run: runMacOfflineAlertJob },
   { name: "findings", expr: "30 9 * * *", run: runJobhuntFindingsCheck, local: true },
 ];
 

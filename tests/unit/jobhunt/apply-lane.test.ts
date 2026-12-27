@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isShadowCandidate, routeLane, selectShadowBatch, type LaneCandidateRow } from "../../../src/tools/jobhunt/apply-lane.js";
 import type { FormPlanSummary, UnansweredQuestion } from "../../../src/tools/jobhunt/form-filled.js";
-import { formatShadowSummary, type ShadowRoutedRow } from "../../../src/tools/jobhunt/shadow-apply-report.js";
+import { AUTO_SEND_FAILED_MARK, AUTO_SENT_PREFIX, formatShadowSummary, type ShadowRoutedRow } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 
 const NOW = new Date("2026-11-15T12:00:00Z");
 const hoursAgo = (h: number): Date => new Date(NOW.getTime() - h * 3_600_000);
@@ -25,7 +25,9 @@ describe("isShadowCandidate", () => {
     expect(isShadowCandidate(row({ gate_json: "[]" }), NOW)).toBe(false);
   });
   it("rejects rows older than 24h, applied, skipped or expired", () => {
-    expect(isShadowCandidate(row({ created_at: hoursAgo(25) }), NOW)).toBe(false);
+    expect(isShadowCandidate(row({ created_at: hoursAgo(24 * 8) }), NOW)).toBe(false);
+    expect(isShadowCandidate(row({ created_at: hoursAgo(1), posted_at: hoursAgo(24 * 8) }), NOW)).toBe(false);
+    expect(isShadowCandidate(row({ apply_lane: "auto", created_at: hoursAgo(30), apply_lane_at: hoursAgo(30) }), NOW)).toBe(false);
     expect(isShadowCandidate(row({ created_at: null }), NOW)).toBe(false);
     expect(isShadowCandidate(row({ applied_at: hoursAgo(1) }), NOW)).toBe(false);
     expect(isShadowCandidate(row({ skipped_at: hoursAgo(1) }), NOW)).toBe(false);
@@ -88,21 +90,52 @@ describe("routeLane", () => {
 
 describe("formatShadowSummary", () => {
   const r = (lane: ShadowRoutedRow["lane"], company = "A & B"): ShadowRoutedRow => ({ company, title: "Dev <x>", profileId: "pushkar-nl-tech", lane, reason: "why" });
-  it("sends nothing for nothing", () => expect(formatShadowSummary([])).toEqual([]));
+  it("sends nothing for nothing", () => expect(formatShadowSummary([])).toBeNull());
+  it("all-zero (no needs-you, no hand-off) returns null", () => expect(formatShadowSummary([r("auto")])).toBeNull());
+  it("auto only returns null", () => expect(formatShadowSummary([r("auto"), r("auto")])).toBeNull());
+  it("an auto-send in his name, or one that broke, is still reported", () => {
+    const sent: ShadowRoutedRow = { ...r("auto"), reason: `${AUTO_SENT_PREFIX} submitted` };
+    const broke: ShadowRoutedRow = { ...r("auto"), reason: `${AUTO_SEND_FAILED_MARK} timeout` };
+    expect(formatShadowSummary([sent])?.[0]).toMatch(/^<b>1 role auto-sent or failed<\/b>/);
+    expect(formatShadowSummary([r("auto"), broke])?.[0]).toMatch(/^<b>1 role auto-sent or failed<\/b>/);
+  });
+  it("leads with the action, no zero fields", () => {
+    const [msg] = formatShadowSummary([r("hand_off"), r("hand_off")]) ?? [];
+    expect(msg?.startsWith("<b>2 roles to hand off</b>")).toBe(true);
+    expect(msg).not.toMatch(/needs you 0|auto 0|prepared/);
+    expect(formatShadowSummary([r("needs_you")])?.[0]).toMatch(/^<b>1 role needs you<\/b>/);
+  });
   it("counts lanes, escapes HTML, one line per role", () => {
-    const [msg, ...rest] = formatShadowSummary([r("auto"), r("needs_you"), r("hand_off"), r("hand_off")]);
+    const [msg, ...rest] = formatShadowSummary([r("auto"), r("needs_you"), r("hand_off"), r("hand_off")]) ?? [];
     expect(rest).toEqual([]);
-    expect(msg).toContain("Shadow apply: 4 prepared — auto 1, needs you 1, hand-off 2");
+    expect(msg).toContain("2 roles to hand off, 1 role needs you");
     expect(msg).toContain("A &amp; B");
     expect(msg).toContain("Dev &lt;x&gt;");
     expect(msg?.split("\n")).toHaveLength(5);
   });
   it("splits a long list instead of dropping rows", () => {
     const rows = Array.from({ length: 80 }, (_, i) => r("hand_off", `Company ${i}`));
-    const msgs = formatShadowSummary(rows);
+    const msgs = formatShadowSummary(rows) ?? [];
     expect(msgs.length).toBeGreaterThan(1);
     expect(msgs.every((m) => m.length <= 3600)).toBe(true);
     expect(msgs.join("\n").match(/•/g)).toHaveLength(80);
+  });
+});
+
+describe("posting-age window (T-51)", () => {
+  it("keeps a row created 2 days ago and posted 3 days ago", () => {
+    expect(isShadowCandidate(row({ created_at: hoursAgo(48), posted_at: hoursAgo(72) }), NOW)).toBe(true);
+  });
+  it("two days of rows over the cap all reach a lane across passes, best fit first", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({
+      ...row({ created_at: hoursAgo(1 + i * 4), fit_score: String(i / 20) }), id: `r${i}`, url: "https://jobs.lever.co/a/" + i, apply_lane: null as string | null,
+    }));
+    const routed: string[] = [];
+    for (let pass = 0; pass < 3; pass++) {
+      for (const r of selectShadowBatch(rows, NOW, 5)) { r.apply_lane = "auto"; routed.push(r.id); }
+    }
+    expect(routed).toHaveLength(12);
+    expect(routed.slice(0, 5)).toEqual(["r11", "r10", "r9", "r8", "r7"]);
   });
 });
 

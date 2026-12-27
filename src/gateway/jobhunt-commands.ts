@@ -21,7 +21,8 @@
 
 import { InputFile, type Context } from "grammy";
 import * as path from "node:path";
-import { markRowApplied, packetKeyboard } from "./jobhunt-buttons.js";
+import { packetKeyboard } from "./jobhunt-buttons.js";
+import { markAppliedSelfReported } from "./self-reported-audit.js";
 import { listApplyQueue } from "../db/apply-queries.js";
 import {
   resolveProfileArg,
@@ -304,7 +305,7 @@ export async function handleApplied(ctx: Context): Promise<void> {
   }
   const { row } = resolved;
 
-  const result = await markRowApplied(row);
+  const result = await markAppliedSelfReported(row, "command");
   if (!result.ok) {
     await ctx.reply(`Couldn't update ${row.company} — no row with id ${row.id} found. Nothing changed.`);
     return;

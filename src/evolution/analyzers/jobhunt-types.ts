@@ -5,7 +5,7 @@
  * importers do not change). Narrow on purpose: an analyzer that sees a full drizzle
  * row will eventually depend on a column it has no business knowing about, so
  * `jobhunt-rows.ts` maps each stored row to exactly these fields and no more
- * (docs/antigravity/STANDARDS.md section 2).
+ * (docs/process/STANDARDS.md section 2).
  */
 
 import type { FreeFunnel } from "../../tools/jobhunt/free-ingest.js";

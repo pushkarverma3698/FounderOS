@@ -42,7 +42,7 @@ import { buildKnownIndex, isKnownPosting } from "./known-postings.js";
 import { getProfile, type JobSearchProfile } from "./profile-config.js";
 import type { RawPosting } from "./ats-source.js";
 import { FREE_PRICING } from "./cost.js";
-import { countryFromLocation } from "./country.js";
+import { inferCountry } from "./country-infer.js";
 import { dedupeKey } from "./filters.js";
 import { getFreeBoards, type FreeBoard } from "./free-boards.js";
 import {
@@ -75,6 +75,7 @@ import {
   type FreeCandidate,
 } from "./free-ats-source.js";
 import { appendSkippedDead } from "./board-health.js";
+import { recordOffTrackCheck } from "./off-track-record.js";
 import { resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { getAdapter } from "./adapters/index.js";
 import { screenBatch, type IngestLine } from "./ingest-batch.js";
@@ -100,7 +101,12 @@ export function toRawPosting(
     postedAt: candidate.postedAt,
     source: FREE_INGEST_SOURCE,
     externalId: candidate.externalId,
-    country: countryFromLocation(candidate.location, profile),
+    country: inferCountry({
+      title: candidate.title,
+      description,
+      location: candidate.location,
+      profile,
+    }),
   };
 }
 
@@ -205,10 +211,16 @@ export async function runFreeIngest(
     readonly maxAgeHours?: number;
     readonly profile?: JobSearchProfile;
     readonly sweep?: BoardSweep;
+    /**
+     * The sweep this screening belongs to. `runFreeSweep` passes ONE id to every profile it
+     * screens, so the ledger's GROUP BY sweep_id counts a 30-minute slot once, not once per
+     * profile (T-41: two rows 4-13 s apart were two profiles off one poll, not two sweeps).
+     */
+    readonly sweepId?: string;
   } = {},
 ): Promise<FreeIngestResult> {
   const now = opts.now ?? new Date();
-  const sweepId = randomUUID();
+  const sweepId = opts.sweepId ?? randomUUID();
   const profile = opts.profile ?? getProfile();
   // The registry is read ONLY when this call has to poll for itself. Reading it
   // eagerly makes a caller that already holds a sweep depend on a file it never
@@ -216,6 +228,7 @@ export async function runFreeIngest(
   // dependency could fail a screening run that needed no boards at all.
   const sweep = opts.sweep ?? (await sweepBoards(opts.boards ?? getFreeBoards()));
   const filtered = filterCandidates(sweep.candidates, now, opts.maxAgeHours, profile);
+  await recordOffTrackCheck(sweepId, profile, filtered.offTrackTitles);
   const { unseen, known } = await keepUnseen(filtered.kept, profile);
   const hydrated = await hydrateDescriptions(unseen);
   const maxAgeHours = opts.maxAgeHours ?? FREE_LANE_MAX_AGE_HOURS;

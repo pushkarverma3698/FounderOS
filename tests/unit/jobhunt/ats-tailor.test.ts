@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { atsGate, buildAtsRecord, formatAtsTag, parseAts } from "../../../src/tools/jobhunt/ats-record.js";
+import { atsGate, buildAtsRecord, CHAIN_DOWN_TAILOR_PREFIX, formatAtsTag, isChainDownAts, parseAts } from "../../../src/tools/jobhunt/ats-record.js";
 import { tailorForRow, tailorPerRunCap, type TailorDeps } from "../../../src/tools/jobhunt/ats-tailor.js";
 import type { JobSearchProfile } from "../../../src/tools/jobhunt/profile-config.js";
 
@@ -31,6 +31,16 @@ describe("tailorForRow", () => {
     expect(JSON.parse(recordAts.mock.calls[0]![1]).tailored).toBe(true);
   });
 
+  it("reports a tailored CV to recordOutcome with the PDF, and a failure with its reason (T-53)", async () => {
+    const recordOutcome = vi.fn(async (_r: unknown) => undefined);
+    const ok = mkDeps({ recordOutcome });
+    await tailorForRow(ok.deps, row(), profile, "/art", { left: 5 });
+    expect(recordOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ id: "abcdef12-0000", profileId: "p1", status: "tailored", pdf: expect.any(Buffer) }));
+    const bad = mkDeps({ recordOutcome, tailor: vi.fn(async () => ({ ...GOOD, success: false, error: "chain exhausted" })) });
+    await tailorForRow(bad.deps, row({ id: "zzzz0000" }), profile, "/art", { left: 5 });
+    expect(recordOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ id: "zzzz0000", status: "failed", reason: "chain exhausted" }));
+  });
+
   it("records the chosen track and the score after tailoring", async () => {
     const { deps } = mkDeps();
     const out = await tailorForRow(deps, row(), profile, "/art", { left: 5 });
@@ -52,6 +62,21 @@ describe("tailorForRow", () => {
     expect((await tailorForRow(deps, row(), profile, "/art", { left: 5 }))?.tailor).toBe("failed pdf parse");
   });
 
+  it("records one failure row with a short reason when tailoring fails or the description is missing (T-42)", async () => {
+    const recordFailure = vi.fn(async (_id: string, _p: string, _r: string) => undefined);
+    const a = mkDeps({ recordFailure, pdfText: async () => "" });
+    await tailorForRow(a.deps, row(), profile, "/art", { left: 5 });
+    expect(recordFailure).toHaveBeenCalledWith("abcdef12-0000", "p1", "pdf parse");
+    await tailorForRow(mkDeps({ recordFailure }).deps, row({ description: "short" }), profile, "/art", { left: 5 });
+    expect(recordFailure).toHaveBeenLastCalledWith("abcdef12-0000", "p1", "no usable description");
+    const ok = vi.fn();
+    await tailorForRow(mkDeps({ recordFailure: ok }).deps, row(), profile, "/art", { left: 5 });
+    expect(ok).not.toHaveBeenCalled();
+    // a failing recorder never blocks the row
+    const out = await tailorForRow(mkDeps({ recordFailure: async () => { throw new Error("db"); }, pdfText: async () => "" }).deps, row(), profile, "/art", { left: 5 });
+    expect(out?.tailor).toBe("failed pdf parse");
+  });
+
   it("is idempotent: a recorded row or an existing file never calls the model again", async () => {
     const a = mkDeps();
     const prior = JSON.stringify(buildAtsRecord({ ratio: 0.3, matched: ["a"], missing: ["b"], tailored: false, tailor: "failed x" }));
@@ -63,6 +88,28 @@ describe("tailorForRow", () => {
     const out2 = await tailorForRow(b.deps, row(), profile, "/art", { left: 5 });
     expect(b.tailor).not.toHaveBeenCalled();
     expect(out2?.tailored).toBe(true);
+  });
+
+  it("retries a prior chain-down failure only when retryChainDown is set, and never retries other failures (T-128)", async () => {
+    const chainDown = buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: `${CHAIN_DOWN_TAILOR_PREFIX}: 404 gone` });
+    const otherFail = buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: "failed claim guard: Rust" });
+    expect(isChainDownAts(chainDown)).toBe(true);
+    expect(isChainDownAts(otherFail)).toBe(false);
+    expect(isChainDownAts({ ...chainDown, tailored: true })).toBe(false);
+
+    const noRetry = mkDeps();
+    await tailorForRow(noRetry.deps, row({ ats_json: JSON.stringify(chainDown) }), profile, "/art", { left: 5 });
+    expect(noRetry.tailor).not.toHaveBeenCalled();
+
+    const retryChain = mkDeps();
+    const out = await tailorForRow(retryChain.deps, row({ ats_json: JSON.stringify(chainDown) }), profile, "/art", { left: 5 }, { retryChainDown: true });
+    expect(retryChain.tailor).toHaveBeenCalledTimes(1);
+    expect(out?.tailored).toBe(true);
+
+    const retryOther = mkDeps();
+    const outOther = await tailorForRow(retryOther.deps, row({ ats_json: JSON.stringify(otherFail) }), profile, "/art", { left: 5 }, { retryChainDown: true });
+    expect(retryOther.tailor).not.toHaveBeenCalled();
+    expect(outOther?.tailor).toBe("failed claim guard: Rust");
   });
 
   it("keeps the base CV and records the reason when tailoring fails (reject, model error)", async () => {

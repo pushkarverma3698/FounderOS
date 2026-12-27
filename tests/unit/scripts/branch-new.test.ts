@@ -181,8 +181,8 @@ describe("branching from FETCHED origin/main, never a stale local main", () => {
     expect(branchName()).toBe("cursor/feat-goals-standup");
 
     git(world.work, "switch", "-q", "main");
-    expect(run({ type: "docs", slug: "branch-naming-rules", agentPrefix: "antigravity" }).code).toBe(0);
-    expect(branchName()).toBe("antigravity/docs-branch-naming-rules");
+    expect(run({ type: "docs", slug: "branch-naming-rules", agentPrefix: "cursor" }).code).toBe(0);
+    expect(branchName()).toBe("cursor/docs-branch-naming-rules");
 
     git(world.work, "switch", "-q", "main");
     expect(run({ type: "chore", slug: "prune-merged-branches" }).code).toBe(0);

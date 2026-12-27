@@ -58,6 +58,17 @@ export const teamtailorAdapter: AtsAdapter = {
     return "json";
   },
 
+  /** schema.org `hiringOrganization.name` of the first posting; the feed's own `title` is the site name, not proof of the employer (T-100). */
+  employerName(payload: unknown): string | null {
+    const items = asRecord(payload)?.["items"];
+    for (const raw of Array.isArray(items) ? items : []) {
+      const org = asRecord(asRecord(asRecord(raw)?.["_jobposting"])?.["hiringOrganization"]);
+      const name = asText(org?.["name"]);
+      if (name) return name;
+    }
+    return null;
+  },
+
   listJobs(payload: unknown, board: FreeBoard): NormalizedJob[] {
     const root = asRecord(payload);
     const items = Array.isArray(root?.["items"]) ? (root["items"] as unknown[]) : [];

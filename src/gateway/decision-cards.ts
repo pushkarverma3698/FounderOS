@@ -30,6 +30,14 @@ export const SLEEP_HOUR = 23;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 /** The button every card has; it never reaches the tracker. */
 export const LATER_KEY = "later";
+/** "My own answer": the bot asks him to type it (a force-reply prompt); the typed text is the answer. */
+export const OWN_KEY = "own";
+/** The digest's button (claude-notify sends it): show every waiting card again. */
+export const SHOW_CARDS = "dq:show";
+/** Bumped when every card's buttons change: open cards sent with an older keyboard are sent again (T-177, 2026-12-16). */
+export const KEYBOARD_VERSION = 2;
+/** A typed answer that looks like a key or password (same rule as decision-bridge's SECRET): never written anywhere. */
+const SECRET_RE = /(?<!\S)(?=\S*\d)(?=\S*[A-Za-z])[\w:./+=-]{24,}(?!\S)/;
 export const MAX_NOTE_CHARS = 500;
 
 export interface DecisionButton {
@@ -46,6 +54,8 @@ export interface DecisionCard {
   /** What happens with no answer, a full sentence. */
   readonly ifNothing: string;
   readonly buttons: readonly DecisionButton[];
+  /** An outage only he can end, or a release: sent past MAX_OPEN_CARDS and takes no place in it (T-179). */
+  readonly urgent?: boolean;
 }
 
 export interface TapResult {
@@ -71,9 +81,15 @@ export interface SentCard {
   readonly status: CardStatus;
   /** When the status last changed, epoch ms. */
   readonly at: number;
+  /** When he was first asked, epoch ms; never changes, so telegram-log can say how long he took. */
+  readonly sentAt?: number;
   readonly tapId?: string;
   readonly answer?: string;
   readonly warned?: boolean;
+  /** The keyboard version it was sent with; absent = 1. */
+  readonly kb?: number;
+  /** The "type your answer" prompt sent for it: a reply to that prompt answers this card. */
+  readonly askMid?: number;
 }
 
 export type CardState = Readonly<Record<string, SentCard>>;
@@ -81,7 +97,8 @@ export type CardState = Readonly<Record<string, SentCard>>;
 export type CardAction =
   | { readonly kind: "send"; readonly card: DecisionCard }
   | { readonly kind: "edit"; readonly id: string; readonly text: string; readonly withButtons: boolean; readonly next: SentCard }
-  | { readonly kind: "forget"; readonly id: string };
+  | { readonly kind: "forget"; readonly id: string }
+  | { readonly kind: "resend"; readonly id: string; readonly card: DecisionCard; readonly oldMid: number };
 
 export function isAwake(now: number): boolean {
   const hour = new Date(now + IST_OFFSET_MS).getUTCHours();
@@ -89,7 +106,7 @@ export function isAwake(now: number): boolean {
 }
 
 export function cardText(card: DecisionCard): string {
-  return `<b>${esc(card.label)}</b>\n${esc(card.question)}\n\n<i>${esc(card.ifNothing)}</i>\nReply to this message to give another answer.`;
+  return `<b>${esc(card.label)}</b>\n${esc(card.question)}\n\n<i>${esc(card.ifNothing)}</i>`;
 }
 
 /** The question with its outcome in place of the buttons. */
@@ -98,7 +115,16 @@ export function outcomeText(card: DecisionCard, outcome: string): string {
 }
 
 export function cardKeyboard(card: DecisionCard): { text: string; callback_data: string }[][] {
-  return [...card.buttons, { key: LATER_KEY, label: "Not now" }].map((b) => [{ text: b.label, callback_data: `${DECISION_PREFIX}${card.id}:${b.key}` }]);
+  return [...card.buttons, { key: OWN_KEY, label: "My own answer" }, { key: LATER_KEY, label: "Not now" }].map((b) => [{ text: b.label, callback_data: `${DECISION_PREFIX}${card.id}:${b.key}` }]);
+}
+
+export function looksLikeSecret(text: string): boolean {
+  return SECRET_RE.test(text);
+}
+
+/** The prompt sent when he taps "My own answer". */
+export function ownAnswerPrompt(card: DecisionCard): string {
+  return `${card.label}: type your answer, then send it.\n${card.question}`;
 }
 
 export function parseDecisionCallback(data: string): { id: string; key: string } | null {
@@ -133,7 +159,9 @@ export function planCards(feed: DecisionFeed, state: CardState, now: number): Ca
     } else if (gone && (sent.status === "open" || sent.status === "later")) {
       actions.push({ kind: "edit", id, text: outcomeText(sent.card, "Closed: this was settled somewhere else."), withButtons: false, next: { ...sent, status: "closed", at: now } });
     } else if (sent.status === "open") {
-      open += 1;
+      if (!sent.card.urgent) open += 1;
+      const current = listed.get(id);
+      if ((sent.kb ?? 1) < KEYBOARD_VERSION && current && fresh && isAwake(now)) actions.push({ kind: "resend", id, card: current, oldMid: sent.mid });
     } else if (sent.status === "closed" && gone && now - sent.at > FORGET_MS) {
       actions.push({ kind: "forget", id });
     }
@@ -141,11 +169,11 @@ export function planCards(feed: DecisionFeed, state: CardState, now: number): Ca
 
   if (!fresh || !isAwake(now)) return actions;
   for (const card of feed.cards) {
-    if (open >= MAX_OPEN_CARDS) break;
+    if (!card.urgent && open >= MAX_OPEN_CARDS) continue;
     const sent = state[card.id];
     const due = !sent || (sent.status === "later" && now - sent.at >= LATER_MS);
     if (!due) continue;
-    open += 1;
+    if (!card.urgent) open += 1;
     actions.push({ kind: "send", card });
   }
   return actions;

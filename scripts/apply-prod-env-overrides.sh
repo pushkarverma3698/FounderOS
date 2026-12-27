@@ -162,24 +162,34 @@ fi
 # free Nemotron slug only (founder rule: no paid fallback; tests/unit/agents/model-output-cap.test.ts
 # fails on any slug without :free). Every model also carries MODEL_MAX_OUTPUT_TOKENS (default
 # 4096, src/core/model-output-cap.ts), so OpenRouter stops reserving a 65K output window.
+# 2026-12-25 (T-128): both inclusionai/ling-3.0-flash and nvidia/nemotron-3-super-120b-a12b:free
+# are gone from OpenRouter /api/v1/models (404 on every CV tailoring row since 2026-12-23). Worker
+# primary moves to a free tool-calling slug and all three fallback lists carry two distinct :free
+# slugs from different vendors, verified live on /api/v1/models (check with `pnpm verify:models`).
+# No paid fallback (AGENTS.md hard limit 4); paid ling-3.2-flash (~14x costlier) is not used.
 grep -v -E '^(AGENT_MODEL|AGENT_FALLBACK_MODELS|JUDGE_MODEL|WORKER_AGENT_MODEL|WORKER_FALLBACK_MODELS|PLANNER_FALLBACK_MODELS|RUN_BUDGET_USD|RUN_BUDGET_TOKENS)=' .env > .env.patched || true
 primary_model=openrouter:google/gemini-3.8-flash
-worker_model=openrouter:inclusionai/ling-3.0-flash
+worker_model=openrouter:nvidia/nemotron-3.5-lightning:free
+fallback_models=openrouter:google/gemma-4-31b-it:free,openrouter:z-ai/glm-5.3:free
 # SONNET_TRIAL: uncomment the next line to go back to Sonnet on planner and workers.
 # primary_model=openrouter:anthropic/claude-sonnet-5.5; worker_model=openrouter:anthropic/claude-sonnet-5.5
 {
   printf '%s\n' "AGENT_MODEL=$primary_model"
-  printf '%s\n' 'AGENT_FALLBACK_MODELS=openrouter:nvidia/nemotron-3-super-120b-a12b:free'
+  printf '%s\n' "AGENT_FALLBACK_MODELS=$fallback_models"
   printf '%s\n' 'JUDGE_MODEL=openrouter:google/gemini-3.1-flash-lite'
   printf '%s\n' "WORKER_AGENT_MODEL=$worker_model"
-  printf '%s\n' 'WORKER_FALLBACK_MODELS=openrouter:nvidia/nemotron-3-super-120b-a12b:free'
-  printf '%s\n' 'PLANNER_FALLBACK_MODELS=openrouter:nvidia/nemotron-3-super-120b-a12b:free'
+  printf '%s\n' "WORKER_FALLBACK_MODELS=$fallback_models"
+  printf '%s\n' "PLANNER_FALLBACK_MODELS=$fallback_models"
   printf '%s\n' 'RUN_BUDGET_USD=1.5'
   printf '%s\n' 'RUN_BUDGET_TOKENS=400000'
 } >> .env.patched
 mv .env.patched .env
 chmod 600 .env
-echo "==> Patched .env: AGENT_MODEL=$primary_model, WORKER_AGENT_MODEL=$worker_model, JUDGE_MODEL=openrouter:google/gemini-3.1-flash-lite, fallbacks free only"
+echo "==> Patched .env: AGENT_MODEL=$primary_model, WORKER_AGENT_MODEL=$worker_model, JUDGE_MODEL=openrouter:google/gemini-3.1-flash-lite, fallbacks=$fallback_models (free only)"
+if [ "${SKIP_OPENROUTER_MODEL_CHECK:-0}" != "1" ] && command -v node >/dev/null 2>&1 && [ -f "$OVERRIDES_DIR/check-openrouter-models.ts" ]; then
+  node --import tsx/esm "$OVERRIDES_DIR/check-openrouter-models.ts" "$OVERRIDES_DIR/apply-prod-env-overrides.sh" || \
+    echo "!! OpenRouter model check failed (see above); a configured slug may be retired or non-free" >&2
+fi
 
 # Pin the job-sweep spend controls. Both were unset in production until
 # 2026-08-05, and both defaulted quietly rather than loudly:
@@ -206,19 +216,40 @@ echo "==> Patched .env: AGENT_MODEL=$primary_model, WORKER_AGENT_MODEL=$worker_m
 #     canAutoSend passes (no bot check, every answer approved, cap, 30-day company cooldown). Load limits for the
 #     4-core VPS: one browser at a time (shadow-apply.ts), AUTO_APPLY_PREPARE_PER_RUN=5 forms per 30-min run,
 #     AUTO_APPLY_DAILY_CAP=10 sends per profile per day. Set AUTO_APPLY_SEND=off here to stop every send.
-grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP)=' .env > .env.patched || true
+#   SHADOW_RESOLVE_AGGREGATORS=on (T-35): Arbeitnow/Himalayas rows are resolved to the employer's own form before
+#     preparing, instead of ending as an "aggregator page" hand-off.
+#   AUTO_APPLY_SEND_RESOLVED=on (T-85): a resolved row goes through the same canAutoSend limits as a direct row.
+#     canAutoSend also refuses a second send to the same employer posting URL within 30 days, whatever company
+#     spelling the row carries (the guard that T-17 lacked). Set to off here to stop sending resolved rows.
+#   JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1 (T-94, decided 2026-12-15 under the founder's "maximum automation"
+#     delegation): a form whose only bot check is an invisible reCAPTCHA Enterprise may auto-send under the same
+#     canAutoSend limits. A visible challenge still hands off; no solver is used. Set to 0 here to stop it.
+#   JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1 (T-116, same policy as T-94): a form whose only bot check is hCaptcha
+#     with no visible challenge may auto-send on JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS (*.lever.co,*.recruitee.com)
+#     under the same canAutoSend limits. A visible challenge still hands off; no solver is used. Set to 0 here to stop it.
+#   JOBHUNT_AUTOSEND_PASSIVE_DATADOME=1 (T-117, same policy as T-94/T-116): a SmartRecruiters form whose only bot check
+#     is a non-visible captcha-delivery.com iframe (visibleChallenge=false) may auto-send under the same canAutoSend
+#     limits. A visible iframe, interstitial, 403 block page, or unknown visibility still hands off; no solver, no stealth,
+#     no fingerprint changes. Set to 0 here to stop it.
+grep -v -E '^(APIFY_PLAN|JOBHUNT_MONTHLY_CAP_USD|AUTO_APPLY_SHADOW|APPLY_EVENING_BATCH|AUTO_APPLY_SEND|SHADOW_RESOLVE_AGGREGATORS|AUTO_APPLY_SEND_RESOLVED|AUTO_APPLY_PREPARE_PER_RUN|AUTO_APPLY_DAILY_CAP|JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA|JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA|JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS|JOBHUNT_AUTOSEND_PASSIVE_DATADOME)=' .env > .env.patched || true
 {
   printf '%s\n' 'APIFY_PLAN=free'
   printf '%s\n' 'JOBHUNT_MONTHLY_CAP_USD=2.00'
   printf '%s\n' 'AUTO_APPLY_SHADOW=on'
   printf '%s\n' 'APPLY_EVENING_BATCH=on'
   printf '%s\n' 'AUTO_APPLY_SEND=on'
+  printf '%s\n' 'SHADOW_RESOLVE_AGGREGATORS=on'
+  printf '%s\n' 'AUTO_APPLY_SEND_RESOLVED=on'
   printf '%s\n' 'AUTO_APPLY_PREPARE_PER_RUN=5'
   printf '%s\n' 'AUTO_APPLY_DAILY_CAP=10'
+  printf '%s\n' 'JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1'
+  printf '%s\n' 'JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1'
+  printf '%s\n' 'JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA_HOSTS=*.lever.co,*.recruitee.com'
+  printf '%s\n' 'JOBHUNT_AUTOSEND_PASSIVE_DATADOME=1'
 } >> .env.patched
 mv .env.patched .env
 chmod 600 .env
-echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day)"
+echo "==> Patched .env: APIFY_PLAN=free, JOBHUNT_MONTHLY_CAP_USD=2.00, AUTO_APPLY_SHADOW=on, APPLY_EVENING_BATCH=on, AUTO_APPLY_SEND=on (5/run, 10/day), SHADOW_RESOLVE_AGGREGATORS=on, AUTO_APPLY_SEND_RESOLVED=on, JOBHUNT_AUTOSEND_INVISIBLE_RECAPTCHA=1, JOBHUNT_AUTOSEND_INVISIBLE_HCAPTCHA=1 (*.lever.co,*.recruitee.com), JOBHUNT_AUTOSEND_PASSIVE_DATADOME=1"
 # AI Studio key — forwarded from a GitHub secret so a PROD_DOTENV re-render can
 # never wipe it. Still required: image-gen/web-search/gap-scanner call
 # generativelanguage.googleapis.com directly with this key (not migrated to

@@ -15,7 +15,7 @@ import * as path from "node:path";
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { tailoredCvPath, MIN_DESCRIPTION_CHARS } from "./apply-packet.js";
-import { buildAtsRecord, parseAts, type AtsRecord } from "./ats-record.js";
+import { buildAtsRecord, isChainDownAts, parseAts, type AtsRecord } from "./ats-record.js";
 import { renderCvToPdf } from "./cv-renderer.js";
 import { checkPdfText, extractPdfText } from "./pdf-check.js";
 import { overlapScore } from "./overlap.js";
@@ -39,6 +39,20 @@ export interface TailorDeps {
   readonly fileExists: (filePath: string) => Promise<boolean>;
   readonly writeFile: (filePath: string, data: Buffer) => Promise<void>;
   readonly recordAts: (id: string, atsJson: string) => Promise<void>;
+  /** One audit row per tailoring failure, so the nightly scoreboard can count them (T-42). Absent: not recorded. */
+  readonly recordFailure?: (id: string, profileId: string, reason: string) => Promise<void>;
+  /** Sets tailor_status and the S3 key of the CV, and writes the per-day audit row. Absent: not recorded. */
+  readonly recordOutcome?: (outcome: TailorOutcome) => Promise<void>;
+}
+
+/** What one finished tailoring attempt reports, so the row's tailor_status and CV key are set and the day's count is audited (T-53). */
+export interface TailorOutcome {
+  readonly id: string;
+  readonly company: string;
+  readonly profileId: string;
+  readonly status: "tailored" | "failed";
+  readonly pdf?: Buffer;
+  readonly reason?: string;
 }
 
 /** Tailor calls still allowed in this pass. Shared by every row of the run. */
@@ -73,6 +87,14 @@ export function realTailorDeps(): TailorDeps {
       const { recordAts } = await import("../../db/job-apply-lane-queries.js");
       await recordAts(id, json);
     },
+    recordFailure: async (id, profileId, reason) => {
+      const { recordTailorFailure } = await import("../../db/job-apply-lane-queries.js");
+      await recordTailorFailure(id, profileId, reason);
+    },
+    recordOutcome: async (o) => {
+      const { recordTailorOutcome } = await import("../../db/job-tailor-outcome.js");
+      await recordTailorOutcome(o);
+    },
   };
 }
 
@@ -86,6 +108,24 @@ async function save(deps: TailorDeps, id: string, ats: AtsRecord): Promise<AtsRe
   return ats;
 }
 
+async function noteFailure(deps: TailorDeps, id: string, profileId: string, reason: string): Promise<void> {
+  try {
+    await deps.recordFailure?.(id, profileId, reason);
+  } catch (err) {
+    // allow-failopen: a lost failure count must not stop the send.
+    log.warn({ rowId: id, err: (err as Error).message }, "Tailor failure could not be recorded");
+  }
+}
+
+async function noteOutcome(deps: TailorDeps, outcome: TailorOutcome): Promise<void> {
+  try {
+    await deps.recordOutcome?.(outcome);
+  } catch (err) {
+    // allow-failopen: status bookkeeping must not stop the send; the ATS record already marks the row tried.
+    log.warn({ rowId: outcome.id, err: (err as Error).message }, "Tailor outcome could not be recorded");
+  }
+}
+
 /**
  * The ATS record for one row, tailoring it first when that has never been tried. Returns null when nothing was
  * tried and nothing is on record (run budget spent). Never throws.
@@ -96,15 +136,17 @@ export async function tailorForRow(
   profile: JobSearchProfile,
   artifactDir: string,
   budget: TailorBudget,
+  opts: { readonly retryChainDown?: boolean } = {},
 ): Promise<AtsRecord | null> {
   const prior = parseAts(row.ats_json);
-  if (prior) return prior;
+  if (prior && !(opts.retryChainDown && isChainDownAts(prior))) return prior;
   const target = tailoredCvPath(artifactDir, row);
   if (await deps.fileExists(target)) {
     return save(deps, row.id, buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: true, tailor: "kept existing tailored CV" }));
   }
   const description = row.description?.trim() ?? "";
   if (description.length < MIN_DESCRIPTION_CHARS) {
+    await noteFailure(deps, row.id, profile.id, "no usable description");
     return save(deps, row.id, buildAtsRecord({ ratio: 0, matched: [], missing: [], tailored: false, tailor: "failed no usable description" }));
   }
   if (budget.left <= 0) return null;
@@ -130,12 +172,15 @@ export async function tailorForRow(
       throw new Error("pdf parse");
     }
     await deps.writeFile(target, pdf);
+    await noteOutcome(deps, { id: row.id, company: row.company, profileId: profile.id, status: "tailored", pdf });
     const finalRatio = overlapScore(description, out.tailoredMarkdown, profile.skillsDictionaryName).ratio;
     return save(deps, row.id, buildAtsRecord({ ratio, matched, missing, tailored: true, finalRatio, track: cvTrack }));
   } catch (err) {
     // allow-failopen: a tailor failure keeps the base CV and is recorded; it must never block the send.
     const reason = (err as Error).message;
     log.warn({ rowId: row.id, reason }, "Tailoring failed; the base CV stays");
+    await noteFailure(deps, row.id, profile.id, reason);
+    await noteOutcome(deps, { id: row.id, company: row.company, profileId: profile.id, status: "failed", reason });
     return save(deps, row.id, buildAtsRecord({ ratio, matched, missing, tailored: false, tailor: `failed ${reason}`, track: cvTrack }));
   }
 }

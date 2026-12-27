@@ -1,5 +1,7 @@
 # 2026-10-11 — OpenDots: the Builder takes direct tasks with claude or agy (AG-064)
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 Branch `feat/builder-engine-chat`, PR #1124 (base `claude/chore-opendots-migration`). Deployed to `/opt/opendots`.
 
 ## What we did

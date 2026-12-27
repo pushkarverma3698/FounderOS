@@ -1,5 +1,7 @@
 # 2026-10-13: OpenDots setup simplified, research-first rule, privileged computers
 
+**Status:** Superseded by the 2026-10-14 decision: OpenDots was removed from the VPS; FounderOS is jobs-only (see `docs/plans/2026-10-10-opendots-migration.md`).
+
 ## Outcome
 Each Dot now leads claude/agy in its own computer and uses the app's own scheduled tasks. The GitHub-label
 pipeline that duplicated those features is gone. Every computer runs privileged, so Postgres, Redis and

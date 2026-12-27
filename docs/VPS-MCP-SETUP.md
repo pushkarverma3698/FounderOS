@@ -1,6 +1,6 @@
 # Connecting to the FounderOS hub (MCP) on the Production VPS
 
-Every coding tool — Claude Code, Codex, Cursor, Antigravity, Gemini CLI — connects
+Every coding tool — Claude Code, Codex, Cursor — connects
 to **one** MCP server, the FounderOS hub (`src/mcp/hub.ts`), running on the
 production VPS against the production data:
 
@@ -78,7 +78,7 @@ serves never needs a config edit in five tools.
 
 An agent that must not read the founder's mail gets the hub with
 `HUB_SCOPE=brain`: only the five brain tools, and a call to any other tool is
-refused, not just hidden. On the VPS the `antigravity` user runs it this way with
+refused, not just hidden. On the VPS a least-privilege agent user can run it this way with
 its own env file, whose `DATABASE_URL` is the `brain_agent` Postgres role — that
 role can read and write `brain.brain_memories` and nothing else, so the limit is
 enforced by the database as well as by the hub. `src/mcp/turicks-brain.ts` is the

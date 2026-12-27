@@ -8,7 +8,7 @@ const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
 const { sweepBoards } = await import("../../../src/tools/jobhunt/free-ats-source.js");
-const { createRequestGate, attemptsFor, resetWorkdayRotation } = await import("../../../src/tools/jobhunt/workday-pacing.js");
+const { createRequestGate, attemptsFor, resetWorkdayRotation, selectWorkdayBoards } = await import("../../../src/tools/jobhunt/workday-pacing.js");
 import { HttpStatusError } from "../../../src/tools/jobhunt/free-ats-transport.js";
 import type { FreeBoard } from "../../../src/tools/jobhunt/free-boards.js";
 
@@ -46,7 +46,7 @@ describe("workday pacing", () => {
 
     expect(rateLimited).toBe(0);
     expect(sweep.failures).toEqual([]);
-    expect(sweep.boardsPolled).toBe(40);
+    expect(sweep.boardsPolled).toBe(40); // WORKDAY_BOARDS_PER_SWEEP
   });
 });
 
@@ -87,23 +87,57 @@ describe("#1387 cross-sweep rotation and backoff", () => {
     expect(fetched.size).toBe(390);
   });
 
-  it("the first 429 ends Workday for the sweep: no retries, the rest are deferred not failed, and the next sweep backs off", async () => {
+  it("T-80: with Workday refusing ~95% of requests, every sweep still asks 40 boards and the rotation covers all of them", async () => {
+    let n = 0;
+    const asked = new Set<string>();
+    mockFetch.mockImplementation(async (url: string) => {
+      asked.add(String(url));
+      return ++n % 20 === 0 ? reply200() : reply429();
+    });
+    resetWorkdayRotation();
+    const boards = Array.from({ length: 392 }, (_, i) => wdBoard(i));
+    for (let s = 0; s < 10; s++) {
+      const t0 = Date.now();
+      n = 0;
+      mockFetch.mockClear();
+      const run = sweepBoards(boards);
+      await vi.runAllTimersAsync();
+      await run;
+      expect(mockFetch).toHaveBeenCalledTimes(40);
+      vi.setSystemTime(t0 + SLOT_MS);
+    }
+    expect(asked.size).toBe(392);
+  });
+
+  it("T-80: 429s on every board never end the sweep, and the next sweep asks other boards", async () => {
     resetWorkdayRotation();
     mockFetch.mockImplementation(async () => reply429());
     const boards = Array.from({ length: 200 }, (_, i) => wdBoard(i));
+    const urls = () => mockFetch.mock.calls.map((c) => String(c[0]));
     const first = sweepBoards(boards);
     await vi.runAllTimersAsync();
     const sweep = await first;
-    expect(mockFetch.mock.calls.length).toBeLessThanOrEqual(4); // one 429 per in-flight worker, no retries
-    expect(sweep.failures.length).toBeLessThanOrEqual(4);
+    const firstUrls = urls();
+    expect(firstUrls.length).toBe(40);
     expect(sweep.failures.join()).not.toContain("budget spent");
 
     mockFetch.mockClear();
-    vi.setSystemTime(Date.now() + 30 * 60_000); // next slot, still inside the 1 h backoff
+    vi.setSystemTime(Date.now() + 10 * 60_000);
     const second = sweepBoards(boards);
     await vi.runAllTimersAsync();
-    expect((await second).failures).toEqual([]);
-    expect(mockFetch).not.toHaveBeenCalled();
+    await second;
+    expect(urls().length).toBe(40);
+    expect(urls().filter((u) => firstUrls.includes(u))).toEqual([]);
+  });
+});
+
+describe("selectWorkdayBoards", () => {
+  it("picks up to 40 Workday boards and leaves other platforms untouched", () => {
+    resetWorkdayRotation();
+    const boards = [...Array.from({ length: 100 }, (_, i) => wdBoard(i)), { name: "G", ats: "greenhouse" as const, token: "g", markets: ["NL"] }];
+    const picked = selectWorkdayBoards(boards);
+    expect(picked.filter((b) => b.ats === "workday")).toHaveLength(40);
+    expect(picked.filter((b) => b.ats === "greenhouse")).toHaveLength(1);
   });
 });
 
@@ -122,15 +156,49 @@ describe("createRequestGate", () => {
     expect(starts[2]! - starts[1]!).toBeGreaterThanOrEqual(100);
   });
 
-  it("a 429 trips the gate: later requests fail fast, and reset() reopens it at the base gap", async () => {
-    const g = gate();
-    const p = g.run(async () => { throw new HttpStatusError(429, 3000); }).catch(() => "429");
-    await vi.runAllTimersAsync();
-    await p;
-    expect(g.tripped()).toBe(true);
+  function timed(extra: { maxCooldownMs?: number } = {}) {
+    const t = { v: 0 };
+    const g = createRequestGate({ baseGapMs: 100, maxGapMs: 1000, maxCooldownMs: extra.maxCooldownMs ?? 60_000, now: () => t.v, sleep: async (ms) => { t.v += ms; } });
+    return { t, g };
+  }
+
+  it("5 consecutive 429s on 5 different tenants do not stop the 6th board", async () => {
+    const { g } = timed();
+    for (let i = 0; i < 5; i++) await g.run(async () => { throw new HttpStatusError(429); }, `t${i}`).catch(() => "429");
+    const fn = vi.fn(async () => "ok");
+    await expect(g.run(fn, "t5")).resolves.toBe("ok");
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(g.trippedTenants()).toHaveLength(5);
+  });
+
+  it("a 429 without Retry-After leaves the gap at base and adds no cooldown", async () => {
+    const { t, g } = timed();
+    await g.run(async () => { throw new HttpStatusError(429); }, "a").catch(() => "429");
+    expect(g.gapMs()).toBe(100);
+    const before = t.v;
+    await g.run(async () => 1, "b");
+    expect(t.v - before).toBeLessThanOrEqual(100);
+  });
+
+  it("a 429 with Retry-After holds the next request that long, capped", async () => {
+    const { t, g } = timed({ maxCooldownMs: 5000 });
+    await g.run(async () => { throw new HttpStatusError(429, 3000); }, "a").catch(() => "429");
+    await g.run(async () => 1, "b");
+    expect(t.v).toBeGreaterThanOrEqual(3000);
+    const capped = timed({ maxCooldownMs: 5000 });
+    await capped.g.run(async () => { throw new HttpStatusError(429, 999_000); }, "a").catch(() => "429");
+    await capped.g.run(async () => 1, "b");
+    expect(capped.t.v).toBeGreaterThanOrEqual(5000);
+    expect(capped.t.v).toBeLessThan(6000);
+  });
+
+  it("a second board of a 429ed tenant is deferred, not asked; reset() reopens it", async () => {
+    const { g } = timed();
+    await g.run(async () => { throw new HttpStatusError(429); }, "a").catch(() => "429");
     const fn = vi.fn(async () => 1);
-    await expect(g.run(fn)).rejects.toThrow(/paused/);
+    await expect(g.run(fn, "a")).rejects.toThrow(/paused/);
     expect(fn).not.toHaveBeenCalled();
+    expect(g.tripped()).toBe(true);
     g.reset();
     expect(g.tripped()).toBe(false);
     expect(g.gapMs()).toBe(100);

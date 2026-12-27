@@ -1,5 +1,7 @@
 # OpenDots migration (2026-10-10)
 
+**Status:** Superseded by the 2026-10-14 founder decision below: OpenDots was removed from the VPS; FounderOS is jobs-only.
+
 > **Update 2026-10-14 (founder decision):** OpenDots and CloudCLI were removed from founderos-vps. Phone access is Claude Code
 > Remote Control, run as Linux user `claude-agent`. The jobs-only decision below still stands.
 

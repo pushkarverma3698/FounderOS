@@ -4,6 +4,7 @@
  * Rows are tagged by save_decision / save_bug through memory_type (brain-write-args.ts).
  */
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { projectSpellings } from "./brain-projects.js";
 import { db } from "../db/client.js";
 import { brainMemories } from "../db/schema.js";
 
@@ -38,7 +39,7 @@ export async function recentMemories(args: Record<string, unknown>): Promise<str
     .select()
     .from(brainMemories)
     .where(and(
-      eq(brainMemories.project, project),
+      inArray(brainMemories.project, projectSpellings(project)),
       eq(brainMemories.status, "ACTIVE"),
       inArray(brainMemories.memory_type, KINDS),
       gte(brainMemories.created_at, since),

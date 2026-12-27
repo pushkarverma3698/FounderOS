@@ -26,6 +26,8 @@ vi.mock("../../../src/infra/logger.js", () => ({
   logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }) },
   childLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 }));
+const writeAudit = vi.fn(async (..._a: unknown[]) => ({ written: true }));
+vi.mock("../../../src/db/queries.js", () => ({ writeAuditEntry: (d: unknown) => writeAudit(d) }));
 vi.mock("../../../src/db/client.js", () => ({ getPgPool: () => ({ query: async () => ({ rows: [] }) }) }));
 
 const { startJobsHealthServer } = await import("../../../src/jobs/health.js");
@@ -186,6 +188,21 @@ describe("hand-off panel routes", () => {
       expect(await res.json()).toEqual({ state: "applied", already: false });
       expect(loadRow).toHaveBeenCalledWith(ROW_ID, PROFILE);
       expect(markApplied).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes a self-reported audit row (T-43), and none for a repeat tap or a failed write", async () => {
+      writeAudit.mockClear();
+      await post("/applied", initData(111));
+      const d = writeAudit.mock.calls[0]?.[0] as { action: string; idempotency_key: string; payload: { via: string; surface: string } };
+      expect(d.action).toBe("job_application_submitted");
+      expect(d.idempotency_key).toBe(`apply-submit:${ROW_ID}`);
+      expect(d.payload).toMatchObject({ via: "self-reported", surface: "handoff" });
+      writeAudit.mockClear();
+      markApplied.mockResolvedValueOnce({ ok: true as const, already: true } as never);
+      await post("/applied", initData(111));
+      markApplied.mockResolvedValueOnce({ ok: false } as never);
+      await post("/applied", initData(111));
+      expect(writeAudit).not.toHaveBeenCalled();
     });
 
     it("reports a row that is already applied without error, and a failed write as 500", async () => {

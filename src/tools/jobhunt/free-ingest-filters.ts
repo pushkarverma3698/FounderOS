@@ -58,6 +58,8 @@ export interface FilterOutcome {
     readonly offTrack: number;
     readonly offMarket: number;
   };
+  /** Titles dropped as off-track, for the T-63 sample. Never printed whole. */
+  readonly offTrackTitles: readonly string[];
 }
 
 /**
@@ -81,6 +83,7 @@ export function filterCandidates(
   let stale = 0;
   let offTrack = 0;
   let offMarket = 0;
+  const offTrackTitles: string[] = [];
 
   const kept = candidates.filter((candidate) => {
     // A `dateOnlyInDetail` platform (BambooHR) states no date on the list
@@ -105,6 +108,7 @@ export function filterCandidates(
     }
     if (classifyTrack(candidate.title, profile) === null) {
       offTrack += 1;
+      offTrackTitles.push(candidate.title);
       return false;
     }
     // `unknown` stays: a remote posting frequently states no country, and
@@ -139,7 +143,7 @@ export function filterCandidates(
   }
   if (undated > 0) notes.push(`${undated} postings stated no publication date and were skipped`);
 
-  return { kept, notes, counts: { undated, stale, offTrack, offMarket } };
+  return { kept, notes, counts: { undated, stale, offTrack, offMarket }, offTrackTitles };
 }
 
 /**

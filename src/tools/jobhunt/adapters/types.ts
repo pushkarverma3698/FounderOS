@@ -112,6 +112,9 @@ export interface AtsAdapter {
   locationFromDetail?(payload: Record<string, unknown>): string | null;
   countryFromDetail?(payload: Record<string, unknown>): string | null;
 
+  /** The employer's own name as the board payload states it; absent or null when the ATS gives none (T-79). */
+  employerName?(payload: unknown): string | null;
+
   /**
    * Return the URL to fetch the full list of jobs.
    */
@@ -194,4 +197,10 @@ export function withPathSuffix(postingUrl: string, suffix: string): string {
   const path = u.pathname.replace(/\/+$/, "");
   u.pathname = path.endsWith(suffix) ? path : `${path}${suffix}`;
   return u.toString();
+}
+
+/** `{ employer }` from the adapter's own reading of a board payload, or nothing when the ATS names none (T-79). */
+export function employerOf(adapter: AtsAdapter, payload: unknown): { readonly employer?: string } {
+  const name = adapter.employerName?.(payload)?.trim();
+  return name ? { employer: name } : {};
 }

@@ -23,7 +23,11 @@ import { injectSenderProfile, parseSenderProfiles } from "../gateway/jobhunt-sen
 import { handleJobCallback } from "../gateway/jobhunt-callbacks.js";
 import { handleReplied, handleRejected } from "../gateway/live-application-commands.js";
 import { handleProfile } from "../gateway/profile-commands.js";
+import { closeLoginAttempt, handleAccount, handleLogin, handleLoginCallback, handleLoginCode } from "../gateway/claude-login.js";
+import { closeGithubLoginAttempt, handleGithub, handleGithubCallback } from "../gateway/github-login.js";
+import { handleFocus, handleRoutineSwitchCallback, handleRoutines } from "../gateway/routine-switch.js";
 import { handleDecisionCallback, handleDecisionReply, startDecisionLoop, stopDecisionLoop } from "../gateway/decision-loop.js";
+import { startApplyRequestLoop, stopApplyRequestLoop } from "../gateway/apply-request-delivery.js";
 import { handleAnswerImportCallback, handleImportAnswers } from "../gateway/answer-import.js";
 import { handleQuestions } from "../gateway/questions-command.js";
 import { handleWifeCommands } from "../gateway/wife-commands.js";
@@ -126,6 +130,15 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
   bot.command("commands", (ctx: Context) => replyHelp(ctx));
   bot.command("wife_commands", (ctx: Context) => handleWifeCommands(ctx)); // the wife_ aliases are out of the ☰ menu
 
+  // The founder's own sign-in command: no wife_ twin, and handleLogin refuses everyone but him in his DM.
+  bot.command("login", (ctx: Context) => handleLogin(ctx, access.ownerUserId));
+  bot.command("account", (ctx: Context) => handleAccount(ctx, access.ownerUserId));
+  // Same owner rule: is GitHub accepting pushes from the server, and sign claude-agent in again.
+  bot.command("github", (ctx: Context) => handleGithub(ctx, access.ownerUserId));
+  // Same owner rule: list the server's scheduled routines, switch them off and on, focus them on one project.
+  bot.command("routines", (ctx: Context) => handleRoutines(ctx, access.ownerUserId));
+  bot.command("focus", (ctx: Context) => handleFocus(ctx, access.ownerUserId));
+
   both(bot, "draft", (ctx) => handleDraft(ctx));
   both(bot, "apply", (ctx) => handleAutoApply(ctx));
   both(bot, "autoapply", (ctx) => handleAutoApplySwitch(ctx));
@@ -146,6 +159,8 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
     const raw = ctx.message?.text ?? "";
     const text = ctx.chat?.type === "private" ? raw : stripBotMention(raw, ctx.me.username);
     if (!text.trim()) return;
+    // First, before any log line or noteFounderText: a pasted sign-in code must reach neither.
+    if (await handleLoginCode(ctx, text, access.ownerUserId)) return;
     if (await handleDecisionReply(ctx, text, access.ownerUserId)) return;
     if (await tryHandlePendingApplyReply(ctx, text)) return;
     log.info({ from: ctx.from?.id, chat: ctx.chat?.id, text: text.slice(0, 80) }, "Unhandled text");
@@ -159,6 +174,9 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
   });
 
   bot.on("callback_query:data", async (ctx: Context) => {
+    if (await handleLoginCallback(ctx, access.ownerUserId)) return;
+    if (await handleGithubCallback(ctx, access.ownerUserId)) return;
+    if (await handleRoutineSwitchCallback(ctx, access.ownerUserId)) return;
     if (await handleDecisionCallback(ctx, access.ownerUserId)) return;
     if (await handleAnswerImportCallback(ctx)) return;
     if (await handleJobCallback(ctx, jobsDeps)) return;
@@ -219,12 +237,16 @@ export async function startJobsBot(): Promise<void> {
   await publishCommandMenu(_bot);
   await publishApplyMenuButton(_bot.api);
   startDecisionLoop(_bot.api, defaultChatAccess().ownerUserId);
+  startApplyRequestLoop(_bot.api, defaultChatAccess().ownerUserId);
   void pollUntilStopped(_bot, (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 }
 
 export async function stopJobsBot(): Promise<void> {
   if (!_bot) return;
   stopDecisionLoop();
+  stopApplyRequestLoop();
+  closeLoginAttempt(); // an open sign-in is cancelled on the server when its connection closes
+  closeGithubLoginAttempt(); // same for the GitHub sign-in
   await _bot.stop();
   _bot = undefined;
   log.info("Jobs bot stopped");

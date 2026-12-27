@@ -31,11 +31,14 @@ import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
 import { describeSkips, getLastRegistrySkips, type FreeAts, type FreeBoard } from "./free-boards.js";
 import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
-import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep } from "./workday-pacing.js";
+import { fetchedKeys } from "./workday-coverage.js";
+import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, rewindWorkdayCursor, workdayTenant } from "./workday-pacing.js";
+import { carriedFirst, recordRateLimited } from "./rate-limit-carry.js";
+import { buildPlatformHealth, type PlatformHealth } from "./platform-health.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
 import { getAdapter } from "./adapters/index.js";
-import { decodeJobBody, type NormalizedJob as FreeCandidate } from "./adapters/types.js";
+import { decodeJobBody, employerOf, type NormalizedJob as FreeCandidate } from "./adapters/types.js";
 
 // Re-exported so this module's public surface — and every test and caller that
 // already imports from it — keeps resolving after the 2026-08-21 split.
@@ -98,7 +101,7 @@ export const PLATFORM_CONCURRENCY: Readonly<Record<FreeAts, number>> = {
   ashby: BOARD_CONCURRENCY,
   recruitee: 2,
   smartrecruiters: BOARD_CONCURRENCY,
-  workable: BOARD_CONCURRENCY,
+  workable: 2, // T-124: eight in flight drew 429 on 295 of 464 boards
   personio: 3,
   // hosts that all sit behind a handful of Workday datacenters. Four keeps the
   // per-origin burst in the same range as every other platform's single GET.
@@ -119,7 +122,7 @@ export const PLATFORM_CONCURRENCY: Readonly<Record<FreeAts, number>> = {
  */
 export const PLATFORM_STAGGER_MS: Readonly<Record<FreeAts, number>> = {
   greenhouse: 100, lever: 100, ashby: 100, recruitee: 300, smartrecruiters: 100, 
-  workable: 100, personio: 200, workday: 200, teamtailor: 100, bamboohr: 200,
+  workable: 700, personio: 200, workday: 200, teamtailor: 100, bamboohr: 200,
 };
 
 /**
@@ -176,7 +179,7 @@ const realSleep: FetchBoardDeps = {
 const boardCache: EtagCache = createEtagCache();
 
 export type BoardFetch =
-  | { readonly ok: true; readonly board: FreeBoard; readonly candidates: readonly FreeCandidate[] }
+  | { readonly ok: true; readonly board: FreeBoard; readonly candidates: readonly FreeCandidate[]; readonly employer?: string }
   | {
       readonly ok: false;
       readonly board: FreeBoard;
@@ -232,7 +235,7 @@ export async function fetchBoard(
       let payload: unknown;
       for (let attempt = 1; ; attempt++) {
         try {
-          payload = await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, boardCache, request));
+          payload = await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, boardCache, request), undefined, workdayTenant(board.token));
           break;
         } catch (err) {
           if (attempt >= attemptsFor(board.ats, BOARD_ATTEMPTS) || !isRetryable(err)) throw err;
@@ -262,7 +265,7 @@ export async function fetchBoard(
   }
 
   try {
-    return { ok: true, board, candidates: payloads.flatMap((p) => adapter.listJobs(p, board)) };
+    return { ok: true, board, candidates: payloads.flatMap((p) => adapter.listJobs(p, board)), ...employerOf(adapter, payloads[0]) };
   } catch (err) {
     return { ok: false, board, error: (err as Error).message };
   }
@@ -278,6 +281,10 @@ export interface BoardSweep {
   readonly retired?: readonly BoardReason[];
   /** Boards actually asked this sweep, not boards on file. */
   readonly boardsPolled: number;
+  /** Workday boards on file vs fetched OK this sweep. Paused and failed boards are not fetched (T-40). */
+  readonly workday?: { readonly total: number; readonly fetched: number; readonly fetchedKeys: readonly string[] };
+  /** Boards fetched, failed, skipped and postings per platform this sweep (T-48). */
+  readonly platformHealth?: readonly PlatformHealth[];
 }
 
 /**
@@ -313,7 +320,7 @@ export async function sweepBoards(
     await Promise.all(
       [...byPlatform].map(([ats, group]) =>
         mapWithConcurrencyLimit(
-          group,
+          carriedFirst(group),
           PLATFORM_CONCURRENCY[ats],
           fetchBoard,
           PLATFORM_STAGGER_MS[ats]
@@ -323,9 +330,14 @@ export async function sweepBoards(
   )
     .flat();
   // Boards a 429 kept Workday from asking are deferred to a later sweep, not failures (#1387).
-  const deferred = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG).length;
+  recordRateLimited(results); const wdKeys = fetchedKeys(results, "workday"); // T-124
+  const workday = { total: plan.poll.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
+  const deferredResults = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG);
+  const deferred = deferredResults.length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
-  finishWorkdaySweep(poll.filter((b) => b.ats === "workday").length - deferred, workdayGate.tripped());
+  finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-80: Workday 429s ~95% of VPS requests at any pace, so no tenant backoff
+  rewindWorkdayCursor(deferred); // boards the 429 kept from asking lead the next sweep
+  const platformHealth = buildPlatformHealth(boards, plan.skipped, results, deferredResults);
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
 
@@ -374,20 +386,14 @@ export async function sweepBoards(
     skippedDead: plan.skipped.map((b) => `${b.ats}/${b.token}`),
     ...(retired === undefined ? {} : { retired }),
     boardsPolled: poll.length - deferred,
+    workday,
+    platformHealth,
   };
 }
 
-// hydrateDescriptions and DESCRIPTION_TIMEOUT_MS moved to free-ats-hydrate.ts
-// (2026-09-08) — merging the detail payload's LOCATION into the candidate, the
-// fix for a Paris vacancy that reached a Netherlands-only brief, pushed this file
-// past the 400-line budget. Re-exported so every existing import site and test
-// keeps resolving here, same as the transport and mapper splits before it.
+// hydrateDescriptions moved to free-ats-hydrate.ts (400-line budget); re-exported so imports keep resolving.
 export { hydrateDescriptions, DESCRIPTION_TIMEOUT_MS } from "./free-ats-hydrate.js";
 export { summariseFailures } from "./free-ats-failure-summary.js";
 
-// decodeJobBody moved to free-ats-mappers.ts (2026-08-20) — Recruitee's
-// mapper needs the same tag-to-space HTML decode this Greenhouse hydration
-// step does, and mappers has no network dependency this file could import
-// back from. Re-exported (imported above) so this module's existing public
-// surface, and its tests, keep resolving unchanged.
+// decodeJobBody lives in free-ats-mappers.ts; re-exported so imports keep resolving.
 export { decodeJobBody };

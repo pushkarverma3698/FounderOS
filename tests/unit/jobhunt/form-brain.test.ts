@@ -12,9 +12,15 @@ import {
   recordLearnedAnswer,
 } from "../../../src/tools/jobhunt/candidate-dossier.js";
 import {
+  answerSourceOf,
+  isTrustedAnswer,
+} from "../../../src/tools/jobhunt/answer-source.js";
+import { routeLane } from "../../../src/tools/jobhunt/apply-lane.js";
+import {
   buildFormFillPlan,
   chooseEligibility,
   ELIGIBILITY_CONFIDENCE_FLOOR,
+  isEligibilityField,
   scoreEligibilityOption,
   summariseFormPlan,
   type ScrapedField,
@@ -235,5 +241,191 @@ describe("form-brain", () => {
     const pushkar = buildFormFillPlan([visa], PUSHKAR_PROFILE)[0]!;
     expect(pushkar.kind).toBe("choose");
     if (pushkar.kind === "choose") expect(pushkar.option).toBe("Yes");
+  });
+
+  // Field builders keep the T-123 cases to one line per phrasing.
+  const YN = ["Yes", "No"];
+  const radio = (id: string, label: string, options: string[] = YN): ScrapedField => ({ selector: `#${id}`, type: "radio-group", label, required: true, options });
+  const text = (id: string, label: string, type: ScrapedField["type"] = "text"): ScrapedField => ({ selector: `#${id}`, type, label, required: true });
+  const select = (id: string, label: string, options: string[]): ScrapedField => ({ selector: `#${id}`, type: "select", label, required: true, options });
+  const withAnswers = (base: ApplyProfile, answers: Record<string, unknown>): ApplyProfile => ({ ...base, answers: { ...base.answers, ...answers } as ApplyProfile["answers"] });
+  const plan1 = (f: ScrapedField, p: ApplyProfile) => buildFormFillPlan([f], p)[0]!;
+  const trusted = (a: ReturnType<typeof plan1>) =>
+    isTrustedAnswer({ label: a.label, source: answerSourceOf(a.why), confidence: a.kind === "ask" ? 0 : a.confidence });
+  const EU = "Do you have EU citizenship?";
+  const NEG = "Is your notice period negotiable? *";
+  const VISA_NL = "Do you need Visa sponsorship from your employer in order to move to the Netherlands?";
+
+  it("T-123: answers every profile-backed phrasing with a trusted recognised source", () => {
+    const profile = withAnswers(PUSHKAR_PROFILE, { auto_consent: true });
+    const cases: Array<[ScrapedField, Record<string, unknown>, ApplyProfile?]> = [
+      [radio("visa_nl", VISA_NL), { kind: "choose", option: "Yes" }],
+      [radio("visa_nl_auth", VISA_NL), { kind: "choose", option: "No" }, TASHI_PROFILE],
+      [radio("eu_cit", EU), { kind: "choose", option: "No" }],
+      [text("eu_cit_text", EU), { kind: "value", value: "No" }],
+      [text("loc_text", "Location"), { kind: "value", value: "Mohali, India" }],
+      [select("loc_select", "Location", ["Mohali, Punjab, India", "Berlin, Germany"]), { kind: "choose", option: "Mohali, Punjab, India" }],
+      [radio("notice_neg", NEG), { kind: "choose", option: "Yes" }],
+      [text("notice_neg_text", NEG), { kind: "value", value: "Yes" }],
+      [radio("consent_radio", "Data Consent", ["No", "Yes"]), { kind: "choose", option: "Yes" }],
+      [text("consent_cb", "Data Consent", "checkbox"), { kind: "choose", option: "Yes" }],
+      [select("hear", "How did you hear about Manychat?", ["Company website", "LinkedIn", "Referral"]), { kind: "choose", option: "LinkedIn" }],
+    ];
+    for (const [field, expected, who = profile] of cases) {
+      const a = plan1(field, who);
+      expect(a, field.selector).toMatchObject(expected);
+      expect(answerSourceOf(a.why), field.selector).not.toBe("unknown");
+      expect(trusted(a), field.selector).toBe(true);
+    }
+  });
+
+  it("T-123: refuses to guess EU citizenship, negotiability without detail, consent when unset, or unknown phrasings", () => {
+    const asks: ScrapedField[] = [
+      radio("eu_cit", EU),
+      text("notice_neg", NEG),
+      radio("dc", "Data Consent"),
+      text("gdpr_open", "Describe how you handle GDPR consent in production", "textarea"),
+      text("unknown", "What is your commuting distance to the Utrecht office?"),
+      radio("non_eu", "Are you a non-EU citizen?"),
+      radio("non_eu2", "Do you have non-EU citizenship?"),
+      text("non_eu_text", "Are you a non-EU citizen?"),
+      radio("eu_res", "Are you an EU citizen or EU resident?"),
+    ];
+    // Tashi: authorized-no-sponsorship, 30 days notice (no detail), auto_consent unset
+    for (const f of asks) expect(plan1(f, TASHI_PROFILE).kind, f.selector).toBe("ask");
+    expect(plan1(radio("visa_without", "Are you authorized to work without needing visa sponsorship?"), TASHI_PROFILE)).toMatchObject({ kind: "choose", option: "Yes" });
+
+    // Explicit notice_period_detail decides negotiability both ways
+    const neg = radio("n", NEG);
+    const detailCases: Array<[ApplyProfile, string, boolean]> = [
+      [TASHI_PROFILE, "30 days, negotiable", true],
+      [TASHI_PROFILE, "30 days, not negotiable", false],
+      [PUSHKAR_PROFILE, "non-negotiable", false],
+      [TASHI_PROFILE, "30 days, isn't negotiable", false],
+      [TASHI_PROFILE, "not really negotiable", false],
+    ];
+    for (const [base, detail, yes] of detailCases) {
+      const a = plan1(neg, withAnswers(base, { notice_period_detail: detail }));
+      expect(a, detail).toMatchObject({ kind: "choose", option: yes ? "Yes" : "No" });
+      expect(answerSourceOf(a.why)).toBe("profile");
+    }
+
+    // Affirmative consent option wins; no affirmative option stays unanswered
+    const consent = withAnswers(PUSHKAR_PROFILE, { auto_consent: true });
+    expect(plan1(radio("dc2", "Data Consent", ["I do not agree", "I agree"]), consent)).toMatchObject({ kind: "choose", option: "I agree" });
+    expect(plan1(radio("dc3", "Data Consent", ["I decline", "Other"]), consent).kind).toBe("ask");
+  });
+
+  it("T-123: EU citizenship is refused for unknown work_authorization; EU-or-permit wording is an authorization question", () => {
+    expect(plan1(radio("eu", EU), withAnswers(PUSHKAR_PROFILE, { work_authorization: "unknown" })).kind).toBe("ask");
+    const euOrPermit = radio("eu_permit", "Are you an EU citizen or do you hold a valid work permit?");
+    expect(plan1(euOrPermit, TASHI_PROFILE)).toMatchObject({ kind: "choose", option: "Yes" });
+    expect(plan1(euOrPermit, PUSHKAR_PROFILE)).toMatchObject({ kind: "choose", option: "No" });
+  });
+
+  it("T-123 review: pure EU citizenship stays outside /profile-only eligibility so /questions can answer it", () => {
+    const euOnly = radio("eu", EU);
+    expect(isEligibilityField(euOnly)).toBe(false);
+    const a = plan1(euOnly, { ...TASHI_PROFILE, question_bank: { [EU]: "No" } });
+    expect(a).toMatchObject({ kind: "choose", option: "No" });
+    expect(answerSourceOf(a.why)).toBe("approved");
+  });
+
+  it("T-123 review: question_bank answer unblocks Data Consent when auto_consent is unset, and 'No' does not tick a checkbox", () => {
+    const dcRadio = radio("dc_r", "Data Consent");
+    const dcSelect = select("dc_s", "Data Consent", ["No", "Yes"]);
+    const dcCheckbox = text("dc_c", "Data Consent", "checkbox");
+    // Real scraped consent checkbox (form-scraper.ts) always has options and isConsent
+    const dcScraped: ScrapedField = { ...text("dc_scraped", "Data Consent", "checkbox"), isConsent: true, options: ["Data Consent"] };
+    const dcAgree = radio("dc_agree", "Data Consent", ["I do not agree", "I agree"]);
+    const yes = buildFormFillPlan([dcRadio, dcSelect, dcCheckbox, dcScraped, dcAgree], { ...TASHI_PROFILE, question_bank: { "Data Consent": "Yes" } });
+    expect(yes[0]).toMatchObject({ kind: "choose", option: "Yes" });
+    expect(yes[1]).toMatchObject({ kind: "choose", fieldType: "select", option: "Yes" });
+    expect(yes[2]).toMatchObject({ kind: "choose", option: "Yes" });
+    expect(yes[3]).toMatchObject({ kind: "choose", fieldType: "checkbox", option: "Data Consent" });
+    expect(yes[4]).toMatchObject({ kind: "choose", option: "I agree" });
+    for (const a of yes) {
+      expect(answerSourceOf(a.why)).toBe("approved");
+      expect(trusted(a)).toBe(true);
+    }
+    const noProfile = { ...TASHI_PROFILE, question_bank: { "Data Consent": "No" } };
+    for (const f of [dcCheckbox, dcScraped, dcAgree]) expect(plan1(f, noProfile).kind, f.selector).toBe("ask");
+    expect(plan1(dcRadio, noProfile)).toMatchObject({ kind: "choose", option: "No" });
+    expect(plan1(dcSelect, noProfile)).toMatchObject({ kind: "choose", option: "No" });
+  });
+
+  it("T-123 review: bare work permit questions never invert legal status or type Yes/No into non-yes/no text fields", () => {
+    const all = [
+      radio("wp_en", "Do you require a work permit to work in the Netherlands?"),
+      radio("wp_nl", "Heb je een werkvergunning nodig?"),
+      text("wp_txt", "Do you require a work permit to work in the Netherlands?"),
+      text("wp_num", "What is your work permit number?"),
+      text("wp_exp", "Work permit expiry date"),
+      text("vwp_exp", "What is your valid work permit expiry date?"),
+      text("rtw_desc", "Please describe your right to work status"),
+    ];
+    for (const profile of [PUSHKAR_PROFILE, TASHI_PROFILE]) {
+      for (const action of buildFormFillPlan(all, profile)) {
+        expect(action.kind, `${profile.first_name}: ${action.label}`).toBe("ask");
+      }
+    }
+  });
+
+  it("T-123 review: auto_consent never answers eligibility assertions or non-privacy 'I agree/acknowledge' controls", () => {
+    const elig = "I acknowledge that this role requires EU work authorization without visa sponsorship";
+    const fields: ScrapedField[] = [
+      radio("elig_ack_r", elig),
+      { ...text("elig_ack_cb", elig, "checkbox"), isConsent: true, options: ["Yes, accept"] },
+      radio("onsite", "I agree to work 5 days a week onsite in Amsterdam"),
+      radio("priv", "I agree to the privacy policy and data processing terms", ["No", "Yes"]),
+    ];
+    for (const profile of [withAnswers(PUSHKAR_PROFILE, { auto_consent: true }), withAnswers(PUSHKAR_PROFILE, { work_authorization: "unknown", auto_consent: true })]) {
+      const plan = buildFormFillPlan(fields, profile);
+      expect(plan.slice(0, 3).map((a) => a.kind)).toEqual(["ask", "ask", "ask"]);
+      expect(plan[3]).toMatchObject({ kind: "choose", option: "Yes" });
+      expect(answerSourceOf(plan[3]!.why)).toBe("profile");
+    }
+  });
+
+  it("T-123 review: free-text 'without ... sponsorship' never inverts legal work authorization answers", () => {
+    const f = text("auth_text", "Are you authorized to work in the Netherlands without needing visa sponsorship?");
+    for (const [profile, value] of [[PUSHKAR_PROFILE, "No"], [TASHI_PROFILE, "Yes"]] as const) {
+      const a = plan1(f, profile);
+      expect(a).toMatchObject({ kind: "value", value });
+      expect(answerSourceOf(a.why)).toBe("profile");
+    }
+    expect(plan1(text("ambig", "Can you start without sponsorship?"), PUSHKAR_PROFILE).kind).toBe("ask");
+  });
+
+  it("T-123 review: location choice never matches a city inside a country when location_city is unset", () => {
+    const countryOnly = withAnswers(TASHI_PROFILE, { location_city: undefined, location_country: "Netherlands" });
+    expect(plan1(select("loc_city", "Location", ["Eindhoven, Netherlands", "Berlin, Germany"]), countryOnly).kind).toBe("ask");
+    expect(plan1(select("loc_country", "Location", ["Netherlands", "Germany"]), countryOnly)).toMatchObject({ kind: "choose", option: "Netherlands" });
+  });
+
+  it("T-123 review: dossier referral_source falls back to REFERRAL_DEFAULTS when dropdown omits stored value", () => {
+    const dossier = parseDossierMarkdown("- **Referral Source**: LinkedIn\n");
+    const match = lookupLearnedAnswer("How did you hear about Manychat?", ["Company website", "Referral", "Other"], PUSHKAR_PROFILE, dossier);
+    expect(match).toEqual({ kind: "choose", value: "Company website", source: "dossier/profile rule (referralSourceDefault)" });
+  });
+
+  it("T-123 review: routeLane moves both field-only needs_you reason sets to auto once profile/bank answers are present", () => {
+    const base: ScrapedField[] = [text("fn", "First name"), text("ln", "Last name"), text("em", "Email", "email"), text("cv", "Resume/CV", "file")];
+    const rowFacts = { resumePath: "/tmp/cv.pdf" };
+    const sparse: ApplyProfile = { first_name: "Pushkar", last_name: "Verma", email: "pushkar@example.test", phone: "+91 90000 00000", answers: {} };
+    const sets: Array<[string, ScrapedField[], ApplyProfile]> = [
+      ["6b440835", [radio("eu", EU), radio("visa", VISA_NL)], PUSHKAR_PROFILE],
+      ["af90339a", [select("hear", "How did you hear about Manychat?", ["Company website", "LinkedIn"]), radio("dc", "Data Consent", ["No", "Yes"])], withAnswers(PUSHKAR_PROFILE, { auto_consent: true })],
+    ];
+    for (const [id, extra, filled] of sets) {
+      const fields = [...base, ...extra];
+      const before = routeLane({ kind: "prepared", platform: "ashby", summary: summariseFormPlan(buildFormFillPlan(fields, sparse, rowFacts), fields) });
+      const afterSummary = summariseFormPlan(buildFormFillPlan(fields, filled, rowFacts), fields);
+      const after = routeLane({ kind: "prepared", platform: "ashby", summary: afterSummary });
+      expect(before.lane, `${id} before`).toBe("needs_you");
+      expect(afterSummary.readyToSubmit, `${id} ready`).toBe(true);
+      expect(afterSummary.filledAnswers.every((a) => isTrustedAnswer(a)), `${id} trusted`).toBe(true);
+      expect(after.lane, `${id} after`).toBe("auto");
+    }
   });
 });

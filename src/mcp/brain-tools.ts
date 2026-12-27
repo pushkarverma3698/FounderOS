@@ -9,8 +9,10 @@
 
 import { searchBrain } from "../db/rag-search.js";
 import { hitHeader, renderWithAbstain } from "../db/brain-hit-view.js";
+import { supersedeMemory } from "../db/brain-prune.js";
 import { brainIngest } from "../db/brain-ingest.js";
-import { writeToolIngestOptions } from "./brain-write-args.js";
+import { projectSpellings } from "./brain-projects.js";
+import { UnknownProjectError, writeToolIngestOptions } from "./brain-write-args.js";
 import { db } from "../db/client.js";
 import { brainMemories } from "../db/schema.js";
 import { eq, ilike, or } from "drizzle-orm";
@@ -32,7 +34,7 @@ export const BRAIN_TOOLS = [
         query: { type: "string", description: "The search query" },
         topK: { type: "number", description: "Number of results to return (default 5)" },
         memoryType: { type: "string", description: "Optional filter by memory type (decision, bug, note, architecture, etc.)" },
-        project: { type: "string", description: "Optional filter by project (e.g. \"oplify\") — scopes results to one project's memories." },
+        project: { type: "string", description: "Optional filter by project (e.g. \"oplify\") — scopes results to one project's memories, plus rows stored under its older spellings (e.g. agent-setup also finds claude-agent-setup)." },
       },
       required: ["query"],
     },
@@ -56,9 +58,10 @@ export const BRAIN_TOOLS = [
       properties: {
         content: { type: "string", description: "The memory content (markdown supported)." },
         tags: { type: "string", description: "Comma-separated tags (e.g., 'concept, auth, notes')" },
-        project: { type: "string", description: "The project this applies to (e.g. \"founderos\", \"oplify\"). Always pass it — untagged memories are invisible to project-scoped search." },
+        project: { type: "string", description: "The project tag (founderos, oplify, agent-setup, bachelor-house, jobhunt, …); an unknown tag is refused with the valid list. Always pass it — untagged memories are invisible to project-scoped search." },
         session_id: { type: "string", description: "Optional: the agent session this came from." },
         repo: { type: "string", description: "Optional: the repo it concerns." },
+        supersedes: { type: "string", description: "Optional: id of an earlier memory this replaces; that row is marked SUPERSEDED and drops out of search." },
       },
       required: ["content"]
     }
@@ -70,9 +73,10 @@ export const BRAIN_TOOLS = [
       type: "object",
       properties: {
         decision: { type: "string", description: "The decision made and its rationale." },
-        project: { type: "string", description: "The project this applies to." },
+        project: { type: "string", description: "The project tag (founderos, oplify, agent-setup, bachelor-house, jobhunt, …); an unknown tag is refused with the valid list." },
         session_id: { type: "string", description: "Optional: the agent session this came from." },
         repo: { type: "string", description: "Optional: the repo it concerns." },
+        supersedes: { type: "string", description: "Optional: id of an earlier memory this replaces; that row is marked SUPERSEDED and drops out of search." },
       },
       required: ["decision"]
     }
@@ -84,7 +88,7 @@ export const BRAIN_TOOLS = [
       type: "object",
       properties: {
         bug: { type: "string", description: "Description of the bug, cause, and solution." },
-        project: { type: "string", description: "The project this applies to." },
+        project: { type: "string", description: "The project tag (founderos, oplify, agent-setup, bachelor-house, jobhunt, …); an unknown tag is refused with the valid list." },
         session_id: { type: "string", description: "Optional: the agent session this came from." },
         repo: { type: "string", description: "Optional: the repo it concerns." },
       },
@@ -112,7 +116,7 @@ export async function callBrainTool(name: string, args: Record<string, unknown>)
         const topK = Number(args["topK"] ?? 5);
         const memoryType = args["memoryType"] ? String(args["memoryType"]) : undefined;
         const project = args["project"] ? String(args["project"]) : undefined;
-        const filters = memoryType || project ? { memory_type: memoryType, project } : undefined;
+        const filters = memoryType || project ? { memory_type: memoryType, project: project ? projectSpellings(project) : undefined } : undefined;
 
         const result = await searchBrain({ query, topK, filters, table: "brain_memories" });
         if ('error' in result) {
@@ -156,15 +160,22 @@ export async function callBrainTool(name: string, args: Record<string, unknown>)
         const opts = writeToolIngestOptions(name, args);
         if (!opts) return formatError(`Unknown tool: ${name}`);
         const res = await brainIngest(opts);
+        let superseded = "";
+        if (opts.supersedes) {
+          superseded = (await supersedeMemory(opts.supersedes, res.id))
+            ? `\nMarked ${opts.supersedes} SUPERSEDED.`
+            : `\nsupersedes ${opts.supersedes}: no ACTIVE agent-written row with that id; nothing marked.`;
+        }
         const label = name === "remember" ? "Memory saved" : name === "save_decision" ? "Decision saved" : "Bug logged";
         return formatResult(`${label} (ID: ${res.id})${opts.project ? ` [project: ${opts.project}]` : " [no project tag]"}` +
-          (opts.project ? "" : "\nSaved without a project tag: project-scoped searches will not find it. Pass project (founderos, oplify, …)."));
+          (opts.project ? "" : "\nSaved without a project tag: project-scoped searches will not find it. Pass project (founderos, oplify, …).") + superseded);
       }
 
       default:
         return formatError(`Unknown tool: ${name}`);
     }
   } catch (err) {
+    if (err instanceof UnknownProjectError) return formatError(err.message);
     return formatError(`Tool execution failed: ${(err as Error).message}`);
   }
 }

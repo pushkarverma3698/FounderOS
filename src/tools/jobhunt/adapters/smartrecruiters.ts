@@ -29,6 +29,11 @@ export const smartrecruitersAdapter: AtsAdapter = {
     return "json";
   },
 
+  employerName(payload: unknown): string | null {
+    const first = asRecord((Array.isArray(asRecord(payload)?.["content"]) ? (asRecord(payload)?.["content"] as unknown[]) : [])[0]);
+    return asText(asRecord(first?.["company"])?.["name"]) || null;
+  },
+
   listJobs(payload: unknown, board: FreeBoard): NormalizedJob[] {
     const root = asRecord(payload);
     const postings = Array.isArray(root?.["content"]) ? (root["content"] as unknown[]) : [];
