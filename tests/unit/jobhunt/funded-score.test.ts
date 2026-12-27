@@ -9,6 +9,9 @@ describe("scoreStartup", () => {
   });
   it("says when a job target is also a client lead", () => {
     expect(scoreStartup({ country: "NL", sector: "ai", round: "seed", isSponsor: false }).reason).toContain("client lead");
+    // A Dutch address alone never earns the visa claim: only the register does.
+    expect(scoreStartup({ country: "NL", sector: "ai", round: "seed", isSponsor: false }).reason).not.toContain("can sponsor a visa");
+    expect(scoreStartup({ country: "NL", sector: "ai", round: "seed", isSponsor: true }).reason).toContain("can sponsor a visa");
   });
   it("client lead: AI or dev tool, pre-seed to Series A, anywhere", () => {
     expect(scoreStartup({ country: "US", sector: "dev_tool", round: "pre-seed", isSponsor: false }).verdict).toBe("client_lead");

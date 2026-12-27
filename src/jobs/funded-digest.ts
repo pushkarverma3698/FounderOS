@@ -99,6 +99,8 @@ export async function runFundedDigest(deps: FundedDigestDeps): Promise<FundedDig
   const now = deps.now();
   const { articles, failures } = await deps.readFeeds();
   const notices: string[] = [];
+  let partial = "";
+  if (failures.length > 0) log.warn({ failures }, "Some funding feeds failed; the others were read");
   if (articles.length === 0) notices.push(`no feed answered (${failures.slice(0, 3).map((f) => `${f.feed}: ${f.cause}`).join("; ") || "no feeds"})`);
 
   const candidates = selectCandidates(articles, now);
@@ -108,16 +110,19 @@ export async function runFundedDigest(deps: FundedDigestDeps): Promise<FundedDig
   if (fresh.length > 0) {
     const run = await extractAll(deps.model, fresh, now);
     if (run.failedBatches === run.batches) notices.push(`the model failed on every batch (${run.firstError ?? "no detail"})`);
-    else if (run.failedBatches > 0) log.warn({ failed: run.failedBatches, of: run.batches }, "Some extraction batches failed; those articles retry next run");
+    else if (run.failedBatches > 0) {
+      log.warn({ failed: run.failedBatches, of: run.batches, firstError: run.firstError }, "Some extraction batches failed; those articles retry next run");
+      partial = `${run.failedBatches} of ${run.batches} article batches could not be read and will be retried tomorrow.`;
+    }
     const stored = await storeOutcomes(deps, run.outcomes, now);
     newRows = stored.inserted;
     await deps.store.markSeen(stored.seen);
   }
 
   const unsent = rankRows(await deps.store.unsentRows(new Date(now.getTime() - UNSENT_MAX_AGE_DAYS * DAY_MS))).slice(0, DIGEST_MAX_ROWS * 4);
-  const notice = notices.length ? `Note: ${notices.join("; ")}.` : null;
+  const notice = notices.length ? `Note: ${notices.join("; ")}.` : partial || null;
   if (unsent.length === 0) {
-    const text = notices.length ? failureLine(notices.join("; ")) : emptyDigestLine();
+    const text = notices.length ? failureLine(notices.join("; ")) : [emptyDigestLine(), partial].filter(Boolean).join(" ");
     await deps.send(text);
     return { kind: notices.length ? "failure" : "empty", text, sentRows: 0, newRows };
   }

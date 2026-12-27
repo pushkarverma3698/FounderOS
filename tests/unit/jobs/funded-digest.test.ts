@@ -122,6 +122,20 @@ describe("runFundedDigest", () => {
     expect(d.store.rows[0]!.sent_at).not.toBeNull();
   });
 
+  it("when only some batches fail, a quiet day says so instead of claiming nothing was found", async () => {
+    const articles = Array.from({ length: 7 }, (_, i) => article(`Startup${i} raises funding`, "eu", i));
+    let call = 0;
+    const model = async () => {
+      call += 1;
+      if (call === 1) throw new Error("overloaded");
+      return { content: JSON.stringify({ items: [item({ id: 1, kind: "other" })] }) };
+    };
+    const d = deps({ articles, model });
+    expect((await runFundedDigest(d)).kind).toBe("empty");
+    expect(d.sent[0]).toContain("1 of 2 article batches could not be read");
+    expect(d.store.seen.size).toBe(1);
+  });
+
   it("a failed model batch is not marked seen, so the next run retries it, and the founder hears the cause", async () => {
     const articles = [article("Deeploy raises €4.5m seed round", "eu", 1, "Deeploy")];
     const d = deps({ articles, model: async () => { throw new Error("503 all models busy"); } });

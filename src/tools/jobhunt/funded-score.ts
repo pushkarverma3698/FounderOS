@@ -48,7 +48,9 @@ export function scoreStartup(input: ScoreInput): Score {
 
   if (where && label) {
     const lead = isLeadSector && isLeadRound ? ", and also fits as a Turicks client lead" : "";
-    return { verdict: "job_target", reason: `${where} and it builds ${label}: a possible employer who can sponsor a visa${lead}.` };
+    // Only the register proves a company can sponsor; a Dutch address does not.
+    const visa = input.isSponsor ? "a possible employer who can sponsor a visa" : "a possible employer, but not found on the visa sponsor register";
+    return { verdict: "job_target", reason: `${where} and it builds ${label}: ${visa}${lead}.` };
   }
   if (isLeadSector && isLeadRound) {
     return { verdict: "client_lead", reason: `${label} company at ${input.round} stage: early enough to need a software partner.` };
