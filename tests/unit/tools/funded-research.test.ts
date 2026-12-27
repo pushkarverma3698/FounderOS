@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { renderBrief } from "../../../src/tools/jobhunt/funded-research-format.js";
 import { researchCompany, draftProblem, type ResearchInput } from "../../../src/tools/jobhunt/funded-research.js";
 import { htmlToPage, type Page } from "../../../src/tools/jobhunt/funded-research-fetch.js";
 import type { ExtractModel } from "../../../src/tools/jobhunt/funded-extract.js";
@@ -6,16 +7,17 @@ import { ARTICLE_HTML, CAREERS_HTML, HOME_HTML } from "../../fixtures/funded-res
 
 const NOW = new Date("2026-12-27T09:20:00Z");
 const INPUT: ResearchInput = { company: "Zentrio", whatItDoes: "Route planning software for bike couriers", verdict: "job_target", articleUrl: "https://news.example/zentrio" };
-const PAGES: Record<string, string> = {
+const PAGES: Record<string, string | "refused"> = {
   "https://news.example/zentrio": ARTICLE_HTML,
   "https://zentrio.example/": HOME_HTML,
   "https://zentrio.example/careers": CAREERS_HTML,
 };
-function fetcher(pages: Record<string, string> = PAGES) {
+function fetcher(pages: Record<string, string | "refused"> = PAGES) {
   const asked: string[] = [];
-  const fetchPage = async (url: string): Promise<Page | null> => {
+  const fetchPage = async (url: string): Promise<Page | null | "refused"> => {
     asked.push(url);
-    return pages[url] === undefined ? null : htmlToPage(url, pages[url]!);
+    if (pages[url] === "refused") return "refused";
+    return pages[url] === undefined ? null : htmlToPage(url, pages[url] as string);
   };
   return { fetchPage, asked };
 }
@@ -111,6 +113,49 @@ describe("researchCompany", () => {
     const brief = await researchCompany({ ...INPUT, verdict: "client_lead" }, { fetchPage: fetcher().fetchPage, model: model(GOOD_CLAIMS, GOOD_DRAFT, calls) }, NOW);
     expect(brief.kind).toBe("client");
     expect(calls[1]).toMatch(/client work/i);
+  });
+});
+
+describe("names, roles and refused pages", () => {
+  const articleFor = (name: string, host: string) => `<p>${name} raised money.</p><a href="https://${host}/">${name}</a>`;
+  it("matches XIOS/3 to a page that writes XIOS3, but only for names of 5+ characters and whole words", async () => {
+    const ok = fetcher({ "https://news.example/zentrio": articleFor("XIOS/3", "xios3.example"), "https://xios3.example/": "<h1>XIOS3</h1><p>Ship software.</p>" });
+    expect((await researchCompany({ ...INPUT, company: "XIOS/3" }, { fetchPage: ok.fetchPage, model: model() }, NOW)).website?.text).toBe("https://xios3.example/");
+    const inside = fetcher({ "https://news.example/zentrio": articleFor("XIOS/3", "xios3.example"), "https://xios3.example/": "<p>We love foxios3x and oxios3.</p>" });
+    expect((await researchCompany({ ...INPUT, company: "XIOS/3" }, { fetchPage: inside.fetchPage, model: model() }, NOW)).website).toBeNull();
+    const short = fetcher({ "https://news.example/zentrio": articleFor("Ki/Me", "kime.example"), "https://kime.example/": "<p>Kime is a name; we also like Kimera.</p>" });
+    expect((await researchCompany({ ...INPUT, company: "Ki/Me" }, { fetchPage: short.fetchPage, model: model() }, NOW)).website).toBeNull();
+  });
+
+  const careersPage = `<h1>Jobs</h1>
+    <a href="/jobs/ml-researcher/">ML Researcher Train speech, vision and language models on our own hardware</a>
+    <a href="/jobs/mobile-engineer-android/">Mobile Engineer Android Build the app that runs on every phone we ship</a>
+    <a href="/jobs/runtime-and-performance-engineer/">Runtime and Performance Engineer Make it fast</a>
+    <a href="/jobs/office-manager/">Office Manager</a>
+    <a href="/jobs/101">Remote (US Timezones) – Full-time (opens in a new tab)</a>
+    <a href="/jobs/102">Backend Engineer – Full-time (opens in a new tab)</a>`;
+  it("lists plain /jobs/ links with a sane title cut from the URL slug, and strips tab and contract junk", async () => {
+    const f = fetcher({ ...PAGES, "https://zentrio.example/careers": careersPage });
+    const titles = (await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).roles.map((r) => r.title);
+    expect(titles).toEqual(["ML Researcher", "Mobile Engineer Android", "Runtime and Performance Engineer", "Backend Engineer"]);
+  });
+
+  it("a refused home page reads 'could not be read', is not complete, and keeps nothing invented", async () => {
+    const f = fetcher({ ...PAGES, "https://zentrio.example/": "refused" });
+    const brief = await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW);
+    expect(brief).toMatchObject({ website: null, unreadable: true, complete: false });
+    const html = renderBrief(brief);
+    expect(html).toContain("could not be read");
+    expect(html).not.toContain("Website: not found");
+  });
+  it("a plain missing site is final 'not found' but a full brief is complete", async () => {
+    const none = fetcher({ "https://news.example/zentrio": `<p>Zentrio raises.</p>` });
+    expect(await researchCompany(INPUT, { fetchPage: none.fetchPage, model: model() }, NOW)).toMatchObject({ website: null, unreadable: false, complete: false });
+    expect(await researchCompany(INPUT, { fetchPage: fetcher().fetchPage, model: model() }, NOW)).toMatchObject({ unreadable: false, complete: true });
+  });
+  it("a model failure is not complete (it may work later)", async () => {
+    const brief = await researchCompany(INPUT, { fetchPage: fetcher().fetchPage, model: async () => { throw new Error("down"); } }, NOW);
+    expect(brief.complete).toBe(false);
   });
 });
 

@@ -2,13 +2,14 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../../../src/infra/telegram-send.js", () => ({ sendMessageTo: vi.fn(async () => undefined), sendToJobsChat: vi.fn(), sendToChat: vi.fn() }));
 
-const { researchRow, runDailyResearch } = await import("../../../src/jobs/funded-research-run.js");
+const { researchRow, runDailyResearch, runFundedWeeklySummary } = await import("../../../src/jobs/funded-research-run.js");
 const { handleFundedCallback } = await import("../../../src/jobs/funded-callbacks.js");
 const { runFundedDigestJob } = await import("../../../src/jobs/funded-digest.js");
 import type { ResearchRunDeps } from "../../../src/jobs/funded-research-run.js";
 import type { ResearchStore } from "../../../src/db/funded-research-queries.js";
 import type { FundedStartupRow } from "../../../src/db/funded-startups-schema.js";
 import type { FundedDigestDeps } from "../../../src/jobs/funded-digest.js";
+import { weeklyCounts, renderWeekly } from "../../../src/tools/jobhunt/funded-research-format.js";
 import { digestKeyboard, parseFundedCallback, renderBrief } from "../../../src/tools/jobhunt/funded-research-format.js";
 import { htmlToPage } from "../../../src/tools/jobhunt/funded-research-fetch.js";
 import { ARTICLE_HTML, CAREERS_HTML, HOME_HTML } from "../../fixtures/funded-research/pages.js";
@@ -20,7 +21,7 @@ const PAGES: Record<string, string> = { "https://news.example/zentrio": ARTICLE_
 function memoryStore(n = 6): ResearchStore & { rows: Map<string, FundedStartupRow>; claims: number } {
   const rows = new Map<string, FundedStartupRow>();
   for (let i = 1; i <= n; i += 1) {
-    rows.set(ID(i), { id: ID(i), company: "Zentrio", company_key: "zentrio", article_url: "https://news.example/zentrio", verdict: "job_target", what_it_does: "Route planning", research: null, research_started_at: null, researched_at: null, outreach_status: null, outreach_at: null } as unknown as FundedStartupRow);
+    rows.set(ID(i), { id: ID(i), company: "Zentrio", company_key: "zentrio", article_url: "https://news.example/zentrio", verdict: "job_target", what_it_does: "Route planning", research: null, research_started_at: null, researched_at: null, research_attempts: 0, research_last_attempt_at: null, sent_at: NOW, outreach_status: null, outreach_at: null } as unknown as FundedStartupRow);
   }
   const s = {
     rows, claims: 0,
@@ -28,10 +29,13 @@ function memoryStore(n = 6): ResearchStore & { rows: Map<string, FundedStartupRo
     async claim(id: string, now: Date) {
       const r = rows.get(id)!;
       if (r.research || r.research_started_at) return false;
-      r.research_started_at = now; s.claims += 1; return true;
+      r.research_started_at = now; r.research_last_attempt_at = now; r.research_attempts += 1; s.claims += 1; return true;
     },
     async save(id: string, brief: unknown, at: Date) { Object.assign(rows.get(id)!, { research: brief, researched_at: at }); },
     async release(id: string) { rows.get(id)!.research_started_at = null; },
+    async retryCandidates(now: Date, limit: number) {
+      return [...rows.values()].filter((r) => !r.research && r.research_attempts >= 1 && r.research_attempts < 3 && now.getTime() - r.research_last_attempt_at!.getTime() >= 20 * 3_600_000).slice(0, limit).map((r) => r.id);
+    },
     async setOutreach(id: string, status: "sent" | "skipped" | "replied", at: Date) { const r = rows.get(id); if (!r) return false; Object.assign(r, { outreach_status: status, outreach_at: at }); return true; },
   };
   return s;
@@ -100,6 +104,70 @@ describe("runDailyResearch", () => {
   });
 });
 
+describe("an incomplete brief is sent but not stored as final", () => {
+  const down = (store = memoryStore()) => deps(store, { model: async () => { throw new Error("chain down"); } });
+  it("the first tap gets the brief, nothing is stored, the claim is released, and the next tap researches again", async () => {
+    const d = down();
+    const first = await researchRow(ID(1), d);
+    expect(first).toMatchObject({ status: "done", brief: { complete: false } });
+    expect(d.store.rows.get(ID(1))!.research).toBeNull();
+    expect(d.store.rows.get(ID(1))!.research_started_at).toBeNull();
+    expect((await researchRow(ID(1), d)).status).toBe("done");
+    expect(d.store.claims).toBe(2);
+  });
+  it("daily: fresh rows take the slots first; retries only fill what is left and stop after 3 attempts", async () => {
+    const store = memoryStore();
+    const d = down(store);
+    for (const id of [ID(1), ID(2)]) { Object.assign(store.rows.get(id)!, { research_attempts: 1, research_last_attempt_at: new Date(NOW.getTime() - 25 * 3_600_000) }); }
+    Object.assign(store.rows.get(ID(3))!, { research_attempts: 3, research_last_attempt_at: new Date(NOW.getTime() - 99 * 3_600_000) });
+    Object.assign(store.rows.get(ID(4))!, { research_attempts: 1, research_last_attempt_at: new Date(NOW.getTime() - 2 * 3_600_000) });
+    const tried: string[] = [];
+    const spy = store.claim.bind(store);
+    store.claim = async (id, now) => { tried.push(id); return spy(id, now); };
+    await runDailyResearch([ID(5), ID(6)], d, async () => undefined);
+    expect(tried).toEqual([ID(5), ID(6), ID(1)]); // 2 fresh, then one retry; ID(2) waits for tomorrow, ID(3) is out of attempts, ID(4) tried too recently
+    tried.length = 0;
+    await runDailyResearch([], d, async () => undefined);
+    expect(tried).toEqual([ID(2)]); // ID(1) was tried a moment ago, ID(3) is out of attempts, ID(4) too recent
+  });
+  it("a retry that is still empty sends nothing again; a first empty attempt is sent", async () => {
+    const store = memoryStore();
+    const d = deps(store, { fetchPage: async () => "refused" });
+    Object.assign(store.rows.get(ID(1))!, { research_attempts: 1, research_last_attempt_at: new Date(NOW.getTime() - 25 * 3_600_000) });
+    const sent: string[] = [];
+    await runDailyResearch([ID(2)], d, async (h) => { sent.push(h); });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("could not be read");
+    await runDailyResearch([], d, async (h) => { sent.push(h); });
+    expect(store.rows.get(ID(1))!.research_attempts).toBe(2); // the retry ran
+    expect(sent).toHaveLength(1); // and said nothing
+  });
+});
+
+describe("the Monday summary", () => {
+  const day = (n: number) => new Date(NOW.getTime() - n * 24 * 3_600_000);
+  const rows = [
+    { announced_at: day(1), research: { complete: true }, outreach_status: "sent" }, { announced_at: day(2), research: { complete: true }, outreach_status: "replied" },
+    { announced_at: day(3), research: { complete: true }, outreach_status: "skipped" }, { announced_at: day(3), research: null, outreach_status: null },
+    { announced_at: day(20), research: { complete: true }, outreach_status: "replied" },
+  ] as unknown as FundedStartupRow[];
+  it("counts the last 7 days; a reply counts as sent, so replied never exceeds sent", () => {
+    expect(weeklyCounts(rows, NOW)).toEqual({ found: 4, researched: 3, sent: 2, replied: 1, skipped: 1 });
+  });
+  it("says what the numbers come from, and says so when no tap was recorded", () => {
+    expect(renderWeekly({ found: 4, researched: 3, sent: 2, replied: 1, skipped: 1 })).toContain("Found 4");
+    const none = renderWeekly({ found: 4, researched: 3, sent: 0, replied: 0, skipped: 0 });
+    expect(none).toMatch(/no taps recorded/i);
+    expect(none).not.toMatch(/Sent 0/);
+  });
+  it("goes to the founder's own chat only, and a failure is swallowed", async () => {
+    const send = vi.fn(async () => undefined);
+    await runFundedWeeklySummary({ now: () => NOW, rowsSince: async () => rows, send });
+    expect(send).toHaveBeenCalledTimes(1);
+    await expect(runFundedWeeklySummary({ now: () => NOW, rowsSince: async () => { throw new Error("db"); }, send })).resolves.toBeUndefined();
+  });
+});
+
 describe("the digest job and research", () => {
   const baseDeps = (over: Partial<FundedDigestDeps>): FundedDigestDeps => ({
     now: () => NOW, readFeeds: async () => ({ articles: [], failures: [] }), model: async () => ({ content: "{}" }), isSponsor: () => false, send: async () => undefined,
@@ -156,17 +224,44 @@ describe("handleFundedCallback", () => {
     const c = cbDeps();
     const a = ctx(`fr:r:${ID(1)}`);
     await handleFundedCallback(a as never, "42", c);
-    expect(a.reply).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(a.reply).toHaveBeenCalledTimes(1));
     expect(String(a.reply.mock.calls[0]![0])).toContain("Zentrio");
     const calls = c.d.modelCalls;
-    await handleFundedCallback(ctx(`fr:r:${ID(1)}`) as never, "42", c);
+    const again = ctx(`fr:r:${ID(1)}`);
+    await handleFundedCallback(again as never, "42", c);
+    await vi.waitFor(() => expect(again.reply).toHaveBeenCalledTimes(1));
     expect(c.d.modelCalls).toBe(calls);
+  });
+
+  it("a Research tap does not block the bot: the handler resolves while research is still running, then the brief arrives", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const d = deps(memoryStore(), { fetchPage: async (u) => { await gate; return htmlToPage(u, PAGES[u] ?? "<p></p>"); } });
+    const x = ctx(`fr:r:${ID(1)}`);
+    expect(await handleFundedCallback(x as never, "42", cbDeps(d))).toBe(true);
+    expect(x.answerCallbackQuery).toHaveBeenCalledTimes(1);
+    expect(x.reply).not.toHaveBeenCalled();
+    release();
+    await vi.waitFor(() => expect(x.reply).toHaveBeenCalledTimes(1));
+  });
+  it("a failure in the detached work is reported to him, not left unhandled", async () => {
+    const x = ctx(`fr:r:${ID(1)}`);
+    x.reply.mockRejectedValueOnce(new Error("telegram 400")).mockResolvedValue(undefined);
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    await handleFundedCallback(x as never, "42", cbDeps());
+    await vi.waitFor(() => expect(x.reply).toHaveBeenCalledTimes(2));
+    expect(String(x.reply.mock.calls[1]![0])).toMatch(/failed/i);
+    await new Promise((r) => setTimeout(r, 20));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 
   it("two simultaneous taps research once", async () => {
     const c = cbDeps();
     const [a, b] = [ctx(`fr:r:${ID(2)}`), ctx(`fr:r:${ID(2)}`)];
     await Promise.all([handleFundedCallback(a as never, "42", c), handleFundedCallback(b as never, "42", c)]);
+    await vi.waitFor(() => expect(a.reply.mock.calls.length + b.reply.mock.calls.length).toBe(2));
     expect(c.d.store.claims).toBe(1);
     expect([a, b].map((x) => String(x.reply.mock.calls[0]![0])).some((t) => t.startsWith("Already researching"))).toBe(true);
   });

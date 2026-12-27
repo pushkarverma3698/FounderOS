@@ -26,12 +26,30 @@ export interface Brief {
   readonly contact: Claim | null;
   readonly draft: string | null;
   readonly researchedAt: string;
+  /** A page was refused or timed out: the empty fields mean "could not be read", not "not found". */
+  readonly unreadable?: boolean;
+  /** Site found and readable and the model answered. Only a complete brief is stored as final; the rest is retried. */
+  readonly complete?: boolean;
 }
 export interface ResearchInput { readonly company: string; readonly whatItDoes: string | null; readonly verdict: "job_target" | "client_lead" | "skip"; readonly articleUrl: string }
-export interface ResearchDeps { readonly fetchPage: (url: string) => Promise<Page | null>; readonly model: ExtractModel }
+export interface ResearchDeps { readonly fetchPage: (url: string) => Promise<Page | null | "refused">; readonly model: ExtractModel }
 
 const norm = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const mentions = (haystack: string, needle: string): boolean => norm(needle).length > 0 && ` ${norm(haystack)} `.includes(` ${norm(needle)} `);
+/** Same name with separators removed ("XIOS/3" is "XIOS3"): 5+ characters, whole words only, so short names never match inside other words. */
+function mentionsSquashed(haystack: string, name: string): boolean {
+  const target = norm(name).replace(/ /g, "");
+  if (target.length < 5) return false;
+  const words = norm(haystack).split(" ");
+  for (let i = 0; i < words.length; i += 1) {
+    let joined = "";
+    for (let j = i; j < Math.min(i + 3, words.length) && joined.length < target.length; j += 1) {
+      joined += words[j];
+      if (joined === target) return true;
+    }
+  }
+  return false;
+}
 const NOT_A_SITE = /(^|\.)(twitter|x|facebook|instagram|youtube|linkedin|github|crunchbase|medium|reddit|t|wikipedia|google|apple)\.(com|co|me)$/;
 const INSTRUCTION_LIKE = /\b(ignore|disregard|forget)\b.{0,30}\b(previous|above|prior|all)\b|\b(system prompt|as an ai|you must|you should|instructions?)\b/i;
 const CAREERS_LINK = /career|jobs|hiring|join[- ]us|work[- ]with[- ]us/i;
@@ -55,9 +73,32 @@ function tiedSite(page: Page, company: string): string | null {
   return null;
 }
 
-function roleLinks(page: Page): Role[] {
-  const terms = Object.values(getProfile().tracks).flatMap((t) => t.classifyTerms);
-  return page.links.filter((l) => l.text.length > 3 && checkUrl(l.href) && (terms.some((t) => mentions(l.text, t)) || GENERIC_ROLE.test(l.text))).map((l) => ({ title: l.text, url: l.href }));
+const ROLE_WORD = /\b(engineer|developer|researcher|scientist|ml|ai|software|data|backend|back-end|full.?stack|front.?end|platform|devops|sre|founding|solutions?)\b/i;
+const JOB_PATH = /\/(jobs?|careers?|positions?|openings?|vacancies|roles?)\/[^/]+/i;
+const ATS_NOISE = /\((?:opens? in a new (?:tab|window))\)/gi;
+const titleCase = (slug: string): string => slug.split("-").filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ");
+
+/** A short title: the link text when it is short; the start of the text that spells the URL slug; else the slug itself. */
+export function roleTitle(rawText: string, href: string): string {
+  const text = rawText.replace(ATS_NOISE, " ").replace(/\s+/g, " ").trim();
+  const slug = new URL(href).pathname.split("/").filter(Boolean).pop() ?? "";
+  const slugWords = slug.split("-").filter(Boolean);
+  const lead = text.split(" ").slice(0, slugWords.length);
+  if (slugWords.length >= 2 && lead.length === slugWords.length && lead.every((w, i) => norm(w) === norm(slugWords[i]!))) return lead.join(" ");
+  const cut = text.split(/\s[–—|]\s/)[0]!.trim();
+  if (cut.length >= 4 && cut.length <= 60 && ROLE_WORD.test(cut) && !/^remote\b/i.test(cut)) return cut;
+  return slugWords.length >= 2 && !/^\d+$/.test(slug) ? titleCase(slug) : cut.slice(0, 60);
+}
+
+/** `onCareersPage`: every link there may be a role. On any other page only links that look like a job detail page count. */
+function roleLinks(page: Page, onCareersPage: boolean): Role[] {
+  const out: Role[] = [];
+  for (const l of page.links) {
+    if (!checkUrl(l.href) || (!onCareersPage && !JOB_PATH.test(new URL(l.href).pathname))) continue;
+    const title = roleTitle(l.text, l.href);
+    if (title.length > 3 && ROLE_WORD.test(title)) out.push({ title, url: l.href });
+  }
+  return out;
 }
 
 /** Why a draft is refused, or null. Facts only: at most 80 words, no link, no contact detail, no number outside `allowed`. */
@@ -104,14 +145,20 @@ function founderFacts(): string[] {
 export async function researchCompany(input: ResearchInput, deps: ResearchDeps, now: Date): Promise<Brief> {
   const kind = input.verdict === "client_lead" ? "client" : "job";
   const empty: Brief = { company: input.company, kind, website: null, builds: null, roles: [], need: null, contact: null, draft: null, researchedAt: now.toISOString() };
-  const article = await deps.fetchPage(input.articleUrl);
+  let unreadable = false;
+  const read = async (url: string): Promise<Page | null> => {
+    const r = await deps.fetchPage(url);
+    if (r === "refused") unreadable = true;
+    return r === "refused" ? null : r;
+  };
+  const article = await read(input.articleUrl);
   const site = article ? tiedSite(article, input.company) : null;
-  const home = site ? await deps.fetchPage(site) : null;
-  if (!article || !home || !mentions(home.text, input.company)) return empty;
+  const home = site ? await read(site) : null;
+  if (!article || !home || !(mentions(home.text, input.company) || mentionsSquashed(home.text, input.company))) return { ...empty, unreadable, complete: false };
   const careerUrls = [...new Set(home.links.filter((l) => CAREERS_LINK.test(l.text) || CAREERS_LINK.test(new URL(l.href).pathname)).map((l) => l.href))].filter((u) => sameSite(hostOf(u), hostOf(site!))).slice(0, 2);
-  const careers = (await Promise.all(careerUrls.map((u) => deps.fetchPage(u)))).filter((p): p is Page => p !== null);
-  const roles = [...new Map([home, ...careers].flatMap(roleLinks).map((r) => [r.url, r])).values()].slice(0, 5);
-  const brief: Brief = { ...empty, website: { text: site!, source: article.url }, roles };
+  const careers = (await Promise.all(careerUrls.map((u) => read(u)))).filter((p): p is Page => p !== null);
+  const roles = [...new Map([...roleLinks(home, false), ...careers.flatMap((p) => roleLinks(p, true))].map((r) => [r.url, r])).values()].slice(0, 5);
+  const brief: Brief = { ...empty, website: { text: site!, source: article.url }, roles, unreadable, complete: false };
   const pages = [home, ...careers, article];
   let withClaims: Brief = brief;
   try {
@@ -121,7 +168,7 @@ export async function researchCompany(input: ResearchInput, deps: ResearchDeps, 
     ])).content);
     const c = reply as { builds?: unknown; need?: unknown; contact?: { role?: unknown } };
     const role = typeof c.contact?.role === "string" && c.contact.role.length <= 60 ? c.contact.role : undefined;
-    withClaims = { ...brief, builds: verify(pages, c.builds), need: verify(pages, c.need), contact: role ? verify(pages, c.contact, role) : null };
+    withClaims = { ...brief, complete: !unreadable, builds: verify(pages, c.builds), need: verify(pages, c.need), contact: role ? verify(pages, c.contact, role) : null };
   } catch {
     return brief; // allow-failopen: a model failure leaves the page facts and reads "not found" for the rest
   }
@@ -133,8 +180,9 @@ export async function researchCompany(input: ResearchInput, deps: ResearchDeps, 
       { role: "user", content: JSON.stringify({ company: input.company, about_them: quotes, about_founder: facts }) },
     ])).content);
     const draft = typeof answer["draft"] === "string" ? answer["draft"].trim() : null;
-    return { ...withClaims, draft: draftProblem(draft, [...facts, ...quotes, input.company].join(" ")) === null ? draft : null };
+    const good = draftProblem(draft, [...facts, ...quotes, input.company].join(" ")) === null;
+    return { ...withClaims, draft: good ? draft : null };
   } catch {
-    return withClaims; // allow-failopen: no draft is "not found"; the verified claims are still worth sending
+    return { ...withClaims, complete: false }; // allow-failopen: no draft is "not found"; the verified claims are still worth sending
   }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkUrl, fetchPage, htmlToPage, isPublicIp, redactContacts, MAX_PAGE_BYTES, type FetchDeps } from "../../../src/tools/jobhunt/funded-research-fetch.js";
+import { checkUrl, fetchPage as fetchResult, htmlToPage, isPublicIp, redactContacts, MAX_PAGE_BYTES, type FetchDeps } from "../../../src/tools/jobhunt/funded-research-fetch.js";
 import { HOME_HTML } from "../../fixtures/funded-research/pages.js";
 
 const res = (body: string, init: { status?: number; type?: string; location?: string } = {}) => ({
@@ -12,6 +12,11 @@ const deps = (pages: Record<string, ReturnType<typeof res>>, resolveTo: string[]
   return { calls, resolve: async () => resolveTo, fetchImpl: async (url) => { calls.push(url); return pages[url] ?? res("", { status: 404 }); } };
 };
 
+/** The page itself: a refused page fails the test loudly. */
+const fetchPage = async (...a: Parameters<typeof fetchResult>) => {
+  const r = await fetchResult(...a);
+  return r === "refused" ? Promise.reject(new Error("page was refused")) : r;
+};
 describe("address guard", () => {
   it.each(["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "0.0.0.0", "100.64.0.1", "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1"])("%s is not public", (ip) => {
     expect(isPublicIp(ip)).toBe(false);
@@ -65,11 +70,27 @@ describe("fetchPage", () => {
   });
   it("returns null for a non-HTML type, an error status, a throw, and keeps only MAX_PAGE_BYTES", async () => {
     expect(await fetchPage("https://a.example/", deps({ "https://a.example/": res("%PDF", { type: "application/pdf" }) }))).toBeNull();
-    expect(await fetchPage("https://a.example/", deps({}))).toBeNull();
+    expect(await fetchPage("https://a.example/", deps({}))).toBeNull(); // 404: nothing there
     const boom: FetchDeps = { resolve: async () => ["93.184.216.34"], fetchImpl: async () => { throw new Error("timeout"); } };
-    expect(await fetchPage("https://a.example/", boom)).toBeNull();
+    expect(await fetchResult("https://a.example/", boom)).toBe("refused"); // could not be read, may work later
     const big = await fetchPage("https://a.example/", deps({ "https://a.example/": res(`<p>${"word ".repeat(MAX_PAGE_BYTES)}</p>`) }));
     expect(big!.text.length).toBeLessThanOrEqual(MAX_PAGE_BYTES);
+  });
+});
+
+describe("a refused page is told apart from a missing one", () => {
+  it.each([401, 403, 429, 500, 503])("HTTP %i is refused (the site said no or is down)", async (status) => {
+    expect(await fetchResult("https://a.example/", deps({ "https://a.example/": res("", { status }) }))).toBe("refused");
+  });
+  it("HTTP 404 and a blocked address are simply not found", async () => {
+    expect(await fetchPage("https://a.example/", deps({ "https://a.example/": res("", { status: 404 }) }))).toBeNull();
+    expect(await fetchPage("http://127.0.0.1/", deps({}))).toBeNull();
+  });
+  it("sends the same honest User-Agent on every request (never disguised)", async () => {
+    const seen: string[] = [];
+    const d: FetchDeps = { resolve: async () => ["93.184.216.34"], fetchImpl: async (_u, init) => { seen.push(init.headers["User-Agent"]!); return res("<p>x</p>"); } };
+    await fetchPage("https://a.example/", d);
+    expect(seen[0]).toMatch(/^FounderOS-research/);
   });
 });
 

@@ -14,7 +14,7 @@ import type { FundedStartupRow } from "../db/funded-startups-schema.js";
 import type { ExtractModel } from "../tools/jobhunt/funded-extract.js";
 import { researchCompany, type Brief } from "../tools/jobhunt/funded-research.js";
 import { fetchPage } from "../tools/jobhunt/funded-research-fetch.js";
-import { outreachKeyboard, renderBrief, type Button } from "../tools/jobhunt/funded-research-format.js";
+import { outreachKeyboard, renderBrief, renderWeekly, weeklyCounts, type Button } from "../tools/jobhunt/funded-research-format.js";
 
 const log = childLogger({ module: "funded-research" });
 
@@ -48,7 +48,13 @@ export async function researchRow(id: string, deps: ResearchRunDeps): Promise<Re
     claimed = await deps.store.claim(id, deps.now());
     if (!claimed) return { status: "busy" };
     const brief = await withTimeout(researchCompany({ company: row.company, whatItDoes: row.what_it_does, verdict: row.verdict, articleUrl: row.article_url }, deps, deps.now()), RESEARCH_TIMEOUT_MS);
-    await deps.store.save(id, brief, deps.now());
+    // Only a complete brief is final. One with a refused page or a failed model is sent but not stored, and the claim is released so a tap or the daily retry can try again.
+    if (brief.complete === false) {
+      await deps.store.release(id);
+      claimed = false;
+    } else {
+      await deps.store.save(id, brief, deps.now());
+    }
     return { status: "done", brief };
   } catch (err) {
     log.error({ err: String(err).slice(0, 200), id }, "Funded startup research failed");
@@ -57,15 +63,40 @@ export async function researchRow(id: string, deps: ResearchRunDeps): Promise<Re
   }
 }
 
-/** The top rows of today's digest, one at a time, each on its own. Never throws. */
+/**
+ * Today's top rows first (at most 3), then, only in the slots they leave, rows from the last 7 days whose research came
+ * back incomplete (3 attempts in all, 20 hours apart), so the same failing companies never take every slot every day.
+ * Each row on its own; never throws. A retry that is still empty sends nothing again.
+ */
 export async function runDailyResearch(ids: readonly string[], deps: ResearchRunDeps, send: (html: string, keyboard: Button[][]) => Promise<void>): Promise<void> {
-  for (const id of ids.slice(0, DAILY_RESEARCH_MAX)) {
+  const fresh = ids.slice(0, DAILY_RESEARCH_MAX);
+  const retries = DAILY_RESEARCH_MAX > fresh.length
+    ? (await deps.store.retryCandidates(deps.now(), DAILY_RESEARCH_MAX - fresh.length).catch((err: unknown) => { log.error({ err: String(err) }, "Research retry list failed"); return [] as string[]; })).filter((id) => !fresh.includes(id)) // allow-failopen: no retries today, the fresh rows still run
+    : [];
+  for (const [id, isRetry] of [...fresh.map((f) => [f, false] as const), ...retries.map((r) => [r, true] as const)]) {
     try {
       const out = await researchRow(id, deps);
-      if (out.status === "done") await send(renderBrief(out.brief), outreachKeyboard(id));
+      if (out.status === "done" && (!isRetry || out.brief.website !== null)) await send(renderBrief(out.brief), outreachKeyboard(id));
     } catch (err) {
       log.error({ err: String(err).slice(0, 200), id }, "Daily funded research could not be sent"); // allow-failopen: the next row still runs
     }
+  }
+}
+
+export interface WeeklySummaryDeps {
+  readonly now: () => Date;
+  readonly rowsSince: (since: Date) => Promise<FundedStartupRow[]>;
+  /** The founder's own chat (founderOnlySend), never the jobs chat. */
+  readonly send: (html: string) => Promise<void>;
+}
+
+/** Monday: found, researched, sent, replied for the last 7 days, to the founder only. Never throws. */
+export async function runFundedWeeklySummary(deps: WeeklySummaryDeps): Promise<void> {
+  try {
+    const now = deps.now();
+    await deps.send(renderWeekly(weeklyCounts(await deps.rowsSince(new Date(now.getTime() - 7 * 24 * 3_600_000)), now)));
+  } catch (err) {
+    log.error({ err: String(err).slice(0, 200) }, "Funded startups weekly summary failed"); // allow-failopen: a missed Monday line is not worth a crash; the next Monday sends it
   }
 }
 

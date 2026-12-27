@@ -32,20 +32,21 @@ export function outreachKeyboard(id: string): Button[][] {
   return [[{ text: "Sent", callback_data: `fr:s:${id}` }, { text: "Skipped", callback_data: `fr:k:${id}` }, { text: "Replied", callback_data: `fr:p:${id}` }]];
 }
 
-const NOT_FOUND = "not found";
-const claimLine = (label: string, c: Claim | null, show: (c: Claim) => string): string =>
-  `${label}: ${c ? `${show(c)} (${link("source", c.source)})` : NOT_FOUND}`;
+const claimLine = (label: string, c: Claim | null, show: (c: Claim) => string, miss: string): string =>
+  `${label}: ${c ? `${show(c)} (${link("source", c.source)})` : miss}`;
 
 export function renderBrief(brief: Brief): string {
+  // A refused or timed-out page says so: the site may answer next time, which is different from "not found".
+  const NOT_FOUND = brief.unreadable ? "could not be read (the site refused or timed out; a later tap retries)" : "not found";
   const rolesWith = (n: number): string => (brief.roles.length ? brief.roles.slice(0, n).map((r) => `\n- ${link(r.title, r.url)}`).join("") + (brief.roles.length > n ? `\n(${brief.roles.length - n} more on the careers page)` : "") : ` ${NOT_FOUND}`);
   const build = (roleCount: number, keep: number): string => {
     const blocks = [
       `<b>${esc(brief.company)}</b>, researched`,
-      claimLine("Website", brief.website, (c) => esc(c.text)),
-      claimLine("Builds", brief.builds, (c) => `"${esc(c.text)}"`),
+      claimLine("Website", brief.website, (c) => esc(c.text), NOT_FOUND),
+      claimLine("Builds", brief.builds, (c) => `"${esc(c.text)}"`, NOT_FOUND),
       `Open roles that fit:${rolesWith(roleCount)}`,
-      claimLine("Likely need", brief.need, (c) => `"${esc(c.text)}"`),
-      claimLine("Right person's role", brief.contact, (c) => esc(c.text)),
+      claimLine("Likely need", brief.need, (c) => `"${esc(c.text)}"`, NOT_FOUND),
+      claimLine("Right person's role", brief.contact, (c) => esc(c.text), NOT_FOUND),
       brief.draft ? `Draft (${brief.kind === "job" ? "job" : "client work"}):\n<blockquote>${esc(brief.draft)}</blockquote>` : `Draft: ${NOT_FOUND}`,
       "Nothing was sent. Tap what you did with it.",
     ];
@@ -58,4 +59,21 @@ export function renderBrief(brief: Brief): string {
     if (text.length <= limit) return text;
   }
   return build(0, 3);
+}
+
+const WEEK_MS = 7 * 24 * 3_600_000;
+export interface WeeklyCounts { readonly found: number; readonly researched: number; readonly sent: number; readonly replied: number; readonly skipped: number }
+
+/** Funding rounds announced in the last 7 days. A reply implies a send, so replied never exceeds sent. */
+export function weeklyCounts(rows: readonly { readonly announced_at: Date; readonly research: unknown; readonly outreach_status: string | null }[], now: Date): WeeklyCounts {
+  const week = rows.filter((r) => now.getTime() - r.announced_at.getTime() <= WEEK_MS);
+  const status = (s: string): number => week.filter((r) => r.outreach_status === s).length;
+  return { found: week.length, researched: week.filter((r) => r.research).length, sent: status("sent") + status("replied"), replied: status("replied"), skipped: status("skipped") };
+}
+
+/** Sent and replied come only from his taps, so with no tap recorded the message says that instead of printing 0 as a fact. */
+export function renderWeekly(c: WeeklyCounts): string {
+  const head = `<b>Funded startups, last 7 days</b>\nFound ${c.found}, researched ${c.researched}`;
+  if (c.sent === 0 && c.replied === 0) return `${head}.\nSent and replied: no taps recorded. They count only what you tap on a research message${c.skipped ? ` (skipped: ${c.skipped})` : ""}.`;
+  return `${head}, sent ${c.sent}, replied ${c.replied}${c.skipped ? `, skipped ${c.skipped}` : ""}.\nSent and replied are your own taps.`;
 }

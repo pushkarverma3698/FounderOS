@@ -146,8 +146,11 @@ async function publicHost(u: URL, deps: FetchDeps): Promise<boolean> {
   return addresses.length > 0 && addresses.every(isPublicIp);
 }
 
-/** One page, or null for anything that is not a plain public HTML page. Never throws. */
-export async function fetchPage(rawUrl: string, deps: FetchDeps = realFetchDeps): Promise<Page | null> {
+/** "refused": the site said no (401, 403, 429, 5xx) or did not answer. It may work later, so it is not the same as null. */
+export type PageResult = Page | null | "refused";
+
+/** One page; null for anything that is not a plain public HTML page; "refused" when it could not be read right now. Never throws. */
+export async function fetchPage(rawUrl: string, deps: FetchDeps = realFetchDeps): Promise<PageResult> {
   try {
     let url = rawUrl;
     for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
@@ -160,11 +163,12 @@ export async function fetchPage(rawUrl: string, deps: FetchDeps = realFetchDeps)
         url = new URL(next, u).href;
         continue;
       }
+      if ([401, 403, 429].includes(res.status) || res.status >= 500) return "refused";
       if (res.status !== 200 || !/^(text\/html|application\/xhtml)/i.test(res.headers.get("content-type") ?? "")) return null;
       return htmlToPage(u.href, (await res.text()).slice(0, MAX_PAGE_BYTES * 2));
     }
     return null;
   } catch {
-    return null; // allow-failopen: any fetch failure reads as "not found" for that page
+    return "refused"; // allow-failopen: a timeout or network error means "could not be read", retried later
   }
 }
