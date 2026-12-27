@@ -84,6 +84,16 @@ role can read and write `brain.brain_memories` and nothing else, so the limit is
 enforced by the database as well as by the hub. `src/mcp/turicks-brain.ts` is the
 same hub in brain scope, kept for configs that still start it.
 
+## Optional tools in scope `all`
+
+`linkedin_funnel` and `funded_startups_list` are always on in scope `all`. The first reads
+`/opt/founderos-data/linkedin-growth/snapshot/latest.json` (`FOUNDEROS_DATA_ROOT` moves the root,
+`LINKEDIN_SNAPSHOT_DIR` the folder); the second reads the `agents.funded_startups` table.
+The `jobhunt_*` tools are off unless the hub's environment, `/opt/founderos/.env`, has
+`JOBHUNT_MCP_TOOLS=1` (`src/mcp/jobhunt-tools.ts`); nothing in the repo sets it, so a session sees
+none until it is added there. `wait_for_code` likewise needs `CODE_RELAY_ENABLED=1`. Restart the
+hub (a new SSH session, or `systemctl restart founderos-hub-http`) after changing it.
+
 ## Giving a colleague access
 
 They need exactly two things — nothing FounderOS-specific to install:
