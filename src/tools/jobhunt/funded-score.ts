@@ -6,6 +6,8 @@
  */
 
 import type { FundedVerdict } from "../../db/funded-startups-schema.js";
+import type { ExtractedRound } from "./funded-extract.js";
+import { normaliseCompanyName } from "./sponsor-match.js";
 
 /** Two rounds of one company announced within this many days are the same round unless they clearly differ. */
 export const DEDUPE_WINDOW_DAYS = 60;
@@ -82,6 +84,43 @@ export function isSameRound(a: RoundIdentity, b: RoundIdentity, windowDays: numb
     return Math.abs(a.amountMillions - b.amountMillions) <= Math.max(a.amountMillions, b.amountMillions) * SAME_AMOUNT_TOLERANCE;
   }
   return true;
+}
+
+/** The identity used to find one company again: its normalised name, or the lowercased name when that is empty. */
+export function companyKeyOf(company: string): string {
+  return normaliseCompanyName(company) || company.toLowerCase().trim();
+}
+
+export function identityOfRound(r: ExtractedRound): RoundIdentity {
+  return { companyKey: companyKeyOf(r.company), round: r.round, amountMillions: r.amountMillions, currency: r.currency, announcedAt: r.announcedAt };
+}
+
+/**
+ * Fold same-round articles of ONE run into one record. The first article stays the record's link (the caller
+ * puts direct publisher links first); fields it lacks (round, amount, country, sector, blurb) are filled from
+ * the later articles, so a headline without the round name does not hide "seed" from the scoring.
+ */
+export function mergeDuplicateRounds(rounds: readonly ExtractedRound[]): ExtractedRound[] {
+  const out: ExtractedRound[] = [];
+  for (const r of rounds) {
+    const at = out.findIndex((m) => isSameRound(identityOfRound(m), identityOfRound(r)));
+    if (at < 0) {
+      out.push(r);
+      continue;
+    }
+    const m = out[at]!;
+    const takeAmount = m.amountMillions === null && r.amountMillions !== null;
+    out[at] = {
+      ...m,
+      round: m.round ?? r.round,
+      amountMillions: takeAmount ? r.amountMillions : m.amountMillions,
+      currency: takeAmount ? r.currency : m.currency,
+      country: m.country ?? r.country,
+      whatItDoes: m.whatItDoes ?? r.whatItDoes,
+      sector: m.sector ?? r.sector,
+    };
+  }
+  return out;
 }
 
 export function isDuplicateRound(candidate: RoundIdentity, existing: readonly RoundIdentity[]): boolean {

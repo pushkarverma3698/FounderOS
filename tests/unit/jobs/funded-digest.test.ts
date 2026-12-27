@@ -72,6 +72,14 @@ describe("runFundedDigest", () => {
     expect(d.store.seen.size).toBe(3);
   });
 
+  it("a headline that omits the round does not hide it: the other site's round name reaches the scoring", async () => {
+    const articles = [article("Deeploy raises €4.5m to give cloud AI less work", "eu", 1, "Deeploy"), article("Deeploy raises €4.5M seed", "canals", 2, "Deeploy")];
+    const d = deps({ articles, model: async () => ({ content: JSON.stringify({ items: [item({ id: 1, ...DEEPLOY, round: "seed", country: null }), item({ id: 2, ...DEEPLOY, round: "seed", country: null })] }) }) });
+    await runFundedDigest(d);
+    expect(d.store.rows).toHaveLength(1);
+    expect(d.store.rows[0]).toMatchObject({ round: "seed", verdict: "client_lead", article_url: "https://eu.example/1" });
+  });
+
   it("never sends a row twice, and a day with nothing new sends one line", async () => {
     const articles = [article("Deeploy raises €4.5m seed round", "eu", 1, "Deeploy")];
     const d = deps({ articles, model: async () => ({ content: JSON.stringify({ items: [item({ id: 1, ...DEEPLOY })] }) }) });

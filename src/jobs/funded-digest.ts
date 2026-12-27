@@ -20,8 +20,8 @@ import type { FundedStartupRow, NewFundedStartup } from "../db/funded-startups-s
 import { extractAll, type ArticleOutcome, type ExtractModel } from "../tools/jobhunt/funded-extract.js";
 import { readAllFeeds, selectCandidates, type FeedArticle, type FeedFailure } from "../tools/jobhunt/funded-feeds.js";
 import { emptyDigestLine, failureLine, renderDigest, DIGEST_MAX_ROWS, type DigestRow } from "../tools/jobhunt/funded-digest-format.js";
-import { INSIGHT_DAYS, DEDUPE_WINDOW_DAYS, insightLine, isDuplicateRound, scoreStartup, type RoundIdentity } from "../tools/jobhunt/funded-score.js";
-import { matchSponsor, normaliseCompanyName } from "../tools/jobhunt/sponsor-match.js";
+import { INSIGHT_DAYS, DEDUPE_WINDOW_DAYS, companyKeyOf, identityOfRound, insightLine, isDuplicateRound, mergeDuplicateRounds, scoreStartup, type RoundIdentity } from "../tools/jobhunt/funded-score.js";
+import { matchSponsor } from "../tools/jobhunt/sponsor-match.js";
 import { getSponsorIndex } from "../tools/jobhunt/sponsor-registry.js";
 
 const log = childLogger({ module: "funded-digest" });
@@ -46,8 +46,6 @@ export interface FundedDigestResult {
   readonly sentRows: number;
   readonly newRows: number;
 }
-
-const keyOf = (company: string): string => normaliseCompanyName(company) || company.toLowerCase().trim();
 
 function identityOf(row: FundedStartupRow): RoundIdentity {
   return { companyKey: row.company_key, round: row.round, amountMillions: numberOrNull(row.amount_millions), currency: row.currency, announcedAt: row.announced_at };
@@ -75,31 +73,24 @@ export function rankRows(rows: readonly FundedStartupRow[]): FundedStartupRow[] 
 /** Store the new rounds from one run. Returns how many rows were inserted and which articles are now handled. */
 async function storeOutcomes(deps: FundedDigestDeps, outcomes: readonly ArticleOutcome[], now: Date): Promise<{ inserted: number; seen: SeenEntry[] }> {
   const startups = outcomes.filter((o): o is Extract<ArticleOutcome, { status: "startup" }> => o.status === "startup");
-  const keys = [...new Set(startups.map((o) => keyOf(o.round.company)))];
+  const rounds = mergeDuplicateRounds(startups.map((o) => o.round));
+  const keys = [...new Set(rounds.map((r) => companyKeyOf(r.company)))];
   const known = (await deps.store.recentRounds(keys, new Date(now.getTime() - 2 * DEDUPE_WINDOW_DAYS * DAY_MS))).map(identityOf);
-  const seen: SeenEntry[] = [];
   let inserted = 0;
-  for (const o of outcomes) {
-    if (o.status === "unhandled") continue;
-    const entry = { key: o.article.key, title: o.article.title };
-    if (o.status !== "startup") {
-      seen.push({ ...entry, outcome: o.status });
-      continue;
-    }
-    const r = o.round;
-    const identity: RoundIdentity = { companyKey: keyOf(r.company), round: r.round, amountMillions: r.amountMillions, currency: r.currency, announcedAt: r.announcedAt };
-    if (!isDuplicateRound(identity, known)) {
-      const score = scoreStartup({ country: r.country, sector: r.sector, round: r.round, isSponsor: deps.isSponsor(r.company) });
-      const row: NewFundedStartup = {
-        company: r.company, company_key: identity.companyKey, round: r.round, amount_millions: r.amountMillions === null ? null : String(r.amountMillions),
-        currency: r.currency, country: r.country, what_it_does: r.whatItDoes, sector: r.sector, announced_at: r.announcedAt,
-        article_url: o.article.url, article_title: o.article.title, source: o.article.source, verdict: score.verdict, reason: score.reason,
-      };
-      if (await deps.store.insertRound(row)) inserted += 1;
-      known.push(identity);
-    }
-    seen.push({ ...entry, outcome: "extracted" });
+  for (const r of rounds) {
+    const identity = identityOfRound(r);
+    if (isDuplicateRound(identity, known)) continue;
+    const score = scoreStartup({ country: r.country, sector: r.sector, round: r.round, isSponsor: deps.isSponsor(r.company) });
+    const row: NewFundedStartup = {
+      company: r.company, company_key: identity.companyKey, round: r.round, amount_millions: r.amountMillions === null ? null : String(r.amountMillions),
+      currency: r.currency, country: r.country, what_it_does: r.whatItDoes, sector: r.sector, announced_at: r.announcedAt,
+      article_url: r.article.url, article_title: r.article.title, source: r.article.source, verdict: score.verdict, reason: score.reason,
+    };
+    if (await deps.store.insertRound(row)) inserted += 1;
+    known.push(identity);
   }
+  // Marked handled only now, after every insert: a crash above leaves the articles unseen and the next run redoes them.
+  const seen = outcomes.flatMap((o): SeenEntry[] => (o.status === "unhandled" ? [] : [{ key: o.article.key, title: o.article.title, outcome: o.status === "startup" ? "extracted" : o.status }]));
   return { inserted, seen };
 }
 

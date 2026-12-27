@@ -90,3 +90,21 @@ describe("digest rendering", () => {
     expect(out.text).toContain("more are waiting");
   });
 });
+
+describe("mergeDuplicateRounds", () => {
+  const mk = (over: Partial<import("../../../src/tools/jobhunt/funded-extract.js").ExtractedRound>) => ({
+    company: "Desert Ant Labs", round: null, amountMillions: 21, currency: "EUR", country: null, whatItDoes: null, sector: "ai" as const,
+    announcedAt: new Date("2026-12-26"), article: { key: "k", title: "t", url: "https://a.example/1", summary: "", source: "S", publishedAt: null }, ...over,
+  });
+  it("keeps the first link and fills the round the first headline did not name", async () => {
+    const { mergeDuplicateRounds } = await import("../../../src/tools/jobhunt/funded-score.js");
+    const second = mk({ round: "seed", whatItDoes: "AI on your own device", article: { key: "k2", title: "t2", url: "https://b.example/2", summary: "", source: "S", publishedAt: null } });
+    const [one, ...rest] = mergeDuplicateRounds([mk({}), second]);
+    expect(rest).toEqual([]);
+    expect(one).toMatchObject({ round: "seed", whatItDoes: "AI on your own device", article: { url: "https://a.example/1" } });
+  });
+  it("keeps a different company as its own record", async () => {
+    const { mergeDuplicateRounds } = await import("../../../src/tools/jobhunt/funded-score.js");
+    expect(mergeDuplicateRounds([mk({}), mk({ company: "Other Co" })])).toHaveLength(2);
+  });
+});
