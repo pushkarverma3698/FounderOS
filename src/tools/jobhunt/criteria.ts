@@ -43,9 +43,15 @@ interface CriterionWindow {
  * 2026-09-05 with no source recorded, under a comment asserting verification —
  * a legal floor 28% below the standard one, deciding which of his wife's
  * applications are lawful to send.
+ *
+ * 2027: Staatscourant 2026, 43045 (SZW notice of 1 December 2026, amounts per
+ * 1 January 2027, +3.80%), Besluit uitvoering Wet arbeid vreemdelingen art. 2.1.
+ * Checked 2026-12-27; ind.nl still showed 2026 only that day.
+ * https://zoek.officielebekendmakingen.nl/stcrt-2026-43045.html
  */
 const CRITERIA: readonly CriterionWindow[] = [
   { from: "2026-01-01", to: "2026-12-31", under30Monthly: 4357, over30Monthly: 5942, reducedMonthly: 3122 },
+  { from: "2027-01-01", to: "2027-12-31", under30Monthly: 4523, over30Monthly: 6168, reducedMonthly: 3241 },
 ];
 
 export interface SalaryCriterion {
@@ -119,8 +125,8 @@ export function lastCriteriaDay(): string {
 
 /**
  * True when the table has a window for `today + leadDays`. CI goes red 21 days
- * before the last window ends, so the next row gets added while IND's new
- * figures are published (ind.nl checked 2026-11-30: 2027 not yet published).
+ * before the last window ends, so the next row gets added once the new figures
+ * are published (Staatscourant, early December).
  */
 export function criteriaCoverAhead(today: Date = new Date(), leadDays: number = CRITERIA_LEAD_DAYS): boolean {
   const ahead = new Date(today.getTime() + leadDays * 86_400_000);

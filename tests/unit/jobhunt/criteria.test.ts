@@ -58,10 +58,17 @@ describe("criterionOn", () => {
     expect(criterionOn(at("2026-12-31"))).not.toBeNull();
   });
 
+  it("applies the 2027 figures from 1 January 2027", () => {
+    expect(criterionOn(at("2027-01-01"))!.monthly).toBe(4523);
+    expect(criterionOn(at("2027-01-01"), new Date("1990-01-01T00:00:00Z"))!.monthly).toBe(6168);
+    expect(criterionOn(at("2027-01-01"), FOUNDER_DOB, at("2027-06-01"))!.monthly).toBe(3241);
+    expect(criterionOn(at("2027-12-31"))!.basis).toContain("IND 2027");
+  });
+
   it("REFUSES to answer once the verified window ends", () => {
     // IND revises on 1 January. Asserting a stale legal floor is the failure this
     // module exists to prevent — the caller flags instead of inventing a verdict.
-    expect(criterionOn(at("2027-01-01"))).toBeNull();
+    expect(criterionOn(at("2028-01-01"))).toBeNull();
     expect(criterionOn(at("2028-07-01"))).toBeNull();
   });
 
