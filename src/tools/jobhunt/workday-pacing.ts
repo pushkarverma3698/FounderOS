@@ -141,8 +141,11 @@ export function attemptsFor(ats: FreeAts, base: number): number {
   return ats === "workday" ? base + 2 : base;
 }
 
-/** Boards picked per sweep, round-robin: 40 starts at the 2.5 s gap is ~100 s, well inside the budget (T-80). */
+/** Boards picked per sweep: 40 starts at the 2.5 s gap is ~100 s, well inside the budget (T-80). */
 export const WORKDAY_BOARDS_PER_SWEEP = 40;
+/** Slots kept for boards outside the Netherlands, so they still rotate (T-149). */
+const OTHER_MARKET_SLOTS = 4;
+const SWEEP_SLOT_MS = 30 * 60_000;
 /**
  * T-40: first probe one sweep slot after a 429, doubling to a 2 h cap (was 1 h to 12 h). The old
  * ladder spent most of a day paused: 395 boards at 40 per sweep need ~10 clean sweeps, so every
@@ -151,41 +154,51 @@ export const WORKDAY_BOARDS_PER_SWEEP = 40;
 const BACKOFF_FIRST_MS = 30 * 60_000;
 export const WORKDAY_BACKOFF_MAX_MS = 2 * 60 * 60_000;
 
-/** Kept across sweeps in this process: where the round-robin stopped, and each tenant's 429 backoff. */
-let cursor = 0;
+/** Kept across sweeps in this process: when each board was last asked, and each tenant's 429 backoff. */
+const lastAsked = new Map<string, number>();
 const tenantBackoff = new Map<string, { ms: number; until: number }>();
 
 export function resetWorkdayRotation(): void {
-  cursor = 0;
+  lastAsked.clear();
   tenantBackoff.clear();
 }
 
 /**
- * The boards to poll this sweep: non-Workday untouched, Workday capped and rotated. Tenants still
- * backing off a 429 are passed over, not waited for. The cursor moves past every board looked at
- * (T-47: it used to advance only by boards fetched, so a 429 on the leading boards re-picked them forever).
+ * The boards to poll this sweep: non-Workday untouched, Workday capped. Order: not read in the last
+ * 24 h first, then the longest since asked; Dutch boards take all but OTHER_MARKET_SLOTS (T-149:
+ * the plain round-robin re-read the ~20 boards that always answer five times a day). Ties, as after
+ * a restart, start at a point that moves with the clock, so the head of the file is not favoured.
+ * Tenants still backing off a 429 are passed over, not waited for.
  */
-export function selectWorkdayBoards<T extends { readonly ats: FreeAts; readonly token?: string }>(boards: readonly T[], t = Date.now()): T[] {
-  const wd = boards.filter((b) => b.ats === "workday");
+export function selectWorkdayBoards<T extends { readonly ats: FreeAts; readonly token?: string; readonly markets?: readonly string[] }>(
+  boards: readonly T[],
+  t = Date.now(),
+  fetchedToday: ReadonlySet<string> = new Set(),
+): T[] {
   const rest = boards.filter((b) => b.ats !== "workday");
+  const wd = boards.filter((b) => b.ats === "workday");
   if (wd.length === 0) return rest;
-  const start = cursor % wd.length;
-  const picked: T[] = [];
-  let scanned = 0;
-  while (scanned < wd.length && picked.length < WORKDAY_BOARDS_PER_SWEEP) {
-    const b = wd[(start + scanned) % wd.length]!;
-    scanned++;
-    const bo = tenantBackoff.get(workdayTenant(b.token ?? ""));
-    if (bo && t < bo.until) continue;
-    picked.push(b);
-  }
-  cursor += scanned;
+  const token = (b: T): string => b.token ?? "";
+  const start = (Math.floor(t / SWEEP_SLOT_MS) * WORKDAY_BOARDS_PER_SWEEP) % wd.length;
+  const queue = [...wd.slice(start), ...wd.slice(0, start)]
+    .filter((b) => t >= (tenantBackoff.get(workdayTenant(token(b)))?.until ?? 0))
+    .sort(
+      (a, b) =>
+        Number(fetchedToday.has(token(a))) - Number(fetchedToday.has(token(b))) ||
+        (lastAsked.get(token(a)) ?? 0) - (lastAsked.get(token(b)) ?? 0),
+    );
+  const dutch = queue.filter((b) => b.markets?.includes("NL"));
+  const others = queue.filter((b) => !b.markets?.includes("NL"));
+  const dutchSlots = WORKDAY_BOARDS_PER_SWEEP - Math.min(OTHER_MARKET_SLOTS, others.length);
+  const picked = dutch.slice(0, dutchSlots);
+  picked.push(...others.slice(0, WORKDAY_BOARDS_PER_SWEEP - picked.length));
+  for (const b of picked) lastAsked.set(token(b), Math.max(t, 1)); // 0 means never asked
   return [...rest, ...picked];
 }
 
-/** Boards picked but never asked (a 429 stopped the sweep) go back to the front of the rotation. */
-export function rewindWorkdayCursor(unasked: number): void {
-  cursor = Math.max(0, cursor - unasked);
+/** Boards picked but never asked (their tenant was paused) go back to the front of the queue. */
+export function requeueWorkdayBoards(tokens: Iterable<string>): void {
+  for (const token of tokens) lastAsked.set(token, -1); // ahead of boards never asked
 }
 
 /** After a sweep: a tenant that 429ed doubles its own backoff; one fetched cleanly clears it. */

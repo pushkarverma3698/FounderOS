@@ -135,7 +135,7 @@ describe("fetchBoard — retrying a rate-limited board", () => {
 });
 
 describe("fetchBoard — Workday, the only platform that pages", () => {
-  const wdBoard = board({ ats: "workday", token: "acme/wd5/careers" });
+  const wdBoard = board({ ats: "workday", token: "acme/wd5/careers", markets: ["DE"] });
 
   const page = (total: number, titles: readonly string[]) =>
     okResponse({
@@ -179,8 +179,8 @@ describe("fetchBoard — Workday, the only platform that pages", () => {
   });
 
   it("stops at maxPages even when the board claims far more, bounding one employer's cost", async () => {
-    const twenty = Array.from({ length: 20 }, (_, i) => `Job ${i}`);
-    mockFetch.mockResolvedValue(page(4000, twenty));
+    let n = 0; // every page holds different postings; a repeated one is counted once
+    mockFetch.mockImplementation(async () => page(4000, Array.from({ length: 20 }, () => `Job ${n++}`)));
 
     const result = await fetchBoard(wdBoard, noSleep);
 
