@@ -41,7 +41,7 @@ import { sweepBoards } from "../src/tools/jobhunt/free-ats-source.js";
 import {
   filterCandidates,
   runFreeIngest,
-  FREE_LANE_MAX_AGE_HOURS,
+  describeAgeWindow,
 } from "../src/tools/jobhunt/free-ingest.js";
 
 /** No age filter at all — the whole point of the run. */
@@ -72,14 +72,14 @@ async function dryRun(boards: readonly FreeBoard[]): Promise<void> {
   const now = new Date();
   const sweep = await sweepBoards(boards);
 
-  const current = filterCandidates(sweep.candidates, now, FREE_LANE_MAX_AGE_HOURS);
+  const current = filterCandidates(sweep.candidates, now);
   const backfill = filterCandidates(sweep.candidates, now, NO_AGE_LIMIT);
 
   const gained = backfill.kept.length - current.kept.length;
   console.log(`\nboards polled ${sweep.boardsPolled} · failed ${sweep.failures.length}`);
   console.log(`seen ${sweep.candidates.length}`);
   console.log(
-    `\n  with the ${FREE_LANE_MAX_AGE_HOURS}h window (today):` +
+    `\n  with the ${describeAgeWindow()} window (today):` +
       `\n    stale ${current.counts.stale} · offTrack ${current.counts.offTrack} · offMarket ${current.counts.offMarket}` +
       `\n    reaching the tracker: ${current.kept.length}`,
   );

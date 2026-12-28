@@ -74,13 +74,15 @@ describe("filterCandidates — freshness", () => {
     expect(notes.some((n) => n.includes("older than 6h"))).toBe(true);
   });
 
-  it("uses FREE_LANE_MAX_AGE_HOURS as the default window when none is given", () => {
+  it("uses FREE_LANE_MAX_AGE_HOURS as the default window for a posting that names no country", () => {
     const withinDefault = candidate({
       postedAt: new Date(NOW.getTime() - (FREE_LANE_MAX_AGE_HOURS - 1) * 3_600_000),
+      location: "Remote",
       url: "u1",
     });
     const beyondDefault = candidate({
       postedAt: new Date(NOW.getTime() - (FREE_LANE_MAX_AGE_HOURS + 1) * 3_600_000),
+      location: "Remote",
       url: "u2",
     });
 
@@ -444,5 +446,48 @@ describe("filterCandidates — T-148 stale on-track NL age bands", () => {
     });
     const tenDays = candidate({ url: "y", postedAt: daysAgo(10) });
     expect(filterCandidates([tenDays], NOW, 168).counts.staleOnTrackInMarket.under30).toBe(1);
+  });
+});
+
+describe("the default age window — T-150, Dutch postings stay candidates for 90 days", () => {
+  const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000);
+  const NL = "Amsterdam, Netherlands";
+  const keptUrls = (rows: Parameters<typeof filterCandidates>[0], maxAgeHours?: number) =>
+    filterCandidates(rows, NOW, maxAgeHours).kept.map((c) => c.url);
+
+  it("keeps a Dutch posting up to 90 days and drops it after", () => {
+    const rows = [
+      candidate({ url: "31", location: NL, postedAt: daysAgo(31) }),
+      candidate({ url: "90", location: NL, postedAt: daysAgo(90) }),
+      candidate({ url: "91", location: NL, postedAt: daysAgo(91) }),
+    ];
+    expect(keptUrls(rows)).toEqual(["31", "90"]);
+  });
+
+  it("holds a posting that names no country, or another one, to 30 days", () => {
+    const rows = [
+      candidate({ url: "remote-29", location: "Remote", postedAt: daysAgo(29) }),
+      candidate({ url: "remote-31", location: "Remote", postedAt: daysAgo(31) }),
+      candidate({ url: "paris-31", location: "Paris, France", postedAt: daysAgo(31) }),
+    ];
+    const { kept, counts } = filterCandidates(rows, NOW);
+    expect(kept.map((c) => c.url)).toEqual(["remote-29"]);
+    expect(counts.stale).toBe(2);
+  });
+
+  it("lets an explicit window win, Dutch or not", () => {
+    expect(keptUrls([candidate({ url: "a", location: NL, postedAt: daysAgo(31) })], 720)).toEqual([]);
+    expect(keptUrls([candidate({ url: "b", location: NL, postedAt: daysAgo(200) })], 24 * 365)).toEqual(["b"]);
+  });
+
+  it("applies the same rule to a platform dated only by its detail page", () => {
+    const row = (url: string, location: string, days: number) =>
+      candidate({ board: DEFERRED_BOARD, url, location, postedAt: daysAgo(days) });
+    const { kept, stale } = applyDeferredFreshness(
+      [row("nl-60", NL, 60), row("nl-91", NL, 91), row("remote-60", "Remote", 60)],
+      NOW,
+    );
+    expect(kept.map((c) => c.url)).toEqual(["nl-60"]);
+    expect(stale).toBe(2);
   });
 });

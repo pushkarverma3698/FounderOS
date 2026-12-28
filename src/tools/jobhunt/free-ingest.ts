@@ -50,7 +50,7 @@ import {
   applyDeferredFreshness,
   applyDeferredMarket,
   summariseBodyless,
-  FREE_LANE_MAX_AGE_HOURS,
+  describeAgeWindow,
 } from "./free-ingest-filters.js";
 
 // Re-exported so the operational scripts that already import these from here
@@ -64,6 +64,8 @@ export {
   mergeDetailLocation,
   summariseBodyless,
   bodylessCause,
+  describeAgeWindow,
+  isStale,
   FREE_LANE_MAX_AGE_HOURS,
   type FilterOutcome,
 } from "./free-ingest-filters.js";
@@ -231,8 +233,7 @@ export async function runFreeIngest(
   await recordOffTrackCheck(sweepId, profile, filtered.offTrackTitles);
   const { unseen, known } = await keepUnseen(filtered.kept, profile);
   const hydrated = await hydrateDescriptions(unseen);
-  const maxAgeHours = opts.maxAgeHours ?? FREE_LANE_MAX_AGE_HOURS;
-  const deferred = applyDeferredFreshness(hydrated, now, maxAgeHours, profile);
+  const deferred = applyDeferredFreshness(hydrated, now, opts.maxAgeHours, profile);
   // The market gate, re-run now that hydration may have supplied a location the
   // list payload withheld. See applyDeferredMarket — a Paris vacancy reached rank
   // 2 of a Netherlands-only brief because Workday's list payload said nothing and
@@ -276,7 +277,7 @@ export async function runFreeIngest(
   };
   if (deferred.stale > 0) {
     notes.push(
-      `${deferred.stale} postings older than ${maxAgeHours}h — not screened (date resolved after fetch)`,
+      `${deferred.stale} postings older than ${describeAgeWindow(opts.maxAgeHours)} — not screened (date resolved after fetch)`,
     );
   }
   if (deferred.undated > 0) {
