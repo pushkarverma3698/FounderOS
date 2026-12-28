@@ -41,7 +41,7 @@ export function readyFiles(candidate: string, pack: ReadyPack): ReadyFile[] {
 }
 
 export function readyHeader(count: number): string {
-  return `<b>${count} job${count === 1 ? "" : "s"} ready to submit</b>\nEach has its CV and cover letter above it. Open the job, submit it, then tap Applied.`;
+  return `<b>${count} job${count === 1 ? "" : "s"} ready to submit</b>\nEach has its CV and cover letter above it. Open the job, submit it, then tap Applied: that also stops auto-apply from sending it a second time.`;
 }
 
 export const READY_EMPTY = "No new job is ready to submit right now. Nothing open is both confirmed live and a good match with a CV made for it.";

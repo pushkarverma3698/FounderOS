@@ -57,6 +57,7 @@ describe("the morning run", () => {
     expect(await runReadyJobs(deps, true)).toEqual({ status: "sent", delivered: 5 });
     expect(log).toHaveLength(11);
     expect(log[0]).toContain("5 jobs ready to submit");
+    expect(log[0]).toContain("tap Applied: that also stops auto-apply");
     expect(log[1]).toBe("files: Pushkar-Verma-CV-Co-1.pdf Pushkar-Verma-Cover-Letter-Co-1.pdf");
     expect(log[2]).toContain("1 of 5: Co 1");
     expect(log[10]).toContain("5 of 5: Co 5");
