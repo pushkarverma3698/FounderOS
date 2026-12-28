@@ -33,6 +33,8 @@ export interface Brief {
   readonly researchedAt: string;
   /** A page was refused or timed out: the empty fields mean "could not be read", not "not found". */
   readonly unreadable?: boolean;
+  /** The article loaded but never names the company (a shell or consent page, or another spelling): nothing on it was used. */
+  readonly unnamed?: boolean;
   /** Site found and readable and the model answered. Only a complete brief is stored as final; the rest is retried. */
   readonly complete?: boolean;
 }
@@ -181,8 +183,8 @@ export async function researchCompany(input: ResearchInput, deps: ResearchDeps, 
   const article = await read(input.articleUrl);
   const site = article ? tiedSite(article, input.company) : null;
   const names = (text: string): boolean => mentions(text, input.company) || mentionsSquashed(text, input.company);
-  // An article that never names the company is a shell, a consent page or the wrong page: not read, so never final.
-  if (!article || !names(article.text)) return { ...empty, unreadable: unreadable || article !== null, complete: false };
+  // An article that never names the company is a shell, a consent page or the wrong page: nothing on it is used, and it is never final (at most 3 daily attempts, no model call).
+  if (!article || !names(article.text)) return { ...empty, unreadable, unnamed: article !== null, complete: false };
   const homePage = site ? await read(site) : null;
   const home = homePage && names(homePage.text) ? homePage : null;
   // No site linked, or one that is not theirs, is a final "not found". A site that did not answer may do so next time.

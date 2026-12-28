@@ -197,8 +197,11 @@ describe("no company site in the article (first live run, 2026-12-28)", () => {
   it("refuses a quote about another company on the same page", async () => {
     expect((await run({ builds: { quote: "Othercorp builds rockets for the moon and beyond." }, need: null, contact: null })).builds).toBeNull();
   });
-  it("an article that never names the company was not read: nothing is claimed and it is retried", async () => {
-    expect(await run(GOOD_CLAIMS, "<p>Before you continue to the site</p>")).toMatchObject({ builds: null, draft: null, unreadable: true, complete: false });
+  it("an article that never names the company claims nothing, is not final, and does not blame the site", async () => {
+    const brief = await run(GOOD_CLAIMS, "<p>Before you continue to the site</p>");
+    expect(brief).toMatchObject({ builds: null, draft: null, unreadable: false, unnamed: true, complete: false });
+    expect(renderBrief(brief)).toContain("the linked article does not name this company");
+    expect(renderBrief(brief)).not.toContain("refused or timed out");
   });
 });
 
