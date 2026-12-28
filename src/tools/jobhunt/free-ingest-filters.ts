@@ -49,6 +49,35 @@ function hoursSince(date: Date, now: Date): number {
   return (now.getTime() - date.getTime()) / 3_600_000;
 }
 
+export interface StaleBands {
+  /** Stale only because the window is under 30 days (a non-default maxAgeHours). */
+  readonly under30: number;
+  readonly d30to60: number;
+  readonly d60to90: number;
+  readonly d90plus: number;
+}
+
+function emptyBands(): { under30: number; d30to60: number; d60to90: number; d90plus: number } {
+  return { under30: 0, d30to60: 0, d60to90: 0, d90plus: 0 };
+}
+
+/** Counts one stale row into `bands` when it is on-track and in a target market. */
+function bandStaleRow(
+  bands: ReturnType<typeof emptyBands>,
+  candidate: FreeCandidate,
+  ageHours: number,
+  profile: JobSearchProfile,
+): void {
+  if (classifyTrack(candidate.title, profile) === null) return;
+  const country = countryFromLocation(candidate.location, profile);
+  if (country === "other" || country === "unknown") return;
+  const days = ageHours / 24;
+  if (days >= 90) bands.d90plus += 1;
+  else if (days >= 60) bands.d60to90 += 1;
+  else if (days >= 30) bands.d30to60 += 1;
+  else bands.under30 += 1;
+}
+
 export interface FilterOutcome {
   readonly kept: readonly FreeCandidate[];
   readonly notes: readonly string[];
@@ -57,6 +86,11 @@ export interface FilterOutcome {
     readonly stale: number;
     readonly offTrack: number;
     readonly offMarket: number;
+    /**
+     * T-148: of the `stale` rows, those on-track by title and in one of the
+     * profile's target markets (country known), by absolute age in days. Measures what the age cut costs; never gates.
+     */
+    readonly staleOnTrackInMarket: StaleBands;
   };
   /** Titles dropped as off-track, for the T-63 sample. Never printed whole. */
   readonly offTrackTitles: readonly string[];
@@ -83,6 +117,7 @@ export function filterCandidates(
   let stale = 0;
   let offTrack = 0;
   let offMarket = 0;
+  const bands = emptyBands();
   const offTrackTitles: string[] = [];
 
   const kept = candidates.filter((candidate) => {
@@ -101,8 +136,10 @@ export function filterCandidates(
         undated += 1;
         return false;
       }
-      if (hoursSince(postedAt, now) > maxAgeHours) {
+      const ageHours = hoursSince(postedAt, now);
+      if (ageHours > maxAgeHours) {
         stale += 1;
+        bandStaleRow(bands, candidate, ageHours, profile);
         return false;
       }
     }
@@ -143,7 +180,7 @@ export function filterCandidates(
   }
   if (undated > 0) notes.push(`${undated} postings stated no publication date and were skipped`);
 
-  return { kept, notes, counts: { undated, stale, offTrack, offMarket }, offTrackTitles };
+  return { kept, notes, counts: { undated, stale, offTrack, offMarket, staleOnTrackInMarket: bands }, offTrackTitles };
 }
 
 /**
@@ -159,9 +196,11 @@ export function applyDeferredFreshness(
   hydrated: readonly FreeCandidate[],
   now: Date,
   maxAgeHours: number,
-): { kept: FreeCandidate[]; undated: number; stale: number } {
+  profile: JobSearchProfile = getProfile(),
+): { kept: FreeCandidate[]; undated: number; stale: number; staleOnTrackInMarket: StaleBands } {
   let undated = 0;
   let stale = 0;
+  const bands = emptyBands();
 
   const kept = hydrated.filter((candidate) => {
     if (getAdapter(candidate.board.ats)?.dateOnlyInDetail !== true) return true;
@@ -170,14 +209,16 @@ export function applyDeferredFreshness(
       undated += 1;
       return false;
     }
-    if (hoursSince(candidate.postedAt, now) > maxAgeHours) {
+    const ageHours = hoursSince(candidate.postedAt, now);
+    if (ageHours > maxAgeHours) {
       stale += 1;
+      bandStaleRow(bands, candidate, ageHours, profile);
       return false;
     }
     return true;
   });
 
-  return { kept, undated, stale };
+  return { kept, undated, stale, staleOnTrackInMarket: bands };
 }
 
 /**
