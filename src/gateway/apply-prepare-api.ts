@@ -7,6 +7,7 @@
  *   GET  /apply/api/jobs                  {jobs:[{id, rank, company, title, section, state}]} for the signed-in profile only
  *   POST /apply/api/prepare/<rowId>       202 and prepareRow runs in the background; 409 if one is already running
  *   GET  /apply/api/job-status/<rowId>    {state, detail, url?}; url is the signed answer page once a form is ready
+ *   GET|POST /apply/api/startups...       the Startups page (apply-startups-api.ts), same sign-in
  *
  * Auth on every /api call is Telegram initData (X-Telegram-Init-Data) mapped to a profile (miniapp-auth.ts).
  * A missing or bad header, an unknown row and another profile's row are the same plain 404. The prepare lock
@@ -30,6 +31,7 @@ import { listClaudeFilledRows } from "../db/claude-lane-queries.js";
 import { buildQueue, type QueueDeps } from "./apply-queue-api.js";
 import { renderQueueShell } from "./apply-queue-page.js";
 import { prepareRow } from "./apply-prepare.js";
+import { defaultStartupsApiDeps, handleStartupsRoute, startupsMethod, type StartupsApiDeps } from "./apply-startups-api.js";
 import { clearOutcome, lockPhase, tryLockApply } from "./apply-session.js";
 import { authenticateMiniApp } from "./miniapp-auth.js";
 
@@ -44,6 +46,8 @@ export interface JobsApiDeps {
   readonly prepare: typeof prepareRow;
   /** The apply queue's rows and the Mac heartbeat (apply-queue-api.ts). */
   readonly queue?: QueueDeps;
+  /** The funded-startups reads and the sent/skipped/replied write (apply-startups-api.ts). */
+  readonly startups?: StartupsApiDeps;
 }
 
 const DEFAULT_QUEUE: QueueDeps = { rows: (profile, now) => listQueueLaneRows(profile.id, now), macBeat: getLastMacBeat, filled: listClaudeFilledRows };
@@ -191,7 +195,7 @@ export async function handleHomeRoutes(
     return true;
   }
   if (head !== "api") return false;
-  const want = (kind === "jobs" || kind === "queue") && parts.length === 2 ? "GET"
+  const want = kind === "startups" ? startupsMethod(parts) : (kind === "jobs" || kind === "queue") && parts.length === 2 ? "GET"
     : kind === "prepare" && parts.length === 3 ? "POST"
     : kind === "job-status" && parts.length === 3 ? "GET"
     : null;
@@ -209,7 +213,9 @@ export async function handleHomeRoutes(
     notFound(res);
     return true;
   }
-  if (kind === "queue") json(res, 200, await buildQueue(who.profile, deps, jobs.queue ?? DEFAULT_QUEUE));
+  if (kind === "startups") {
+    await handleStartupsRoute(res, new URL(req.url ?? "", "http://x"), parts, jobs.startups ?? defaultStartupsApiDeps(), new Date(deps.now()));
+  } else if (kind === "queue") json(res, 200, await buildQueue(who.profile, deps, jobs.queue ?? DEFAULT_QUEUE));
   else if (kind === "jobs") await listJobs(res, who, deps, jobs);
   else if (kind === "prepare") await startPrepare(res, rowId, who, deps, jobs);
   else await jobStatus(res, rowId, who, deps, jobs);

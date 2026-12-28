@@ -11,8 +11,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { dataRoot } from "../core/data-root.js";
+import { realBrowseStore } from "../db/funded-browse-queries.js";
 import { realFundedStore } from "../db/funded-startups-queries.js";
 import type { FundedStartupRow } from "../db/funded-startups-schema.js";
+import type { Brief } from "../tools/jobhunt/funded-research.js";
+import { dossierLines, safeLink, startupSummary } from "../tools/jobhunt/funded-dossier.js";
 import { EXPORT_DIR, rankRows } from "../jobs/funded-export.js";
 import { formatError, formatResult, type McpToolResult } from "./brain-tools.js";
 
@@ -42,6 +45,7 @@ export const GROWTH_TOOLS = [
         days: { type: "number", description: `Announced in the last N days, 1-${MAX_DAYS} (default 30)` },
         verdict: { type: "string", enum: [...VERDICTS], description: "Only this verdict. Omit for job_target and client_lead." },
         limit: { type: "number", description: `1-${MAX_LIMIT} (default 20)` },
+        company: { type: "string", description: "A company name: returns that company's stored rounds with the dossier (website, what it builds, open roles, likely need, draft) and what was done with it, whatever the date or verdict. Ignores days, verdict and limit." },
       },
     },
   },
@@ -54,6 +58,8 @@ export interface GrowthDeps {
   /** Raw text of latest.json, or null when there is no file. */
   readSnapshot: () => Promise<string | null>;
   fundedSince: (since: Date) => Promise<FundedStartupRow[]>;
+  /** Rounds of the company with this name (T-142). Defaults to the database. */
+  fundedByName?: (name: string) => Promise<FundedStartupRow[]>;
 }
 
 /** Where the snapshot lands; LINKEDIN_SNAPSHOT_DIR moves it. */
@@ -114,7 +120,19 @@ function whole(raw: unknown, fallback: number, max: number): number {
   return typeof raw === "number" && Number.isFinite(raw) ? Math.min(max, Math.max(1, Math.floor(raw))) : fallback;
 }
 
+async function fundedCompany(name: string, deps: GrowthDeps): Promise<McpToolResult> {
+  const rows = await (deps.fundedByName ?? ((n) => realBrowseStore().findByName(n)))(name.slice(0, 120));
+  if (rows.length === 0) return formatResult(`No stored funding round for "${name.slice(0, 120)}".`);
+  const found = rows.map((r) => ({
+    ...startupSummary(r), what_it_does: r.what_it_does, reason: r.reason, link: safeLink(r.article_url) ?? null,
+    outreach_at: r.outreach_at?.toISOString() ?? null, dossier: r.research ? dossierLines(r.research as Brief) : null,
+  }));
+  return formatResult(`${found.length} stored round${found.length === 1 ? "" : "s"} for "${name.slice(0, 120)}". Dossier is null until the company was researched.\n${JSON.stringify(found, null, 2)}`);
+}
+
 async function fundedList(args: Record<string, unknown>, deps: GrowthDeps): Promise<McpToolResult> {
+  const company = typeof args["company"] === "string" ? args["company"].trim() : "";
+  if (company) return fundedCompany(company, deps);
   const verdict = args["verdict"];
   if (verdict !== undefined && !VERDICTS.some((v) => v === verdict)) return formatError(`verdict must be one of: ${VERDICTS.join(", ")}.`);
   const days = whole(args["days"], 30, MAX_DAYS);
