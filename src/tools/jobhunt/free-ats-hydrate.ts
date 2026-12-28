@@ -19,7 +19,7 @@
 import { childLogger } from "../../infra/logger.js";
 import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
 import { HttpStatusError, fetchJson } from "./free-ats-transport.js";
-import { PacingBudgetError, WorkdayPausedError, paced, workdayTenant } from "./workday-pacing.js";
+import { PacingBudgetError, paced } from "./workday-pacing.js";
 import { forgetRefusedBody, rememberRefusedBody } from "./pending-bodies.js";
 import { getAdapter } from "./adapters/index.js";
 import type { AtsAdapter, NormalizedJob as FreeCandidate } from "./adapters/types.js";
@@ -88,8 +88,9 @@ export async function hydrateDescriptions(
     if (url === null) return candidate;
 
     try {
-      const tenant = workdayTenant(candidate.board.token);
-      const payload = (await paced(candidate.board.ats, () => fetchJson(url, DESCRIPTION_TIMEOUT_MS), undefined, tenant)) as Record<string, unknown>;
+      // Spaced by the gate but not tied to the tenant: a board read in part has a refused page, so its
+      // tenant is paused, and that would drop exactly the postings the partial read saved.
+      const payload = (await paced(candidate.board.ats, () => fetchJson(url, DESCRIPTION_TIMEOUT_MS))) as Record<string, unknown>;
       forgetRefusedBody(candidate);
       // For a `dateOnlyInDetail` platform this is the FIRST point at which the
       // posting's real publication date exists. Everything before it treated the
@@ -100,8 +101,8 @@ export async function hydrateDescriptions(
       const location = applyDetailLocation(candidate, adapter, payload);
       return { ...candidate, postedAt, location, description: adapter.extractBody(payload) || null };
     } catch (err) {
-      // Paused = its tenant already answered 429 this sweep; either way the page was refused, not missing.
-      const refused = err instanceof WorkdayPausedError || err instanceof PacingBudgetError || (err instanceof HttpStatusError && err.status === 429);
+      // Refused, or never asked because the sweep's time was spent: either way not missing.
+      const refused = err instanceof PacingBudgetError || (err instanceof HttpStatusError && err.status === 429);
       if (candidate.board.ats === "workday" && refused) rememberRefusedBody(candidate);
       log.warn(
         { board: candidate.board.token, id: candidate.externalId, err: (err as Error).message },

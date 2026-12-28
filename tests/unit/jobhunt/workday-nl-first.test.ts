@@ -128,6 +128,15 @@ describe("a refused detail page", () => {
     expect(pendingBodies([])).toEqual([]);
   });
 
+  it("is still asked for when a page of its own board was refused this sweep", async () => {
+    mockFetch.mockImplementationOnce(async () => page(["a"], 1)).mockImplementationOnce(async () => refuse());
+    expect(await settle(fetchBoard(board(1)))).toMatchObject({ ok: true });
+
+    mockFetch.mockImplementation(async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ jobPostingInfo: { jobDescription: "Body" } }) }));
+    const [done] = await settle(hydrateDescriptions([job]));
+    expect(done!.description).toBe("Body");
+  });
+
   it("is given up after three days, and never kept for a missing posting", async () => {
     mockFetch.mockImplementationOnce(async () => refuse());
     await settle(hydrateDescriptions([job]));
