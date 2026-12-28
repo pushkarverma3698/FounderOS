@@ -29,7 +29,7 @@ export async function listFlaggedAggregatorRows(profileId: string, now: Date): P
         like(jobApplications.gate_json, '%"gate":"Location"%'),
         like(jobApplications.gate_json, '%"status":"flag"%'),
         not(like(jobApplications.gate_json, '%"status":"reject"%')),
-        or(like(jobApplications.url, "%himalayas.app%"), like(jobApplications.url, "%arbeitnow%"), like(jobApplications.url, "%jobicy.com%")),
+        or(like(jobApplications.url, "%himalayas.app%"), like(jobApplications.url, "%arbeitnow%"), like(jobApplications.url, "%jobicy.com%"), like(jobApplications.url, "%adzuna.%")),
         isNull(jobApplications.applied_at),
         isNull(jobApplications.skipped_at),
         ne(jobApplications.liveness, "expired"),

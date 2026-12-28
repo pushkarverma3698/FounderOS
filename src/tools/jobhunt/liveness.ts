@@ -21,6 +21,7 @@
  * wrong answer costs the most.
  */
 
+import { isAdzunaUrl } from "./aggregator-apply-url.js";
 import { childLogger } from "../../infra/logger.js";
 import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
 import { checkAtsPosting } from "./liveness-ats.js";
@@ -148,6 +149,8 @@ export function livenessReason(liveness: Liveness, detail: string): string {
  * the page fine, which would make a perfectly live posting unverifiable.
  */
 async function checkUrl(url: string): Promise<{ liveness: Liveness; detail: string }> {
+  // Adzuna terms: official API only. Never fetch its listing pages.
+  if (isAdzunaUrl(url)) return { liveness: "unverifiable", detail: "Adzuna listing page, not fetched (API terms)" };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), URL_CHECK_TIMEOUT_MS);
   try {

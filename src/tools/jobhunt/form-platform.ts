@@ -35,6 +35,7 @@ const UNSUPPORTED_HOST_REASONS: ReadonlyArray<readonly [string, string]> = [
   ["jobicy.com", "Jobicy is an aggregator page without an embedded application form"],
   ["arbeitnow.", "Arbeitnow is an aggregator page without an embedded application form"],
   ["himalayas.app", "Himalayas is an aggregator page that blocks automated access; open the job link"],
+  ["adzuna.", "Adzuna is an aggregator page: official API only, never opened or scraped; no employer form"],
   ["linkedin.com", "LinkedIn requires an authenticated browser session"],
 ];
 
