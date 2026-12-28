@@ -4,8 +4,8 @@
  * `researchRow` is the one path for a Research tap and for the daily top rows: claim the row first (one conditional
  * UPDATE, so a double tap runs once), research with a time limit, store the brief with the row, release the claim on
  * failure. `runDailyResearch` runs after the digest was sent, handles each of at most 3 rows on its own, and never
- * throws: a research failure cannot break, delay or repeat the digest. Nothing here sends to anyone but the
- * founder's own chat.
+ * throws: a research failure cannot break, delay or repeat the digest. Messages go only to
+ * the jobs group or the founder's own chat (funded-chat.ts).
  */
 
 import { childLogger } from "../infra/logger.js";
@@ -87,11 +87,11 @@ export interface WeeklySummaryDeps {
   readonly now: () => Date;
   /** Announced, researched or tapped since then (`ResearchStore.activeSince`). */
   readonly activeSince: (since: Date) => Promise<FundedStartupRow[]>;
-  /** The founder's own chat (founderOnlySend), never the jobs chat. */
+  /** The jobs group (fundedSendTo in funded-chat.ts). */
   readonly send: (html: string) => Promise<void>;
 }
 
-/** Monday: found, researched, sent, replied for the last 7 days, to the founder only. Never throws. */
+/** Monday: found, researched, sent, replied for the last 7 days, to the jobs group. Never throws. */
 export async function runFundedWeeklySummary(deps: WeeklySummaryDeps): Promise<void> {
   try {
     const now = deps.now();

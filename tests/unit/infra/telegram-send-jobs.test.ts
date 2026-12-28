@@ -76,6 +76,11 @@ describe("sendToJobsChat", () => {
     expect(sendMessage).toHaveBeenCalledWith(GROUP, "*3 new roles*", { parse_mode: "Markdown" });
   });
 
+  it("turns link previews off only when asked", async () => {
+    await sendToJobsChat("x", "HTML", [], { linkPreview: false });
+    expect(sendMessage).toHaveBeenCalledWith(GROUP, "x", { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  });
+
   it("goes to the founder's chat when no jobs chat is configured", async () => {
     delete process.env["JOBHUNT_CHAT_ID"];
     await sendToJobsChat("🆕 3 new roles");

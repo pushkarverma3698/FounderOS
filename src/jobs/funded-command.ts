@@ -2,16 +2,17 @@
  * FounderOS: /funded, the funded-startups digest on demand (T-138)
  * ================================================================
  * The 09:10 cron was the only way to run the digest, so a failed morning cost a
- * day (2026-12-28). /funded runs the same job from the founder's own DM.
+ * day (2026-12-28). /funded runs the same job for the founder, from
+ * his own DM or the jobs group, and the digest arrives in the chat he asked from (T-139).
  *
  * One run at a time, shared by the cron and the command: two runs at once would
  * both read the same unsent rows and send him the digest twice.
  */
 
 import type { Context } from "grammy";
-import { isFounderDm } from "../gateway/decision-loop.js";
 import { childLogger } from "../infra/logger.js";
-import { runFundedDigestJob } from "./funded-digest.js";
+import { fundedChatOf } from "./funded-chat.js";
+import { realFundedDigestDeps, runFundedDigestJob } from "./funded-digest.js";
 
 const log = childLogger({ module: "funded-command" });
 
@@ -36,12 +37,13 @@ export async function runFundedDigestCron(job?: Job): Promise<void> {
 
 /** /funded. Answers at once; the digest, or its one failure line, arrives as its own message. */
 export async function handleFunded(ctx: Context, ownerUserId: string | null, job?: Job): Promise<void> {
-  if (!isFounderDm(ctx, ownerUserId)) {
-    await ctx.reply("Only the founder can use this, in his own chat.");
+  const chat = fundedChatOf(ctx, ownerUserId);
+  if (chat === null) {
+    await ctx.reply("Only the founder can use this, in the jobs group or his own chat.");
     return;
   }
   // Detached: the bot handles updates one at a time, so waiting here would freeze every other command.
-  const run = startFundedDigest(job);
+  const run = startFundedDigest(job ?? (() => runFundedDigestJob(realFundedDigestDeps(chat))));
   run?.catch((err: unknown) => log.error({ err: String(err).slice(0, 200) }, "Funded digest from /funded failed"));
   await ctx.reply(run ? "Reading the funding news now. The digest arrives in a few minutes." : "The digest is already running. It arrives as its own message.");
 }

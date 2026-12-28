@@ -106,9 +106,13 @@ export async function sendToJobsChat(
   text: string,
   parseMode: "HTML" | "Markdown" = "HTML",
   keyboard: readonly (readonly JobsChatButton[])[] = [],
+  { linkPreview = true }: { readonly linkPreview?: boolean } = {},
 ): Promise<void> {
   const target = jobsChatId();
-  const markup = keyboard.length > 0 ? { reply_markup: { inline_keyboard: keyboard.map((row) => row.map((b) => ({ ...b }))) } } : {};
+  const markup = {
+    ...(keyboard.length > 0 ? { reply_markup: { inline_keyboard: keyboard.map((row) => row.map((b) => ({ ...b }))) } } : {}),
+    ...(linkPreview ? {} : { link_preview_options: { is_disabled: true } }),
+  };
   try {
     await api().sendMessage(target, text, { parse_mode: parseMode, ...markup });
   } catch (err) {
