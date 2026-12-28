@@ -25,10 +25,11 @@ export const EXPORT_FILE = "funded-startups.json";
 export const EXPORT_DAYS = 30;
 export const EXPORT_VERSION = 1;
 
-/** Job targets first, then client leads; newest first inside each. */
+/** Job targets first, then client leads (AI and developer tools above plain software); newest first inside each. */
 export function rankRows(rows: readonly FundedStartupRow[]): FundedStartupRow[] {
   const order = { job_target: 0, client_lead: 1, skip: 2 } as const;
-  return [...rows].sort((a, b) => order[a.verdict] - order[b.verdict] || b.announced_at.getTime() - a.announced_at.getTime());
+  const sectorRank = (r: FundedStartupRow): number => (r.verdict === "client_lead" && r.sector === "software" ? 1 : 0);
+  return [...rows].sort((a, b) => order[a.verdict] - order[b.verdict] || sectorRank(a) - sectorRank(b) || b.announced_at.getTime() - a.announced_at.getTime());
 }
 
 export interface ExportedStartup {

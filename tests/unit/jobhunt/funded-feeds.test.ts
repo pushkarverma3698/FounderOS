@@ -70,6 +70,10 @@ describe("readAllFeeds", () => {
   it("lists the verified feeds and none of the 403 ones", () => {
     const names = FUNDED_FEEDS.map((f) => f.url).join(" ");
     expect(names).toContain("eu-startups.com/feed");
+    expect(FUNDED_FEEDS.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(FUNDED_FEEDS.map((f) => f.name)).size).toBe(FUNDED_FEEDS.length);
+    expect(names).toContain("inc42.com");
+    expect(names).not.toMatch(/entrackr|krasia|vestbee|techinasia|venturebeat/);
     expect(names).not.toMatch(/finsmes|techfundingnews|mtsprout|tag\/funding/);
   });
 });

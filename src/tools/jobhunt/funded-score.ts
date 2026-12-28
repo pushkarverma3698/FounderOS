@@ -24,6 +24,25 @@ export interface ScoreInput {
   readonly round: string | null;
   /** The company is on the IND recognised-sponsor register. */
   readonly isSponsor: boolean;
+  /** Round size in millions of `currency`; used only to flag a doubtful amount. */
+  readonly amountMillions?: number | null;
+  readonly currency?: string | null;
+}
+
+/** Usual top of a round per stage, in millions of USD. A round above 10 times this is flagged, not dropped. */
+export const STAGE_TOP_USD_MILLIONS: Readonly<Record<string, number>> = { "pre-seed": 3, seed: 10, "series-a": 40 };
+export const DOUBTFUL_FACTOR = 10;
+/** Rough millions-of-USD per unit of currency. Only used for the doubtful flag; an unknown currency is never flagged. */
+const USD_PER_UNIT: Readonly<Record<string, number>> = {
+  USD: 1, EUR: 1.1, GBP: 1.3, CHF: 1.1, SEK: 0.095, DKK: 0.15, NOK: 0.09, INR: 0.012, AUD: 0.65, CAD: 0.73, SGD: 0.75,
+  BRL: 0.18, MXN: 0.05, NGN: 0.0007, ZAR: 0.055, KES: 0.0077, AED: 0.27, CNY: 0.14, JPY: 0.0065, IDR: 0.00006,
+};
+
+function doubtfulNote(input: ScoreInput): string {
+  const top = input.round ? STAGE_TOP_USD_MILLIONS[input.round] : undefined;
+  const fx = input.currency ? USD_PER_UNIT[input.currency.toUpperCase()] : undefined;
+  if (top === undefined || fx === undefined || input.amountMillions == null) return "";
+  return input.amountMillions * fx > top * DOUBTFUL_FACTOR ? ` Doubtful: the amount is over ${DOUBTFUL_FACTOR} times the usual top for ${input.round}; check the article.` : "";
 }
 
 export interface Score {
@@ -35,7 +54,7 @@ const SECTOR_LABEL: Readonly<Record<string, string>> = { ai: "AI", software: "so
 
 /**
  * Job target: based in the Netherlands, or on the IND register, and building AI or software.
- * Client lead: AI or developer tools, pre-seed to Series A. Job target wins when both fit (and says so).
+ * Client lead: AI, developer tools or software, pre-seed to Series A, anywhere (AI and developer tools rank first, see rankRows). Job target wins when both fit (and says so).
  * Skip otherwise, with the reason.
  */
 export function scoreStartup(input: ScoreInput): Score {
@@ -52,10 +71,10 @@ export function scoreStartup(input: ScoreInput): Score {
     const visa = input.isSponsor ? "a possible employer who can sponsor a visa" : "a possible employer, but not found on the visa sponsor register";
     return { verdict: "job_target", reason: `${where} and it builds ${label}: ${visa}${lead}.` };
   }
-  if (isLeadSector && isLeadRound) {
-    return { verdict: "client_lead", reason: `${label} company at ${input.round} stage: early enough to need a software partner.` };
+  if (label && isLeadRound) {
+    return { verdict: "client_lead", reason: `${label} company at ${input.round} stage: early enough to need a software partner.${doubtfulNote(input)}` };
   }
-  const why = !label ? "it is not an AI or software company" : isLeadSector ? "its round is not pre-seed to Series A" : "it is not in the Netherlands or on the sponsor register";
+  const why = !label ? "it is not an AI or software company" : "its round is not pre-seed to Series A";
   return { verdict: "skip", reason: `Skipped: ${why}.` };
 }
 
