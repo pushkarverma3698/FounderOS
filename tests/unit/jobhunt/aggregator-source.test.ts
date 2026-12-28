@@ -171,6 +171,137 @@ describe("jobicy adapter", () => {
   });
 });
 
+// ── Adzuna ───────────────────────────────────────────────────────────────────
+
+describe("adzuna adapter", () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    delete process.env.ADZUNA_APP_ID;
+    delete process.env.ADZUNA_APP_KEY;
+  });
+
+  // Recorded shape of GET /v1/api/jobs/nl/search/1 (trimmed to two results).
+  const payload = {
+    count: 2,
+    results: [
+      {
+        id: "4812345678",
+        title: "Senior <strong>Backend</strong> Engineer",
+        company: { display_name: "Bol B.V.", __CLASS__: "Adzuna::API::Response::Company" },
+        location: { display_name: "Utrecht, Nederland", area: ["Nederland", "Utrecht"] },
+        category: { label: "IT Jobs", tag: "it-jobs" },
+        description: "Build the <strong>platform</strong> that ...",
+        redirect_url: "https://www.adzuna.nl/land/ad/4812345678?se=abc",
+        created: "2026-12-27T09:15:00Z",
+      },
+      { id: "1", title: "", company: { display_name: "NoTitle" }, redirect_url: "https://www.adzuna.nl/land/ad/1" },
+    ],
+  };
+
+  it("is off without a key and makes no request", async () => {
+    globalThis.fetch = vi.fn();
+    const { createAdzunaSource } = await import("../../../src/tools/jobhunt/aggregators/adzuna.js");
+    expect(await createAdzunaSource().fetchJobs()).toBeNull();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("is off with only one of the two env vars", async () => {
+    process.env.ADZUNA_APP_ID = "id";
+    globalThis.fetch = vi.fn();
+    const { createAdzunaSource } = await import("../../../src/tools/jobhunt/aggregators/adzuna.js");
+    expect(await createAdzunaSource().fetchJobs()).toBeNull();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("parses a recorded NL payload, labelled Adzuna, and stops on a short page", async () => {
+    process.env.ADZUNA_APP_ID = "id";
+    process.env.ADZUNA_APP_KEY = "key";
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(payload) });
+    const { createAdzunaSource } = await import("../../../src/tools/jobhunt/aggregators/adzuna.js");
+    const jobs = (await createAdzunaSource().fetchJobs())!;
+
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      title: "Senior Backend Engineer",
+      company: "Bol B.V.",
+      location: "Utrecht, Nederland",
+      source: "adzuna",
+      url: "https://www.adzuna.nl/land/ad/4812345678?se=abc",
+      tags: ["Adzuna", "IT Jobs"],
+    });
+    expect(jobs[0]!.postedAt?.toISOString()).toBe("2026-12-27T09:15:00.000Z");
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    const calledUrl = String((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0]);
+    expect(calledUrl).toContain("api.adzuna.com/v1/api/jobs/nl/search/1");
+  });
+
+  it("reports a failure (throws) and does not retry on 429 or a bad key", async () => {
+    process.env.ADZUNA_APP_ID = "id";
+    process.env.ADZUNA_APP_KEY = "key";
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 429 });
+    const { createAdzunaSource } = await import("../../../src/tools/jobhunt/aggregators/adzuna.js");
+    await expect(createAdzunaSource().fetchJobs()).rejects.toThrow(/HTTP 429/);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the IT category only", async () => {
+    process.env.ADZUNA_APP_ID = "id";
+    process.env.ADZUNA_APP_KEY = "key";
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ results: [] }) });
+    const { createAdzunaSource } = await import("../../../src/tools/jobhunt/aggregators/adzuna.js");
+    await createAdzunaSource().fetchJobs();
+    expect(String((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0])).toContain("category=it-jobs");
+  });
+
+  it("skips a second fetch inside the 6-hour cooldown", async () => {
+    process.env.ADZUNA_APP_ID = "id";
+    process.env.ADZUNA_APP_KEY = "key";
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      vi.resetModules();
+      globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ results: [] }) });
+      const { createAdzunaSource } = await import("../../../src/tools/jobhunt/aggregators/adzuna.js");
+      const source = createAdzunaSource();
+      expect(await source.fetchJobs()).toEqual([]);
+      expect(await source.fetchJobs()).toBeNull();
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("treats adzuna.nl rows as having no employer link and never fetches them", async () => {
+    const { hasNoEmployerLink, isAdzunaUrl } = await import("../../../src/tools/jobhunt/aggregator-apply-url.js");
+    expect(isAdzunaUrl("https://www.adzuna.nl/land/ad/1")).toBe(true);
+    expect(hasNoEmployerLink("https://www.adzuna.nl/land/ad/1")).toBe(true);
+    expect(hasNoEmployerLink("https://boards.greenhouse.io/acme/jobs/1")).toBe(false);
+
+    globalThis.fetch = vi.fn();
+    const { verifyLiveness } = await import("../../../src/tools/jobhunt/liveness.js");
+    const [res] = await verifyLiveness([{ url: "https://www.adzuna.nl/land/ad/1", source: "adzuna" } as never]);
+    expect(res!.liveness).toBe("unverifiable");
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("never classifies an Adzuna page as a form to open", async () => {
+    const { classifyFormUrl } = await import("../../../src/tools/jobhunt/form-platform.js");
+    expect(classifyFormUrl("https://www.adzuna.nl/land/ad/4812345678?se=abc").supported).toBe(false);
+  });
+
+  it("resolves an Adzuna row by employer name without calling the redirect", async () => {
+    const { resolveAggregatorRow } = await import("../../../src/tools/jobhunt/aggregator-resolve.js");
+    const redirect = vi.fn();
+    const out = await resolveAggregatorRow(
+      { company: "Bol B.V.", title: "Backend Engineer", url: "https://www.adzuna.nl/land/ad/1" },
+      { redirect, boards: () => [], fetchBoard: vi.fn(), register: vi.fn() } as never,
+    );
+    expect(redirect).not.toHaveBeenCalled();
+    expect(out.url).toBeNull();
+  });
+});
+
 // ── Aggregator Sweep ─────────────────────────────────────────────────────────
 
 describe("sweepAggregators", () => {

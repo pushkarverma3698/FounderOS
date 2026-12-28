@@ -7,7 +7,7 @@
 
 import { childLogger } from "../../infra/logger.js";
 import { boardOfUrl, resolveFromBoards, type BoardFetchLike } from "./aggregator-board-match.js";
-import { isJobicyUrl, resolveEmployerApplyDetailed } from "./aggregator-apply-url.js";
+import { isAdzunaUrl, isJobicyUrl, resolveEmployerApplyDetailed } from "./aggregator-apply-url.js";
 import { resolveByNameGuess } from "./aggregator-name-guess.js";
 import { fetchBoard } from "./free-ats-source.js";
 import { getFreeBoards, registerDiscoveredBoard, type FreeBoard } from "./free-boards.js";
@@ -58,7 +58,7 @@ export async function resolveAggregatorRow(
   deps: ResolveDeps = realDeps,
 ): Promise<AggregatorResolution> {
   const url = row.url ?? "";
-  const first = isJobicyUrl(url) ? ({ url, outcome: "no redirect" } as const) : await deps.redirect(url);
+  const first = isJobicyUrl(url) || isAdzunaUrl(url) ? ({ url, outcome: "no redirect" } as const) : await deps.redirect(url);
   if (first.outcome === "redirect") {
     await registerBoard(deps, first.url, row.company);
     return { url: first.url, outcome: `resolved to ${hostOf(first.url)}` };
