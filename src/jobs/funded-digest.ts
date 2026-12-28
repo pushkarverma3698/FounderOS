@@ -22,6 +22,7 @@ import { INSIGHT_DAYS, DEDUPE_WINDOW_DAYS, companyKeyOf, identityOfRound, insigh
 import { digestKeyboard, type Button } from "../tools/jobhunt/funded-research-format.js";
 import { fundedSendTo, type FundedChat } from "./funded-chat.js";
 import { exportFundedStartups, rankRows } from "./funded-export.js";
+import { exportBoard } from "./funded-board.js";
 import { realResearchStore } from "../db/funded-research-queries.js";
 import { isListedSponsor, realResearchDeps, runDailyResearch, runFundedWeeklySummary } from "./funded-research-run.js";
 
@@ -155,8 +156,11 @@ export function realFundedDigestDeps(chat: FundedChat = "jobs"): FundedDigestDep
     store,
     isSponsor: (company) => isListedSponsor(company),
     send,
-    exportFile: (now) => exportFundedStartups((since) => store.rowsSince(since), now),
-    research: (ids) => runDailyResearch(ids, realResearchDeps(workerModel), send),
+    exportFile: async (now) => {
+      await exportFundedStartups((since) => store.rowsSince(since), now);
+      return exportBoard((since) => store.rowsSince(since), now); // T-143: the UI's board file, same moment
+    },
+    research: (ids) => runDailyResearch(ids, realResearchDeps(workerModel), send), // the count: exportFile runs again when briefs were made
   };
 }
 
