@@ -8,6 +8,8 @@
  *      /apply/api/prepare/<id> (202 started, 409 already running), then poll job-status every 2 s.
  *   3. When the status carries a url the page navigates to that row's signed answer page.
  * Server text goes in through textContent only, never innerHTML.
+ * The Startups tab (T-142): GET /apply/api/startups?q=&filter= lists funded startups, a tap opens one with its dossier
+ * (GET startups/<id>), and Sent / Skipped / Replied POST startups/<id>/<status>. Links are set as href only when https.
  */
 
 export const APPLY_HOME_SCRIPT = String.raw`(function () {
@@ -113,6 +115,82 @@ export const APPLY_HOME_SCRIPT = String.raw`(function () {
   }
 
   filterEl.addEventListener("input", render);
+
+  var stEl = { q: document.getElementById("sq"), f: document.getElementById("sf"), msg: document.getElementById("smsg"), list: document.getElementById("slist"), detail: document.getElementById("sdetail") };
+  var tabs = { jobs: document.getElementById("tab-jobs"), startups: document.getElementById("tab-startups") };
+  var panes = { jobs: document.getElementById("jobs-pane"), startups: document.getElementById("startups-pane") };
+  var stLoaded = false, stTimer = 0;
+
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+  function show(which) {
+    Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== which; tabs[k].setAttribute("aria-pressed", k === which ? "true" : "false"); });
+    if (which === "startups" && !stLoaded) { stLoaded = true; loadStartups(); }
+  }
+  function money(s) { return s.amount_millions === null ? "" : s.amount_millions + "M " + (s.currency || ""); }
+  function meta(s) { return [s.round, money(s), s.country, s.announced].filter(Boolean).join(" · "); }
+  function stState(s) { return s.outreach ? s.outreach : s.researched ? "researched" : ""; }
+
+  function loadStartups() {
+    stEl.detail.hidden = true; stEl.list.hidden = false;
+    stEl.msg.textContent = "Loading...";
+    api("GET", "startups?q=" + encodeURIComponent(stEl.q.value.trim()) + "&filter=" + encodeURIComponent(stEl.f.value)).then(function (r) {
+      if (r.code !== 200) { stEl.msg.textContent = "Could not load startups. Open this page from the bot in Telegram."; return; }
+      var items = r.data.startups || [];
+      stEl.msg.textContent = items.length ? items.length + " startups" : "No startups match.";
+      stEl.list.textContent = "";
+      var ul = document.createElement("ul");
+      items.forEach(function (s) {
+        var li = document.createElement("li"), b = el("button"), t = stState(s);
+        b.type = "button";
+        b.appendChild(el("span", s.company, "co"));
+        b.appendChild(el("span", meta(s), "st"));
+        if (t) b.appendChild(el("span", t, "st"));
+        b.addEventListener("click", function () { openStartup(s.id); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      stEl.list.appendChild(ul);
+    }, function () { stEl.msg.textContent = "Network error. Reopen this page."; });
+  }
+
+  function line(d) {
+    var box = el("div", "", "dl");
+    box.appendChild(el("b", d.label));
+    if (d.url && d.url.indexOf("https://") === 0) { var a = el("a", d.text); a.href = d.url; a.target = "_blank"; a.rel = "noopener noreferrer"; box.appendChild(a); }
+    else box.appendChild(el("span", d.text));
+    return box;
+  }
+
+  function openStartup(id) {
+    stEl.msg.textContent = "Loading...";
+    api("GET", "startups/" + id).then(function (r) {
+      if (r.code !== 200) { stEl.msg.textContent = "Could not open this startup."; return; }
+      var d = r.data, s = d.startup, box = stEl.detail;
+      stEl.msg.textContent = ""; stEl.list.hidden = true; box.hidden = false; box.textContent = "";
+      var back = el("button", "Back to the list"); back.id = "back"; back.type = "button"; back.addEventListener("click", loadStartups);
+      box.appendChild(back);
+      box.appendChild(el("h2", s.company, "grp"));
+      box.appendChild(el("p", meta(s), "sub"));
+      if (d.what_it_does) box.appendChild(line({ label: "What it does", text: d.what_it_does }));
+      if (d.reason) box.appendChild(line({ label: "Why it is here", text: d.reason }));
+      if (d.link) box.appendChild(line({ label: "Article", text: d.link, url: d.link }));
+      if (d.dossier) d.dossier.forEach(function (x) { box.appendChild(line(x)); });
+      else box.appendChild(el("p", "No dossier yet. In Telegram, send /startup " + s.company + " and tap Research.", "sub"));
+      var status = el("p", s.outreach ? "Marked " + s.outreach : "", "sub"), act = el("div", "", "act");
+      ["sent", "skipped", "replied"].forEach(function (name) {
+        var b = el("button", name[0].toUpperCase() + name.slice(1)); b.type = "button";
+        b.addEventListener("click", function () {
+          api("POST", "startups/" + id + "/" + name).then(function (p) { status.textContent = p.code === 200 ? "Marked " + name : "Could not save. Try again."; }, function () { status.textContent = "Network error. Try again."; });
+        });
+        act.appendChild(b);
+      });
+      box.appendChild(act); box.appendChild(status);
+    }, function () { stEl.msg.textContent = "Network error. Reopen this page."; });
+  }
+
+  tabs.jobs.addEventListener("click", function () { show("jobs"); });
+  tabs.startups.addEventListener("click", function () { show("startups"); });
+  stEl.q.addEventListener("input", function () { clearTimeout(stTimer); stTimer = setTimeout(loadStartups, 300); });
+  stEl.f.addEventListener("change", loadStartups);
 
   if (!initData) { say("Open this page from the bot in Telegram: send /apply."); return; }
   api("GET", "jobs").then(function (r) {
