@@ -143,6 +143,16 @@ describe("an incomplete brief is sent but not stored as final", () => {
     expect(store.rows.get(ID(1))!.research_attempts).toBe(2); // the retry ran
     expect(sent).toHaveLength(1); // and said nothing
   });
+  it("a retry whose facts come from the article alone (no company site) is sent and stored", async () => {
+    const store = memoryStore();
+    const d = deps(store, { fetchPage: async (u) => htmlToPage(u, "<p>Zentrio builds route planning software for city bike couriers.</p>") });
+    Object.assign(store.rows.get(ID(1))!, { research_attempts: 1, research_last_attempt_at: new Date(NOW.getTime() - 25 * 3_600_000) });
+    const sent: string[] = [];
+    await runDailyResearch([], d, async (h) => { sent.push(h); });
+    expect(store.rows.get(ID(1))!.research).toMatchObject({ website: null, complete: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("route planning software");
+  });
 });
 
 describe("the Monday summary", () => {
