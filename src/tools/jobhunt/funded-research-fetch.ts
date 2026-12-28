@@ -22,7 +22,13 @@ const MAX_HOPS = 3;
 const USER_AGENT = "FounderOS-research/1.0 (+read-only, one page per company)";
 
 export interface PageLink { readonly href: string; readonly text: string }
-export interface Page { readonly url: string; readonly text: string; readonly links: readonly PageLink[] }
+export interface Page {
+  readonly url: string;
+  readonly text: string;
+  readonly links: readonly PageLink[];
+  /** Job-board addresses anywhere in the raw HTML: an embedded board sits in a script or an iframe, never in a link. */
+  readonly boards?: readonly string[];
+}
 export interface FetchDeps {
   readonly resolve: (host: string) => Promise<string[]>;
   readonly fetchImpl: (url: string, init: { headers: Record<string, string>; signal: AbortSignal; redirect: "manual" }) => Promise<{
@@ -30,26 +36,27 @@ export interface FetchDeps {
   }>;
 }
 
+/** Reads at most MAX_HTML_BYTES from the wire, then stops: a huge body is cut, never buffered whole. */
+export async function cappedText(res: Response): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < MAX_HTML_BYTES) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  await reader.cancel().catch(() => undefined); // allow-failopen: the body is already read as far as needed
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export const realFetchDeps: FetchDeps = {
   resolve: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
   fetchImpl: async (url, init) => {
     const res = await fetch(url, init);
-    // Read at most MAX_HTML_BYTES from the wire, then stop: a huge body is cut, never buffered whole.
-    const text = async (): Promise<string> => {
-      const reader = res.body?.getReader();
-      if (!reader) return "";
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      while (size < MAX_HTML_BYTES) {
-        const { done, value } = await reader.read();
-        if (done || !value) break;
-        chunks.push(value);
-        size += value.byteLength;
-      }
-      await reader.cancel().catch(() => undefined); // allow-failopen: the body is already read as far as needed
-      return Buffer.concat(chunks).toString("utf8");
-    };
-    return { status: res.status, headers: res.headers, text };
+    return { status: res.status, headers: res.headers, text: () => cappedText(res) };
   },
 };
 
@@ -83,6 +90,16 @@ const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/g;
 /** Emails and phone-like numbers (9 or more digits) removed; dates and amounts stay. */
 export function redactContacts(text: string): string {
   return text.replace(EMAIL, " ").replace(PHONE, (m) => (m.replace(/\D/g, "").length >= 9 ? " " : m)).replace(/@/g, " ");
+}
+
+const BOARD_URL = /https?:\/\/(?:[a-z0-9-]{1,63}\.){0,3}(?:greenhouse\.io|lever\.co|ashbyhq\.com|recruitee\.com|smartrecruiters\.com|workable\.com|personio\.(?:com|de)|myworkdayjobs\.com|teamtailor\.com|bamboohr\.com)(?:\/[^\s"'<>\\]{0,200})?/gi;
+/** Up to 10 job-board addresses in the raw HTML. Greenhouse's embed names its board in `?for=`, so it is rewritten to the board's own address. */
+function boardUrls(html: string): string[] {
+  const found = (html.match(BOARD_URL) ?? []).slice(0, 50).map((u) => {
+    const embed = /greenhouse\.io\/embed\/[^?]{0,60}\?(?:[^#]{0,100}&(?:amp;)?)?for=([A-Za-z0-9_-]{1,80})/i.exec(u)?.[1];
+    return embed ? `https://boards.greenhouse.io/${embed}` : u;
+  });
+  return [...new Set(found)].slice(0, 10);
 }
 
 const squashSpace = (s: string): string => s.replace(/\s+/g, " ").trim();
@@ -128,6 +145,11 @@ export function htmlToPage(url: string, rawHtml: string): Page {
     const tag = html.slice(lt, nextGt + 1);
     i = nextGt + 1;
     push(" ");
+    // The description a site gives search engines: often the only text on a page that is drawn by JavaScript.
+    if (/^<meta\s/i.test(tag) && /(?:name|property)\s*=\s*["'](?:og:)?description["']/i.test(tag)) {
+      const about = /content\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+      if (about) push(` ${about[1] ?? about[2] ?? ""}. `);
+    }
     if (/^<a[\s]/i.test(tag)) {
       const m = /href\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
       anchor = m ? { href: m[1] ?? m[2] ?? "", label: "" } : null;
@@ -139,7 +161,7 @@ export function htmlToPage(url: string, rawHtml: string): Page {
       anchor = null;
     }
   }
-  return { url, text: squashSpace(redactContacts(decodeEntities(out.join("")))).slice(0, MAX_PAGE_BYTES), links };
+  return { url, text: squashSpace(redactContacts(decodeEntities(out.join("")))).slice(0, MAX_PAGE_BYTES), links, boards: boardUrls(html) };
 }
 
 async function publicHost(u: URL, deps: FetchDeps): Promise<boolean> {
@@ -152,14 +174,21 @@ async function publicHost(u: URL, deps: FetchDeps): Promise<boolean> {
 /** "refused": the site said no (401, 403, 429, 5xx) or did not answer. It may work later, so it is not the same as null. */
 export type PageResult = Page | null | "refused";
 
-/** One page; null for anything that is not a plain public HTML page; "refused" when it could not be read right now. Never throws. */
-export async function fetchPage(rawUrl: string, deps: FetchDeps = realFetchDeps): Promise<PageResult> {
+const ACCEPT = {
+  html: ["text/html", /^(text\/html|application\/xhtml)/i],
+  feed: ["application/rss+xml, application/xml, text/xml", /^(application|text)\/(rss\+|atom\+)?xml/i],
+  json: ["application/json", /^application\/(vnd\.github\+)?json/i],
+} as const;
+export interface Body { readonly url: string; readonly body: string }
+
+/** The body of one public address when it is of the wanted kind. Every address, redirect and size check lives here. Never throws. */
+export async function fetchBody(rawUrl: string, kind: keyof typeof ACCEPT, deps: FetchDeps = realFetchDeps): Promise<Body | null | "refused"> {
   try {
     let url = rawUrl;
     for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
       const u = checkUrl(url);
       if (!u || !(await publicHost(u, deps))) return null;
-      const res = await deps.fetchImpl(u.href, { headers: { "User-Agent": USER_AGENT, Accept: "text/html" }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
+      const res = await deps.fetchImpl(u.href, { headers: { "User-Agent": USER_AGENT, Accept: ACCEPT[kind][0] }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
       if (res.status >= 300 && res.status < 400) {
         const next = res.headers.get("location");
         if (!next) return null;
@@ -167,11 +196,17 @@ export async function fetchPage(rawUrl: string, deps: FetchDeps = realFetchDeps)
         continue;
       }
       if ([401, 403, 429].includes(res.status) || res.status >= 500) return "refused";
-      if (res.status !== 200 || !/^(text\/html|application\/xhtml)/i.test(res.headers.get("content-type") ?? "")) return null;
-      return htmlToPage(u.href, await res.text());
+      if (res.status !== 200 || !ACCEPT[kind][1].test(res.headers.get("content-type") ?? "")) return null;
+      return { url: u.href, body: await res.text() };
     }
     return null;
   } catch {
     return "refused"; // allow-failopen: a timeout or network error means "could not be read", retried later
   }
+}
+
+/** One page; null for anything that is not a plain public HTML page; "refused" when it could not be read right now. Never throws. */
+export async function fetchPage(rawUrl: string, deps: FetchDeps = realFetchDeps): Promise<PageResult> {
+  const got = await fetchBody(rawUrl, "html", deps);
+  return got === null || got === "refused" ? got : htmlToPage(got.url, got.body);
 }

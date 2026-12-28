@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { eq } from "drizzle-orm";
 import { closeDatabaseConnections, getDb } from "../../src/db/client.js";
+import { BRIEF_VERSION } from "../../src/tools/jobhunt/funded-research.js";
 import { fundedStartups } from "../../src/db/funded-startups-schema.js";
 import { MAX_RESEARCH_ATTEMPTS, RETRY_GAP_MS, realResearchStore, RESEARCH_CLAIM_TTL_MS } from "../../src/db/funded-research-queries.js";
 
@@ -45,9 +46,9 @@ describe.skipIf(!live)("funded research storage (real Postgres)", () => {
     expect(wins).toHaveLength(1);
     expect(await store.claim(id, new Date(now.getTime() + 60_000), "daily")).toBe(false);
     expect(await store.claim(id, new Date(now.getTime() + RESEARCH_CLAIM_TTL_MS + 1000), "daily")).toBe(true);
-    await store.save(id, { company: COMPANY }, now);
+    await store.save(id, { v: BRIEF_VERSION, company: COMPANY }, now);
     await store.release(id);
-    expect((await store.getRow(id))?.research).toEqual({ company: COMPANY });
+    expect((await store.getRow(id))?.research).toEqual({ v: BRIEF_VERSION, company: COMPANY });
     expect(await store.claim(id, new Date(now.getTime() + 3 * RESEARCH_CLAIM_TTL_MS), "daily")).toBe(false);
     expect(await store.setOutreach(id, "replied", now)).toBe(true);
     expect((await store.getRow(id))?.outreach_status).toBe("replied");
@@ -76,9 +77,27 @@ describe.skipIf(!live)("funded research storage (real Postgres)", () => {
     expect(ids).not.toContain(fresh); // tried a moment ago
     expect(ids).not.toContain(capped); // out of attempts
     expect(ids).not.toContain(stale); // sent more than 7 days ago
-    expect(ids).not.toContain(never); // never attempted: today's digest handles it
-    await store.save(old, { complete: true }, now);
+    expect(ids.indexOf(never)).toBeGreaterThanOrEqual(0); // never attempted
+    expect(ids.indexOf(never)).toBeLessThan(ids.indexOf(old)); // and first in line
+    await store.save(old, { v: BRIEF_VERSION, complete: true }, now);
     expect(await store.retryCandidates(now, 10)).not.toContain(old);
+    await store.setOutreach(never, "skipped", now);
+    expect(await store.retryCandidates(now, 10)).not.toContain(never); // he already decided
+  });
+
+  it("a brief of an older shape is researched again; research fills a missing country and never replaces a known one", async () => {
+    const store = realResearchStore();
+    const now = new Date();
+    const id = (await getDb().insert(fundedStartups).values({
+      company: COMPANY, company_key: "t135researchprobeco", announced_at: now, article_url: `https://a.example/old-shape-${Date.now()}`, article_title: "t", source: "s", verdict: "client_lead", reason: "r", sent_at: now, research: { company: COMPANY, complete: true },
+    }).returning())[0]!.id;
+    expect(await store.retryCandidates(now, 10)).toContain(id);
+    expect(await store.claim(id, now, "tap")).toBe(true);
+    await store.save(id, { v: BRIEF_VERSION, company: COMPANY }, now);
+    expect(await store.claim(id, new Date(now.getTime() + 3 * RESEARCH_CLAIM_TTL_MS), "tap")).toBe(false);
+    await store.setCountry(id, { country: "NL", verdict: "job_target", reason: "NL, AI" });
+    await store.setCountry(id, { country: "US", verdict: "skip", reason: "x" });
+    expect(await store.getRow(id)).toMatchObject({ country: "NL", verdict: "job_target", reason: "NL, AI" });
   });
 
   it("a tap spends no attempt but starts the retry gap; activeSince finds this week's tap on an old round", async () => {

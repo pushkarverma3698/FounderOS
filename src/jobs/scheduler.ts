@@ -22,6 +22,7 @@ import { runMacOfflineAlertJob } from "./mac-offline-alert.js";
 import { LIVENESS_SWEEP_CRON, runLivenessSweep } from "../tools/jobhunt/liveness-sweep.js";
 import { runFundedDigestCron } from "./funded-command.js";
 import { runFundedWeeklySummaryJob } from "./funded-digest.js";
+import { runBoardExport } from "./funded-board.js";
 import { runJobhuntFindingsCheck } from "../evolution/jobhunt-check.js";
 
 const log = childLogger({ module: "jobs-scheduler" });
@@ -130,6 +131,8 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "sponsor-register-refresh", expr: "0 3 2 * *", run: runSponsorRefreshJob, timezone: "Europe/Amsterdam" },
   { name: "liveness-sweep", expr: LIVENESS_SWEEP_CRON, run: runLivenessSweep },
   { name: "mac-offline-alert", expr: "*/30 * * * *", run: runMacOfflineAlertJob },
+  // T-143: the UI's startups file. Every 10 minutes, so it exists soon after a deploy and shows marks made in the Mini App.
+  { name: "funded-board", expr: "*/10 * * * *", run: () => runBoardExport() },
   { name: "findings", expr: "30 9 * * *", run: runJobhuntFindingsCheck, local: true },
 ];
 

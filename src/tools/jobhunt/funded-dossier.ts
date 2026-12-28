@@ -7,6 +7,7 @@
 
 import type { FundedStartupRow } from "../../db/funded-startups-schema.js";
 import type { Brief } from "./funded-research.js";
+import { FACT_LABELS } from "./funded-research-format.js";
 import { sanitizeTelegramUrl } from "./telegram-format.js";
 
 export interface DossierLine { readonly label: string; readonly text: string; readonly url?: string }
@@ -42,11 +43,14 @@ function line(label: string, text: string, url?: string | null): DossierLine {
 /** The brief's facts in reading order. A field the research did not find is left out, not shown empty. */
 export function dossierLines(b: Brief): DossierLine[] {
   const out: DossierLine[] = [];
-  if (b.website) out.push(line("Website", b.website.text, b.website.source));
+  if (b.website) out.push(line(b.website.guessed ? "Website (found by name, check it)" : "Website", b.website.text, b.website.source));
   if (b.builds) out.push(line("Builds", b.builds.text, b.builds.source));
   for (const r of b.roles) out.push(line("Open role", r.title, r.url));
   if (b.need) out.push(line("Likely need", b.need.text, b.need.source));
   if (b.contact) out.push(line("Right person's role", b.contact.text, b.contact.source));
+  for (const p of b.people ?? []) out.push(line("Person (link searches LinkedIn)", `${p.name}, ${p.role}`, p.search));
+  for (const f of b.facts ?? []) out.push(line(FACT_LABELS[f.kind], f.text, f.source));
+  for (const n of b.news ?? []) out.push(line("News", n.title, n.url));
   if (b.draft) out.push({ label: b.kind === "job" ? "Draft (job)" : "Draft (client work)", text: b.draft });
   return out;
 }
