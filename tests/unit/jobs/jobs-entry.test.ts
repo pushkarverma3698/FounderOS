@@ -49,6 +49,7 @@ describe("scheduler", () => {
       "follow-up",
       "pipeline-digest",
       "funding-grower",
+      "ready-jobs",
       "funded-startups-digest",
       "funded-startups-weekly",
       "import-boards-reminder",
