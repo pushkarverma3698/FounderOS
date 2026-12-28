@@ -1,6 +1,6 @@
 /** The publisher's URL behind a Google News link (T-135). Replies are shaped like the real ones of 2026-12-28. */
 import { describe, expect, it, vi } from "vitest";
-import { googleNewsId, parseResolved, resolveGoogleNews } from "../../../src/tools/jobhunt/funded-gnews.js";
+import { fetchGoogle, googleNewsId, parseResolved, resolveGoogleNews } from "../../../src/tools/jobhunt/funded-gnews.js";
 import { readResearchPage } from "../../../src/jobs/funded-research-run.js";
 
 const ID = "CBMiU0FVX3lxTE92WHNPczI4Z1cy";
@@ -30,6 +30,22 @@ describe("Google News links", () => {
     expect(await resolveGoogleNews(ID, vi.fn().mockRejectedValue(new Error("net")))).toBeNull();
     expect(parseResolved(reply("javascript:alert(1)"))).toBeNull();
     expect(parseResolved(reply(LINK))).toBeNull();
+  });
+
+  it("follows Google's own consent hop back to the article, and a redirect to anywhere else fails", async () => {
+    const init = { headers: {}, signal: AbortSignal.timeout(1_000), redirect: "manual" as const };
+    const to = (location: string) => new Response(null, { status: 302, headers: { location } });
+    const good = vi.fn().mockResolvedValueOnce(to("https://consent.google.com/c/o?x=1")).mockResolvedValueOnce(to(`${LINK}&ucbcb=1`)).mockResolvedValueOnce(new Response("page"));
+    expect(await (await fetchGoogle(LINK, init, good)).text()).toBe("page");
+    expect(good.mock.calls[2]![0]).toBe(`${LINK}&ucbcb=1`);
+    for (const bad of ["https://evil.example/", "http://news.google.com/x", "https://news.google.com.evil.example/"]) {
+      const f = vi.fn().mockResolvedValue(to(bad));
+      expect((await fetchGoogle(LINK, init, f)).ok).toBe(false);
+      expect(f).toHaveBeenCalledTimes(1);
+    }
+    const loop = vi.fn(async () => to(LINK));
+    expect((await fetchGoogle(LINK, init, loop as unknown as typeof fetch)).ok).toBe(false);
+    expect(loop).toHaveBeenCalledTimes(5);
   });
 
   it("research opens the publisher, retries later when it is unknown, and leaves other links alone", async () => {

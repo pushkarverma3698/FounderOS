@@ -9,6 +9,7 @@
  */
 
 import { childLogger } from "../../infra/logger.js";
+import { cappedText } from "./funded-research-fetch.js";
 
 const log = childLogger({ module: "funded-gnews" });
 
@@ -16,7 +17,24 @@ const ORIGIN = "https://news.google.com";
 const LOCALE = "hl=en-US&gl=US&ceid=US:en";
 const TIMEOUT_MS = 10_000;
 
-type FetchLike = (url: string, init: { method?: string; headers: Record<string, string>; body?: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+type FetchLike = (url: string, init: { method?: string; headers: Record<string, string>; body?: string; signal: AbortSignal; redirect: "manual" }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+
+/** From Europe the article page goes through Google's consent host and straight back, so those two hosts are followed. */
+const HOPS = new Set([ORIGIN, "https://consent.google.com"]);
+const MAX_HOPS = 4;
+
+/** Follows a GET redirect only between Google's own two hosts; one to anywhere else stays an HTTP 30x, a failure. */
+export async function fetchGoogle(url: string, init: Parameters<FetchLike>[1], get: typeof fetch = fetch): ReturnType<FetchLike> {
+  let at = url;
+  let res = await get(at, init);
+  for (let hop = 0; hop < MAX_HOPS && res.status >= 300 && res.status < 400 && init.method === undefined; hop += 1) {
+    const next = new URL(res.headers.get("location") ?? "", at);
+    if (!HOPS.has(next.origin)) break;
+    at = next.href;
+    res = await get(at, init);
+  }
+  return { ok: res.ok, status: res.status, text: () => cappedText(res) };
+}
 
 /** The article id when `raw` is a Google News article link, else null. */
 export function googleNewsId(raw: string): string | null {
@@ -25,18 +43,22 @@ export function googleNewsId(raw: string): string | null {
 
 /** Pure: the URL in a batchexecute reply, or null. The reply is `)]}'`, a blank line, then JSON. */
 export function parseResolved(body: string): string | null {
-  const rows = JSON.parse(body.slice(body.indexOf("[["))) as unknown[][];
-  const payload = rows.find((r) => r[1] === "Fbv4je")?.[2];
-  if (typeof payload !== "string") return null;
-  const url = (JSON.parse(payload) as unknown[])[1];
-  return typeof url === "string" && /^https?:\/\//i.test(url) && googleNewsId(url) === null ? url : null;
+  try {
+    const rows = JSON.parse(body.slice(body.indexOf("[["))) as unknown[][];
+    const payload = rows.find((r) => r[1] === "Fbv4je")?.[2];
+    if (typeof payload !== "string") return null;
+    const url = (JSON.parse(payload) as unknown[])[1];
+    return typeof url === "string" && /^https?:\/\//i.test(url) && googleNewsId(url) === null ? url : null;
+  } catch {
+    return null; // allow-failopen: a reply in another shape holds no URL; the caller logs it and retries later
+  }
 }
 
 /** The publisher's URL, or null when Google did not give one. Never throws. */
-export async function resolveGoogleNews(id: string, fetchImpl: FetchLike = fetch as unknown as FetchLike): Promise<string | null> {
+export async function resolveGoogleNews(id: string, fetchImpl: FetchLike = fetchGoogle): Promise<string | null> {
   const headers = { "User-Agent": "Mozilla/5.0" };
   try {
-    const page = await fetchImpl(`${ORIGIN}/rss/articles/${id}?${LOCALE}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const page = await fetchImpl(`${ORIGIN}/rss/articles/${id}?${LOCALE}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
     if (!page.ok) throw new Error(`article page HTTP ${page.status}`);
     const html = await page.text();
     const signature = /data-n-a-sg="([^"]+)"/.exec(html)?.[1];
@@ -47,7 +69,7 @@ export async function resolveGoogleNews(id: string, fetchImpl: FetchLike = fetch
       method: "POST",
       headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
       body: new URLSearchParams({ "f.req": JSON.stringify([[["Fbv4je", request, null, "generic"]]]) }).toString(),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual",
     });
     if (!reply.ok) throw new Error(`resolve HTTP ${reply.status}`);
     const url = parseResolved(await reply.text());
