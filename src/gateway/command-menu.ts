@@ -250,6 +250,7 @@ export const COMMAND_MENU: readonly MenuCommand[] = [
   { command: "routines", description: "The server's scheduled routines: pause, resume, or /routines off and on for all", group: "system" },
   { command: "focus", description: "Give every routine slot to one project for a while: /focus founderos 8h, /focus off", group: "system", example: "/focus founderos 8h" },
   { command: "funded", description: "Newly funded startups: run the 09:10 digest now", group: "system" },
+  { command: "startup", description: "Look up a funded startup and its dossier: /startup Mollie", group: "system", example: "/startup Mollie" },
   { command: "commands", description: "Every command on one screen", group: "system" },
   { command: "start", description: "What this bot can do", group: "system" },
 ];

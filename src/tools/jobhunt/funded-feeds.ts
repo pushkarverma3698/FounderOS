@@ -46,7 +46,9 @@ export const RECENCY_WINDOW_MS = 3 * 24 * 3_600_000;
 const USER_AGENT = "founderos-funded-digest/1.0 (+funding news reader)";
 
 const euStartupsUrl = FUNDING_SOURCES.find((s) => s.name === "EU-Startups")?.url ?? "https://www.eu-startups.com/feed/";
-const googleSearch = (q: string): string => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en&gl=NL&ceid=NL:en`;
+const googleSearch = (q: string, gl = "NL"): string =>
+  `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en&gl=${gl}&ceid=${gl}:en`;
+const regionalNews = (name: string, query: string, gl: string): FundedFeed => ({ name, url: googleSearch(`${query} startup raises funding when:3d`, gl), googleNews: true });
 
 export const FUNDED_FEEDS: readonly FundedFeed[] = [
   { name: "EU-Startups", url: euStartupsUrl },
@@ -58,12 +60,40 @@ export const FUNDED_FEEDS: readonly FundedFeed[] = [
   { name: "UKTN", url: "https://uktech.news/feed" },
   { name: "AlleyWatch", url: "https://alleywatch.com/feed/" },
   { name: "Google News NL", url: googleSearch("startup raises funding Netherlands when:3d"), googleNews: true },
+  // Regional feeds probed from the VPS on 2026-12-28 (HTTP 200, recent items): worldwide cover, T-141.
+  { name: "Inc42", url: "https://inc42.com/feed/" },
+  { name: "YourStory", url: "https://yourstory.com/feed" },
+  { name: "e27", url: "https://e27.co/feed/" },
+  { name: "TechNode", url: "https://technode.com/feed/" },
+  { name: "BetaKit", url: "https://betakit.com/feed/" },
+  { name: "Startup Daily", url: "https://www.startupdaily.net/feed/" },
+  { name: "SmartCompany", url: "https://www.smartcompany.com.au/feed/" },
+  { name: "Disrupt Africa", url: "https://disrupt-africa.com/feed/" },
+  { name: "TechCabal", url: "https://techcabal.com/feed/" },
+  { name: "LatamList", url: "https://latamlist.com/feed/" },
+  { name: "Contxto", url: "https://contxto.com/en/feed/" },
+  { name: "Startupi", url: "https://startupi.com.br/feed/" },
+  { name: "Maddyness", url: "https://www.maddyness.com/feed/" },
+  { name: "Sifted", url: "https://sifted.eu/feed" },
+  { name: "Deutsche Startups", url: "https://www.deutsche-startups.de/feed/" },
+  { name: "Crunchbase News", url: "https://news.crunchbase.com/feed/" },
+  { name: "GeekWire", url: "https://www.geekwire.com/feed/" },
+  { name: "PR Newswire VC", url: "https://www.prnewswire.com/rss/financial-services-latest-news/venture-capital-list.rss" },
+  { name: "The Recursive", url: "https://therecursive.com/feed/" },
+  { name: "The SaaS News", url: "https://www.thesaasnews.com/feed" },
+  regionalNews("Google News India", "India", "IN"),
+  regionalNews("Google News Southeast Asia", "Singapore OR Indonesia OR Vietnam", "SG"),
+  regionalNews("Google News Middle East", "UAE OR Saudi OR Egypt OR Israel", "AE"),
+  regionalNews("Google News Africa", "Nigeria OR Kenya OR \"South Africa\"", "NG"),
+  regionalNews("Google News Latin America", "Brazil OR Mexico OR Colombia", "BR"),
+  regionalNews("Google News Australia", "Australia OR \"New Zealand\"", "AU"),
   { name: "Google News AI", url: googleSearch("AI startup raises seed OR \"Series A\" when:3d"), googleNews: true },
 ];
 
 /** Words that make a headline worth a model call. Cheap and lenient: the model and the code checks decide. */
 const FUNDING_WORDS: readonly string[] = [
   "raise", "funding", "seed", "series", "round", "secure", "investment", "invest", "financing", "million", "backed", "€", "$", "£",
+  "₹", "crore", "lakh", "naira", "₦", "rand", "levée", "lève", "finanzierung", "millionen", "rodada", "aporte", "inversión", "ronda",
 ];
 
 const ITEM_PATTERN = /<item[\s>][\s\S]*?<\/item>/gi;

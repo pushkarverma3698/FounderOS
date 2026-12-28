@@ -128,3 +128,9 @@ describe("parsing hostile HTML stays linear", () => {
     expect(p.links[0]!.text).not.toContain("@");
   });
 });
+
+describe("a page with a lot of inline style before the text (715 KB article, 2026-12-28)", () => {
+  it("still yields the text", () => {
+    expect(htmlToPage("https://a.example/", `<style>${"a{b:c}".repeat(100_000)}</style><p>Zentrio raises</p>`).text).toBe("Zentrio raises");
+  });
+});
