@@ -77,7 +77,7 @@ describe("extractBoardToken", () => {
     });
     expect(extractBoardToken("https://jobs.eu.lever.co/mollie/xyz-789")).toEqual({
       ats: "lever",
-      token: "mollie",
+      token: "eu/mollie", // the bare slug 404s on Lever's global API (T-147)
     });
   });
 

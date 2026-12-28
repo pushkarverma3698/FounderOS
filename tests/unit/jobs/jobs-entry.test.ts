@@ -52,7 +52,7 @@ describe("scheduler", () => {
       "ready-jobs",
       "funded-startups-digest",
       "funded-startups-weekly",
-      "import-boards-reminder",
+      "board-import",
       "paid-sweep",
       "apply-evening-batch",
       "workday-coverage",
@@ -63,7 +63,7 @@ describe("scheduler", () => {
       "funded-board",
       "findings",
     ]);
-    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "20 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "50 8 * * *", "10 9 * * *", "20 9 * * 1", "0 10 1 * *", "30 18 * * *", "0 19 * * *", "35 9 * * *", "15 10 * * 1", "0 3 2 * *", "20 */4 * * *", "*/30 * * * *", "*/10 * * * *", "30 9 * * *"]);
+    expect(registered.map((r) => r.expr)).toEqual(["*/30 * * * *", "20 * * * *", "0 9 * * *", "0 9 * * 1", "0 2 * * *", "50 8 * * *", "10 9 * * *", "20 9 * * 1", "45 4 * * 0", "30 18 * * *", "0 19 * * *", "35 9 * * *", "15 10 * * 1", "0 3 2 * *", "20 */4 * * *", "*/30 * * * *", "*/10 * * * *", "30 9 * * *"]);
     expect(registered.at(-1)?.tz).toBeTruthy(); // findings run in the founder's timezone
   });
 });

@@ -55,12 +55,10 @@
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { mapWithConcurrencyLimit } from "../src/core/concurrency.js";
 import {
   boardMatchKey,
   joinEmployerBoards,
   joinSponsorBoards,
-  parseAtsCorpus,
   parseEmployerList,
   stripSiteSuffix,
   toBoardCsvRows,
@@ -75,19 +73,19 @@ import {
   type FreeAts,
   type FreeBoard,
 } from "../src/tools/jobhunt/free-boards.js";
-import { countryFromLocation } from "../src/tools/jobhunt/country.js";
-import { fetchBoard, BOARD_CONCURRENCY } from "../src/tools/jobhunt/free-ats-source.js";
-import { WIFE_FINANCE_PROFILE } from "../src/tools/jobhunt/profiles/wife-nl-finance.js";
+import {
+  AUTO_IMPORT_PLATFORMS,
+  fetchCorpus,
+  hiresInNetherlands,
+  NL_FINANCE_EMPLOYERS_PATH,
+  verifyLive,
+} from "../src/tools/jobhunt/board-import-run.js";
 import {
   parseSponsorCsv,
   registerPathFrom,
   REPO_ROOT,
 } from "../src/tools/jobhunt/sponsor-registry.js";
 
-const NL_FINANCE_EMPLOYERS_PATH = resolve(
-  REPO_ROOT,
-  "docs/strategy/data/nl-finance-employers.csv",
-);
 const IN_TECH_EMPLOYERS_PATH = resolve(
   REPO_ROOT,
   "docs/strategy/data/in-tech-employers.csv",
@@ -101,156 +99,6 @@ const UK_SPONSOR_REGISTER_PATH = resolve(
   "docs/strategy/data/uk-sponsors-work.csv",
 );
 const UK_FALLBACK_PATH = "/tmp/uk-sponsors-work.csv";
-
-/**
- * The profile whose country vocabulary decides what "in the Netherlands" means
- * here. Borrowed rather than re-derived: it is the only NL-ONLY profile in the
- * repo, and `countryFromLocation` reads its city list — so this check answers the
- * question with exactly the strings the free lane will screen these boards under,
- * not with a second hand-written list of Dutch place names that could drift.
- */
-const NL_ONLY_PROFILE = WIFE_FINANCE_PROFILE;
-
-const CORPUS_BASE =
-  "https://raw.githubusercontent.com/kalil0321/ats-scrapers/main/ats-companies";
-
-/**
- * The floor below which an upstream corpus is treated as broken rather than small.
- *
- * A truncated third-party file and a market with no sponsors on that platform
- * produce the same number of candidates at the far end, and that ambiguity is the
- * exact failure `MIN_EXPECTED_BOARDS` already guards against on our own registry.
- * Set at roughly 70% of the row counts observed on 2026-08-20 (greenhouse 6,032 ·
- * lever 2,403 · ashby 3,449 · recruitee 1,165), 2026-08-21 (smartrecruiters
- * 2,747 · workable 4,268) and 2026-08-22 (personio 2,463), so ordinary upstream
- * churn passes and a fetch that silently returned a fragment does not.
- */
-const CORPUS_FLOORS: Readonly<Record<FreeAts, number>> = {
-  greenhouse: 4000,
-  lever: 1600,
-  ashby: 2400,
-  recruitee: 800,
-  smartrecruiters: 1900,
-  workable: 2900,
-  personio: 1700,
-  // Added 2026-08-24 at ~70% of the rows observed that day: workday 3,530 ·
-  // teamtailor 1,464 · bamboohr 5,632.
-  workday: 2400,
-  teamtailor: 1000,
-  bamboohr: 3900,
-};
-
-const FETCH_TIMEOUT_MS = 30_000;
-
-async function fetchCorpus(ats: FreeAts): Promise<AtsCorpusRow[]> {
-  const url = `${CORPUS_BASE}/${ats}.csv`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
-  let csv: string;
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    csv = await response.text();
-  } catch (err) {
-    throw new Error(`Could not fetch the ${ats} corpus from ${url}: ${(err as Error).message}`);
-  } finally {
-    clearTimeout(timer);
-  }
-
-  const rows = parseAtsCorpus(csv);
-  const floor = CORPUS_FLOORS[ats];
-  if (rows.length < floor) {
-    throw new Error(
-      `The ${ats} corpus parsed only ${rows.length} rows (expected at least ${floor}). ` +
-        `A truncated corpus and a platform with no sponsors on it look identical — ` +
-        `refusing to import from it.`,
-    );
-  }
-
-  console.log(`  ${ats.padEnd(12)} ${String(rows.length).padStart(5)} companies`);
-  return rows;
-}
-
-interface Verified {
-  readonly board: CandidateBoard;
-  readonly live: boolean;
-  readonly error: string | null;
-  /** How many of the postings this board returned are located in the Netherlands. */
-  readonly nlPostings: number;
-}
-
-/**
- * How a rate-limited candidate is retried.
- *
- * Recruitee answers 429 to a burst of eight, and 28 real boards — RTL, LOGEX,
- * LessonUp, Zara — came back "dead" on the first pass purely because of it. A 429
- * is the host asking us to slow down; treating it as proof the board does not
- * exist would drop a live employer from the registry permanently, which is the
- * silent-shrink failure this import is otherwise built to avoid. Only an answer
- * that survives a slow, patient retry counts as dead.
- */
-const RATE_LIMIT_RETRIES = 2;
-const RATE_LIMIT_CONCURRENCY = 2;
-const RATE_LIMIT_BACKOFF_MS = 10_000;
-
-const isRateLimited = (error: string): boolean => error.includes("429");
-
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-
-async function pollOnce(board: CandidateBoard, market: BoardMarket = "NL"): Promise<Verified> {
-  const result = await fetchBoard({
-    name: board.name,
-    ats: board.ats,
-    token: board.token,
-    markets: [market],
-  });
-  if (!result.ok) return { board, live: false, error: result.error, nlPostings: 0 };
-
-  const nlPostings = result.candidates.filter(
-    (c) => countryFromLocation(c.location, NL_ONLY_PROFILE) === "NL",
-  ).length;
-  return { board, live: true, error: null, nlPostings };
-}
-
-/**
- * Poll each candidate, at the same concurrency the sweep itself uses.
- *
- * Reuses `fetchBoard` rather than re-deriving the URL shapes, so a candidate is
- * verified by exactly the request the free lane will make of it every 30 minutes.
- * A board that verifies here but 404s there would mean the two disagreed, which is
- * the one thing this step exists to rule out.
- */
-async function verifyLive(
-  candidates: readonly CandidateBoard[],
-  market: BoardMarket = "NL",
-): Promise<Verified[]> {
-  const results = new Map<string, Verified>();
-  let pending = [...candidates];
-  let limit = BOARD_CONCURRENCY;
-
-  for (let attempt = 0; attempt <= RATE_LIMIT_RETRIES && pending.length > 0; attempt++) {
-    if (attempt > 0) {
-      console.log(
-        `  ${pending.length} rate-limited — retrying in ${RATE_LIMIT_BACKOFF_MS / 1000}s ` +
-          `at concurrency ${limit}`,
-      );
-      await sleep(RATE_LIMIT_BACKOFF_MS);
-    }
-
-    for (const verified of await mapWithConcurrencyLimit(pending, limit, (b) => pollOnce(b, market))) {
-      results.set(`${verified.board.ats}:${verified.board.token}`, verified);
-    }
-
-    pending = pending.filter((b) => {
-      const v = results.get(`${b.ats}:${b.token}`);
-      return v !== undefined && !v.live && isRateLimited(v.error ?? "");
-    });
-    limit = RATE_LIMIT_CONCURRENCY;
-  }
-
-  return [...results.values()];
-}
 
 /**
  * Load whichever employer list this run joins against, and say how big it is.
@@ -433,8 +281,11 @@ async function main(): Promise<void> {
 
   console.log("Fetching upstream ATS corpora:");
   const corpora = new Map<FreeAts, readonly AtsCorpusRow[]>();
-  for (const ats of FREE_ATS_PLATFORMS) {
-    corpora.set(ats, await fetchCorpus(ats));
+  // --no-workday: Workday answers the VPS 429 most of the time, so its candidates cannot be verified there (T-149).
+  for (const ats of args.includes("--no-workday") ? AUTO_IMPORT_PLATFORMS : FREE_ATS_PLATFORMS) {
+    const rows = await fetchCorpus(ats);
+    console.log(`  ${ats.padEnd(12)} ${String(rows.length).padStart(5)} companies`);
+    corpora.set(ats, rows);
   }
 
   const candidates = source.join(existing, corpora);
@@ -456,7 +307,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  console.log(`\nVerifying all ${candidates.length} live (concurrency ${BOARD_CONCURRENCY})…`);
+  console.log(`\nVerifying all ${candidates.length} live …`);
   const verified = await verifyLive(candidates, source.market);
   const dead = verified.filter((v) => !v.live);
 
@@ -465,36 +316,16 @@ async function main(): Promise<void> {
     console.log(`    dead  ${d.board.ats}/${d.board.token}  (${d.board.name}) — ${d.error}`);
   }
 
-  // In employer mode the join key is a BRAND, and a brand is not a country. It
-  // cannot tell `Deloitte Netherlands` from `Deloitte Nordic`, `Deloitte AT` or
-  // the `Deloitte` on SmartRecruiters that turns out to be Australia — all four
-  // reduce to the same key, and all four are live. The postings themselves can:
-  // a board that answered with work in the target market is the right entity's
-  // board, and one that answered with none is another country's. Scoped to NL
-  // employer mode specifically: the IN/DE/UK employer lists key on national
-  // corpora (in-tech, de-tech, UK sponsor register) that don't share this
-  // cross-region brand collision the same way, and the sponsor-register mode
-  // does not apply this filter at all — its rows are legal entities in the
-  // target country by construction.
-  //
-  // Reported by name, never silently dropped, and NOT permanent — this import is
-  // re-runnable, so a genuinely in-market employer that happened to be between
-  // vacancies today is picked up by the next run rather than blacklisted.
-  const offMarket = source.isEmployerMode && source.market === "NL"
-    ? verified.filter((v) => v.live && v.nlPostings === 0)
-    : [];
-  const live = verified
-    .filter((v) => v.live && (!source.isEmployerMode || source.market !== "NL" || v.nlPostings > 0))
-    .map((v) => v.board);
-
-  if (source.isEmployerMode && source.market === "NL") {
-    console.log(`  with NL postings: ${live.length}   live but no NL postings: ${offMarket.length}`);
-    for (const v of verified.filter((x) => x.live && x.nlPostings > 0)) {
-      console.log(`    keep  ${v.board.ats}/${v.board.token}  (${v.board.name}) — ${v.nlPostings} NL`);
-    }
-    for (const v of offMarket) {
-      console.log(`    skip  ${v.board.ats}/${v.board.token}  (${v.board.name}) — 0 NL postings`);
-    }
+  // A name match is not a country (`Deloitte` is also Deloitte Australia), so an NL import keeps only the boards that
+  // list a Dutch vacancy now. Skips are printed by name and are not permanent: the weekly cron re-checks them.
+  const isNl = source.market === "NL";
+  const kept = verified.filter((v) => (isNl ? hiresInNetherlands(v) : v.live));
+  const live = kept.map((v) => v.board);
+  if (isNl) {
+    const offMarket = verified.filter((v) => v.live && !hiresInNetherlands(v));
+    console.log(`  with NL postings: ${kept.length} (${kept.reduce((n, v) => n + v.nlPostings, 0)} NL jobs)   live but none in NL: ${offMarket.length}`);
+    for (const v of kept) console.log(`    keep  ${v.board.ats}/${v.board.token}  (${v.board.name}) — ${v.nlPostings} of ${v.postings} in NL`);
+    for (const v of offMarket) console.log(`    skip  ${v.board.ats}/${v.board.token}  (${v.board.name}) — 0 of ${v.postings} in NL`);
   }
 
   const rows = toBoardCsvRows(live, source.market);

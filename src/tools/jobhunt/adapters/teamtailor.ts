@@ -50,6 +50,8 @@ export const teamtailorAdapter: AtsAdapter = {
   platformName: "teamtailor",
 
   getBoardUrl(board: FreeBoard): string {
+    // A token with a dot is the employer's own domain (`careers.acme.com`), which serves the same feed (T-147).
+    if (board.token.includes(".")) return `https://${board.token}/jobs.json`;
     const token = encodeURIComponent(board.token);
     return `https://${token}.teamtailor.com/jobs.json`;
   },

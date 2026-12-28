@@ -1,6 +1,9 @@
 import { AtsAdapter, NormalizedJob, parsePostedAt, decodeJobBody, withPathSuffix } from "./types.js";
 import { FreeBoard } from "../free-boards.js";
 
+/** A token `eu/<slug>` is a board in Lever's EU region: its own host, and a 404 on the global API (T-147). */
+export const LEVER_EU_PREFIX = "eu/";
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -58,8 +61,9 @@ export const leverAdapter: AtsAdapter = {
   platformName: "lever",
 
   getBoardUrl(board: FreeBoard): string {
-    const token = encodeURIComponent(board.token);
-    return `https://api.lever.co/v0/postings/${token}?mode=json`;
+    const eu = board.token.startsWith(LEVER_EU_PREFIX);
+    const token = encodeURIComponent(eu ? board.token.slice(LEVER_EU_PREFIX.length) : board.token);
+    return `https://api.${eu ? "eu." : ""}lever.co/v0/postings/${token}?mode=json`;
   },
 
   getWireFormat(): "json" {
