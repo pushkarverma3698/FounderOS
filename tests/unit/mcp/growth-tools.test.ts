@@ -100,3 +100,28 @@ describe("hub scope", () => {
     expect(hubTools("brain").map((t) => t.name)).not.toContain("funded_startups_list");
   });
 });
+
+describe("funded_startups_list with a company (T-142)", () => {
+  const BRIEF = { company: "Old", kind: "job", website: { text: "old.example", source: "https://old.example" }, builds: null, roles: [], need: null, contact: null, draft: "Hi there", researchedAt: "2026-12-26T00:00:00Z" };
+  const ask = async (args: Record<string, unknown>, found: FundedStartupRow[]) => {
+    let name = "";
+    const r = await callGrowthTool("funded_startups_list", args, { ...deps(null), fundedByName: async (n) => { name = n; return found; } });
+    return { r, name, t: text(r) };
+  };
+  it("returns the stored dossier, the outreach state and skipped rows, whatever the date", async () => {
+    const stored = { ...row("Old", "skip", "2025-01-01"), research: BRIEF, outreach_status: "sent", outreach_at: new Date("2026-12-27T00:00:00Z") } as FundedStartupRow;
+    const { r, name, t } = await ask({ company: " Old " }, [stored]);
+    expect(r?.isError).toBeFalsy();
+    expect(name).toBe("Old");
+    const [item] = JSON.parse(t.slice(t.indexOf("["))) as Array<Record<string, unknown>>;
+    expect(item).toMatchObject({ company: "Old", outreach: "sent", researched: true, verdict: "skip", dossier: [{ label: "Website", text: "old.example" }, { label: "Draft (job)", text: "Hi there" }] });
+  });
+  it("says so when nothing is stored, and has a null dossier before research", async () => {
+    expect((await ask({ company: "Nope" }, [])).t).toContain('No stored funding round for "Nope"');
+    const { t } = await ask({ company: "New" }, [row("New", "job_target", "2026-12-25")]);
+    expect(JSON.parse(t.slice(t.indexOf("[")))[0].dossier).toBeNull();
+  });
+  it("documents the company argument", () => {
+    expect(JSON.stringify(GROWTH_TOOLS[1]?.inputSchema)).toContain("company");
+  });
+});
