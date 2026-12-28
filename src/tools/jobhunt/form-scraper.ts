@@ -379,7 +379,7 @@ export async function scrapePageFields(page: Page, platform: FormPlatform): Prom
       type: kind,
       label: effectiveLabel,
       required: r.required || requiredFromLabel,
-      options,
+      options, ...(r.name ? { name: r.name } : {}),
     });
   }
 
