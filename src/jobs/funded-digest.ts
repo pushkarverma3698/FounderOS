@@ -83,7 +83,7 @@ async function storeOutcomes(deps: FundedDigestDeps, outcomes: readonly ArticleO
   for (const r of rounds) {
     const identity = identityOfRound(r);
     if (isDuplicateRound(identity, known)) continue;
-    const score = scoreStartup({ country: r.country, sector: r.sector, round: r.round, isSponsor: deps.isSponsor(r.company) });
+    const score = scoreStartup({ country: r.country, sector: r.sector, round: r.round, isSponsor: deps.isSponsor(r.company), amountMillions: r.amountMillions, currency: r.currency });
     const row: NewFundedStartup = {
       company: r.company, company_key: identity.companyKey, round: r.round, amount_millions: r.amountMillions === null ? null : String(r.amountMillions),
       currency: r.currency, country: r.country, what_it_does: r.whatItDoes, sector: r.sector, announced_at: r.announcedAt,
