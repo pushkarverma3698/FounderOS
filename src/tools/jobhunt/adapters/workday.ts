@@ -142,6 +142,19 @@ export const workdayAdapter: AtsAdapter = {
     };
   },
 
+  /**
+   * Measured 2026-12-28: "Netherlands" as search text returned 35 of ABB's 2,000 postings and 11 of
+   * AstraZeneca's 1,341, nearly all Dutch. The newest 100 of a board that size hold few of them.
+   */
+  getMarketRequest(board: FreeBoard, offset: number): BoardRequest | null {
+    if (!board.markets.includes("NL")) return null;
+    return {
+      url: `${cxs(coordsOrThrow(board))}/jobs`,
+      method: "POST",
+      body: JSON.stringify({ limit: PAGE_SIZE, offset, appliedFacets: {}, searchText: "Netherlands" }),
+    };
+  },
+
   getWireFormat(): "json" {
     return "json";
   },

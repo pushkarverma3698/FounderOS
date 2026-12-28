@@ -18,7 +18,9 @@
 
 import { childLogger } from "../../infra/logger.js";
 import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
-import { fetchJson } from "./free-ats-transport.js";
+import { HttpStatusError, fetchJson } from "./free-ats-transport.js";
+import { PacingBudgetError, WorkdayPausedError, paced, workdayTenant } from "./workday-pacing.js";
+import { forgetRefusedBody, rememberRefusedBody } from "./pending-bodies.js";
 import { getAdapter } from "./adapters/index.js";
 import type { AtsAdapter, NormalizedJob as FreeCandidate } from "./adapters/types.js";
 import { mergeDetailLocation } from "./free-ingest-filters.js";
@@ -86,7 +88,9 @@ export async function hydrateDescriptions(
     if (url === null) return candidate;
 
     try {
-      const payload = (await fetchJson(url, DESCRIPTION_TIMEOUT_MS)) as Record<string, unknown>;
+      const tenant = workdayTenant(candidate.board.token);
+      const payload = (await paced(candidate.board.ats, () => fetchJson(url, DESCRIPTION_TIMEOUT_MS), undefined, tenant)) as Record<string, unknown>;
+      forgetRefusedBody(candidate);
       // For a `dateOnlyInDetail` platform this is the FIRST point at which the
       // posting's real publication date exists. Everything before it treated the
       // date as unknown rather than as absent, deliberately.
@@ -96,6 +100,9 @@ export async function hydrateDescriptions(
       const location = applyDetailLocation(candidate, adapter, payload);
       return { ...candidate, postedAt, location, description: adapter.extractBody(payload) || null };
     } catch (err) {
+      // Paused = its tenant already answered 429 this sweep; either way the page was refused, not missing.
+      const refused = err instanceof WorkdayPausedError || err instanceof PacingBudgetError || (err instanceof HttpStatusError && err.status === 429);
+      if (candidate.board.ats === "workday" && refused) rememberRefusedBody(candidate);
       log.warn(
         { board: candidate.board.token, id: candidate.externalId, err: (err as Error).message },
         "Could not fetch posting body",

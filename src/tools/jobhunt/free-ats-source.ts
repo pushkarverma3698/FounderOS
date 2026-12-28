@@ -31,14 +31,16 @@ import { mapWithConcurrencyLimit } from "../../core/concurrency.js";
 import { describeSkips, getLastRegistrySkips, type FreeAts, type FreeBoard } from "./free-boards.js";
 import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
-import { fetchedKeys } from "./workday-coverage.js";
-import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, rewindWorkdayCursor, workdayTenant } from "./workday-pacing.js";
+import { fetchedKeys, workdayFetchedToday } from "./workday-coverage.js";
+import { fetchBoardPages, uniquePostings } from "./board-pages.js";
+import { pendingBodies } from "./pending-bodies.js";
+import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, requeueWorkdayBoards, workdayTenant } from "./workday-pacing.js";
 import { carriedFirst, recordRateLimited } from "./rate-limit-carry.js";
 import { buildPlatformHealth, type PlatformHealth } from "./platform-health.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
 import { describeFailedBoards, retiredBoards, type BoardReason } from "./board-failure.js";
 import { getAdapter } from "./adapters/index.js";
-import { decodeJobBody, employerOf, type NormalizedJob as FreeCandidate } from "./adapters/types.js";
+import { decodeJobBody, employerOf, type BoardRequest, type NormalizedJob as FreeCandidate } from "./adapters/types.js";
 
 // Re-exported so this module's public surface — and every test and caller that
 // already imports from it — keeps resolving after the 2026-08-21 split.
@@ -224,40 +226,26 @@ export async function fetchBoard(
   }
 
   const format = adapter.getWireFormat();
-  const paging = adapter.paging;
-  const payloads: unknown[] = [];
+  const ask = async (url: string, request?: BoardRequest): Promise<unknown> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, deps.cache === null ? null : boardCache, request), undefined, workdayTenant(board.token));
+      } catch (err) {
+        if (attempt >= attemptsFor(board.ats, BOARD_ATTEMPTS) || !isRetryable(err)) throw err;
+        if (board.ats === "workday" && err instanceof HttpStatusError && err.status === 429) throw err; // #1387: no in-sweep retry
+        let delay = retryDelayMs(attempt, Math.random());
+        if (err instanceof HttpStatusError && err.retryAfterMs) {
+          if (err.retryAfterMs > 60_000) throw err; // Don't hang the worker for more than a minute
+          delay = Math.max(delay, err.retryAfterMs);
+        }
+        await deps.sleep(delay);
+      }
+    }
+  };
+  let payloads: unknown[];
 
   try {
-    for (let page = 0; page < (paging?.maxPages ?? 1); page++) {
-      const offset = page * (paging?.pageSize ?? 0);
-      const request = adapter.getBoardRequest?.(board, offset);
-      const url = request?.url ?? adapter.getBoardUrl(board);
-
-      let payload: unknown;
-      for (let attempt = 1; ; attempt++) {
-        try {
-          payload = await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, deps.cache === null ? null : boardCache, request), undefined, workdayTenant(board.token));
-          break;
-        } catch (err) {
-          if (attempt >= attemptsFor(board.ats, BOARD_ATTEMPTS) || !isRetryable(err)) throw err;
-          if (board.ats === "workday" && err instanceof HttpStatusError && err.status === 429) throw err; // #1387: no in-sweep retry
-          let delay = retryDelayMs(attempt, Math.random());
-          if (err instanceof HttpStatusError && err.retryAfterMs) {
-            if (err.retryAfterMs > 60_000) throw err; // Don't hang the worker for more than a minute
-            delay = Math.max(delay, err.retryAfterMs);
-          }
-          await deps.sleep(delay);
-        }
-      }
-      payloads.push(payload);
-
-      // Stop at the real end of the board rather than always spending maxPages.
-      // An unknown total stops after this page: guessing there is more would poll
-      // a third party for nothing on every board that does not report one.
-      if (!paging) break;
-      const total = adapter.totalFrom?.(payload) ?? null;
-      if (total === null || offset + paging.pageSize >= total) break;
-    }
+    payloads = await fetchBoardPages(adapter, board, ask);
   } catch (err) {
     const status = err instanceof HttpStatusError ? err.status : undefined;
     const kind = err instanceof NotJsonError ? ({ kind: "not-json" } as const) : {};
@@ -265,7 +253,7 @@ export async function fetchBoard(
   }
 
   try {
-    return { ok: true, board, candidates: payloads.flatMap((p) => adapter.listJobs(p, board)), ...employerOf(adapter, payloads[0]) };
+    return { ok: true, board, candidates: uniquePostings(payloads.flatMap((p) => adapter.listJobs(p, board))), ...employerOf(adapter, payloads[0]) };
   } catch (err) {
     return { ok: false, board, error: (err as Error).message };
   }
@@ -305,7 +293,7 @@ export async function sweepBoards(
 ): Promise<BoardSweep> {
   workdayGate.reset();
   const plan = health ? await planBoardPolls(boards, health) : { poll: boards, skipped: [] };
-  const poll = selectWorkdayBoards(plan.poll);
+  const poll = selectWorkdayBoards(plan.poll, Date.now(), health ? await workdayFetchedToday() : undefined);
 
   // Grouped by platform so each is bounded at its own rate (PLATFORM_CONCURRENCY).
   // Groups run concurrently, so a slow platform never serialises behind another.
@@ -336,7 +324,7 @@ export async function sweepBoards(
   const deferred = deferredResults.length;
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
   finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-80: Workday 429s ~95% of VPS requests at any pace, so no tenant backoff
-  rewindWorkdayCursor(deferred); // boards the 429 kept from asking lead the next sweep
+  requeueWorkdayBoards(deferredResults.map((r) => r.board.token)); // boards the 429 kept from asking lead the next sweep
   const platformHealth = buildPlatformHealth(boards, plan.skipped, results, deferredResults);
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
@@ -351,6 +339,8 @@ export async function sweepBoards(
       failures.push(`${result.board.ats}/${result.board.token}: ${result.error}`);
     }
   }
+
+  if (health) candidates.push(...pendingBodies(candidates)); // T-149: detail pages refused earlier
 
   // The registry's own drops, alongside the sweep's. A corpus import that wrote
   // a platform typo removes boards silently otherwise, and MIN_EXPECTED_BOARDS
