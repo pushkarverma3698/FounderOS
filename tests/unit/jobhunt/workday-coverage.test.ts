@@ -31,10 +31,10 @@ const { sweepBoards } = await import("../../../src/tools/jobhunt/free-ats-source
 const { resetWorkdayRotation, finishWorkdaySweep, selectWorkdayBoards, WORKDAY_BACKOFF_MAX_MS } = await import(
   "../../../src/tools/jobhunt/workday-pacing.js"
 );
-const { workdayCoverageLine, recordWorkdayCoverage, resetWorkdayCoverage, workdayCoverageStatePath, workdayTrackingSince } = await import("../../../src/tools/jobhunt/workday-coverage.js");
+const { workdayCoverageLine, recordWorkdayCoverage, resetWorkdayCoverage, workdayCoverageStatePath, workdayFetchedToday, workdayTrackingSince } = await import("../../../src/tools/jobhunt/workday-coverage.js");
 import type { FreeBoard } from "../../../src/tools/jobhunt/free-boards.js";
 
-const wd = (i: number): FreeBoard => ({ name: `T${i}`, ats: "workday", token: `t${i}/wd5/site${i}`, markets: ["NL"] });
+const wd = (i: number): FreeBoard => ({ name: `T${i}`, ats: "workday", token: `t${i}/wd5/site${i}`, markets: ["DE"] });
 const reply429 = () => ({ ok: false, status: 429, json: async () => ({}), headers: new Headers(), body: { cancel: async () => {} } });
 const reply200 = () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ total: 0, jobPostings: [] }) });
 
@@ -97,6 +97,7 @@ describe("workday coverage metric", () => {
   it("total excludes a dead board the planner dropped", async () => {
     mockFetch.mockImplementation(async () => reply200());
     const boards = Array.from({ length: 10 }, (_, i) => wd(i));
+    await workdayFetchedToday(); // real file read, before the fake clock runs
     const p = sweepBoards(boards, {} as never);
     await vi.runAllTimersAsync();
     expect((await p).workday?.total).toBe(9);

@@ -14,8 +14,9 @@ import type { FreeBoard } from "../../../src/tools/jobhunt/free-boards.js";
 
 const WINDOW_MS = 250; // stub limiter: two request starts closer than this earn a 429
 
+/** Not Dutch: a Dutch board adds one market request per read (workday-nl-first.test.ts). */
 function wdBoard(i: number): FreeBoard {
-  return { name: `T${i}`, ats: "workday", token: `t${i}/wd5/site${i}`, markets: ["NL"] };
+  return { name: `T${i}`, ats: "workday", token: `t${i}/wd5/site${i}`, markets: ["DE"] };
 }
 
 beforeEach(() => {

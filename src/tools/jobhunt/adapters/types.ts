@@ -64,6 +64,12 @@ export interface AtsAdapter {
    */
   getBoardRequest?(board: FreeBoard, offset: number): BoardRequest;
 
+  /**
+   * A page of the board's postings in the target market, asked before the newest-first pages.
+   * Null when the board is not on file for that market.
+   */
+  getMarketRequest?(board: FreeBoard, offset: number): BoardRequest | null;
+
   /** Present only when the platform pages. Absent means one request per board. */
   readonly paging?: BoardPaging;
 

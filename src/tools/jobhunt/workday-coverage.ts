@@ -81,6 +81,12 @@ export async function workdayTrackingSince(now: number = Date.now()): Promise<nu
   return trackingSince ?? now;
 }
 
+/** Boards read in the last 24 h, so a sweep spends its requests on the others (T-149). */
+export async function workdayFetchedToday(now: number = Date.now()): Promise<ReadonlySet<string>> {
+  await ensureLoaded(now);
+  return new Set([...lastFetched].filter(([, ms]) => now - ms <= DAY_MS).map(([token]) => token));
+}
+
 async function saveState(now: number): Promise<void> {
   const path = workdayCoverageStatePath();
   const tmp = `${path}.${process.pid}.${randomUUID()}.tmp`;
