@@ -276,8 +276,8 @@ export async function runFreeSweep(): Promise<void> {
     // harvest lifecycle was `ingest.ts` — the metered sweep, whose cron was
     // removed on 2026-08-21. Net effect: the registry's self-growth mechanism had
     // not written a board since, and `/opt/founderos-data/free-ats-discovered.csv`
-    // did not exist on the box. The monthly "run pnpm jobhunt:import-boards"
-    // reminder in scheduler.ts was the only thing still growing it.
+    // did not exist on the box. The weekly `board-import` cron (T-147) is the
+    // other thing that grows it.
     //
     // Harvested from the CANDIDATES rather than from `harvestedTokens`, because
     // those carry the company name `harvestNewBoardTokens` needs. `country` is

@@ -52,7 +52,7 @@ export function boardOn(page: Page, company: string, onCareersPage: boolean): Fr
     const account = /^https?:\/\/apply\.workable\.com\/([a-z0-9-]{2,60})\/?(?:[?#]|$)/i.exec(url)?.[1];
     const found = account ? { ats: "workable" as const, token: account } : extractBoardToken(url);
     if (!found || /^(embed|api|www|static|cdn)$/i.test(found.token)) continue;
-    const token = norm(found.token).replace(/ /g, "");
+    const token = norm(found.token.replace(/^eu\//, "")).replace(/ /g, "");
     if (onCareersPage || (token.length >= 4 && (token.startsWith(key) || key.startsWith(token)))) return { name: company, ats: found.ats, token: found.token, markets: [] };
   }
   return null;

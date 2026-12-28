@@ -30,8 +30,8 @@ export function atsApiFor(rawUrl: string): AtsApi | null {
   if (/(^|\.)greenhouse\.io$/.test(host) && seg.length >= 3 && seg[1] === "jobs" && /^\d+$/.test(seg[2] ?? "")) {
     return { platform: "greenhouse", api: `https://boards-api.greenhouse.io/v1/boards/${seg[0]}/jobs/${seg[2]}`, postingId: seg[2] ?? "" };
   }
-  if (host === "jobs.lever.co" && seg.length >= 2) {
-    return { platform: "lever", api: `https://api.lever.co/v0/postings/${seg[0]}/${seg[1]}`, postingId: seg[1] ?? "" };
+  if ((host === "jobs.lever.co" || host === "jobs.eu.lever.co") && seg.length >= 2) {
+    return { platform: "lever", api: `https://${host.replace("jobs.", "api.")}/v0/postings/${seg[0]}/${seg[1]}`, postingId: seg[1] ?? "" };
   }
   if (host === "jobs.ashbyhq.com" && seg.length >= 2) {
     return { platform: "ashby", api: `https://api.ashbyhq.com/posting-api/job-board/${seg[0]}`, postingId: (seg[1] ?? "").toLowerCase() };
