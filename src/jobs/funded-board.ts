@@ -4,12 +4,13 @@
  * `${FOUNDEROS_DATA_ROOT}/linkedin-growth/startups-board.json`: every stored startup of the last 90 days (skipped rows
  * too), newest first, with its id, outreach state and researched dossier (or null). The UI reads the file, so it needs
  * no token and no HTTP route. funded-startups.json (T-136) is a separate contract for the LinkedIn engine and is not
- * touched. Written after the digest, after the daily research and after a Research or outreach tap, by the same atomic
- * write. Contact details are redacted from every dossier string; a link only loses an email. A failure is logged, never thrown.
+ * touched. Written every 10 minutes, and at once after the digest, the daily research and a Research or outreach tap, by the
+ * same atomic write. Contact details are redacted from every dossier string; a link only loses an email. A failure is logged, never thrown.
  */
 
 import { dataRoot } from "../core/data-root.js";
 import { childLogger } from "../infra/logger.js";
+import { realFundedStore } from "../db/funded-startups-queries.js";
 import type { FundedStartupRow } from "../db/funded-startups-schema.js";
 import { redactContacts } from "../tools/jobhunt/funded-research-fetch.js";
 import { writeExportFile } from "./funded-export.js";
@@ -94,3 +95,6 @@ export async function exportBoard(rowsSince: (since: Date) => Promise<FundedStar
     return false;
   }
 }
+
+/** The 10-minute cron: also picks up Mini App marks and /startup lookups, which do not write the file themselves. */
+export const runBoardExport = (): Promise<boolean> => exportBoard((since) => realFundedStore().rowsSince(since), new Date());
