@@ -40,6 +40,34 @@ import type { FreeCandidate } from "./free-ats-source.js";
  */
 export const FREE_LANE_MAX_AGE_HOURS = intEnv("FREE_LANE_MAX_AGE_HOURS", 720);
 
+/**
+ * The same window for a posting whose location says the Netherlands: 90 days (T-150).
+ * Dutch employers leave roles open longer than 30 days: on 2026-12-28, 1,140 Dutch boards
+ * still listed 69 on-track roles aged 30-90 days that the tracker had never held. Past 90
+ * days the postings are mostly evergreen, so those still drop.
+ */
+export const FREE_LANE_NL_MAX_AGE_HOURS = intEnv("FREE_LANE_NL_MAX_AGE_HOURS", 2160);
+
+/** Is this posting too old? An explicit window applies to every country alike. */
+export function isStale(
+  candidate: FreeCandidate,
+  ageHours: number,
+  explicitMaxAgeHours: number | undefined,
+  profile: JobSearchProfile,
+): boolean {
+  if (explicitMaxAgeHours !== undefined) return ageHours > explicitMaxAgeHours;
+  if (ageHours <= FREE_LANE_MAX_AGE_HOURS) return false;
+  // Age first: the country lookup runs only for rows between the two windows.
+  return ageHours > FREE_LANE_NL_MAX_AGE_HOURS || countryFromLocation(candidate.location, profile) !== "NL";
+}
+
+/** The window as the run's notes print it. */
+export function describeAgeWindow(explicitMaxAgeHours?: number): string {
+  return explicitMaxAgeHours !== undefined
+    ? `${explicitMaxAgeHours}h`
+    : `${FREE_LANE_MAX_AGE_HOURS}h (Dutch ones ${FREE_LANE_NL_MAX_AGE_HOURS}h)`;
+}
+
 /** "netherlands" → "the Netherlands" reads as a place; the raw key does not. */
 function titleCase(value: string): string {
   return value.replace(/\b[a-z]/g, (c) => c.toUpperCase());
@@ -110,7 +138,7 @@ export interface FilterOutcome {
 export function filterCandidates(
   candidates: readonly FreeCandidate[],
   now: Date,
-  maxAgeHours: number = FREE_LANE_MAX_AGE_HOURS,
+  maxAgeHours?: number,
   profile: JobSearchProfile = getProfile(),
 ): FilterOutcome {
   let undated = 0;
@@ -137,7 +165,7 @@ export function filterCandidates(
         return false;
       }
       const ageHours = hoursSince(postedAt, now);
-      if (ageHours > maxAgeHours) {
+      if (isStale(candidate, ageHours, maxAgeHours, profile)) {
         stale += 1;
         bandStaleRow(bands, candidate, ageHours, profile);
         return false;
@@ -165,7 +193,7 @@ export function filterCandidates(
   // minutes, so at most 554 of them had ever been seen and the rest were open
   // roles nobody had ever looked at. A note that explains a drop away is worse
   // than no note, because it stops anyone asking what is behind the number.
-  if (stale > 0) notes.push(`${stale} postings older than ${maxAgeHours}h — not screened`);
+  if (stale > 0) notes.push(`${stale} postings older than ${describeAgeWindow(maxAgeHours)} — not screened`);
   // Named from the profile rather than branched on its id. A `profile.id ===
   // "pushkar-nl-tech"` special case reintroduces exactly the per-candidate
   // hardcoding this whole module was pulled apart to remove, and it makes the
@@ -195,7 +223,7 @@ export function filterCandidates(
 export function applyDeferredFreshness(
   hydrated: readonly FreeCandidate[],
   now: Date,
-  maxAgeHours: number,
+  maxAgeHours?: number,
   profile: JobSearchProfile = getProfile(),
 ): { kept: FreeCandidate[]; undated: number; stale: number; staleOnTrackInMarket: StaleBands } {
   let undated = 0;
@@ -210,7 +238,7 @@ export function applyDeferredFreshness(
       return false;
     }
     const ageHours = hoursSince(candidate.postedAt, now);
-    if (ageHours > maxAgeHours) {
+    if (isStale(candidate, ageHours, maxAgeHours, profile)) {
       stale += 1;
       bandStaleRow(bands, candidate, ageHours, profile);
       return false;

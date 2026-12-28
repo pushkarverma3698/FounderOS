@@ -14,7 +14,7 @@
 import { getFreeBoards } from "../src/tools/jobhunt/free-boards.js";
 import { sweepBoards } from "../src/tools/jobhunt/free-ats-source.js";
 import { listProfiles } from "../src/tools/jobhunt/profile-config.js";
-import { FREE_LANE_MAX_AGE_HOURS, filterCandidates } from "../src/tools/jobhunt/free-ingest.js";
+import { describeAgeWindow, filterCandidates } from "../src/tools/jobhunt/free-ingest.js";
 import { OFF_TRACK_SAMPLE_SIZE, drawSample, looksOnTrack } from "../src/tools/jobhunt/off-track-sample.js";
 
 function arg(flag: string): string | undefined {
@@ -24,10 +24,11 @@ function arg(flag: string): string | undefined {
 
 async function main(): Promise<void> {
   const boardCount = Number(arg("--boards") ?? 60);
-  const maxAge = Number(arg("--age") ?? FREE_LANE_MAX_AGE_HOURS);
+  const ageArg = arg("--age");
+  const maxAge = ageArg === undefined ? undefined : Number(ageArg);
   const only = arg("--profile");
   const boards = drawSample(getFreeBoards(), boardCount);
-  console.log(`off-track sample: ${boards.length} random boards, window ${maxAge}h`);
+  console.log(`off-track sample: ${boards.length} random boards, window ${describeAgeWindow(maxAge)}`);
   const sweep = await sweepBoards(boards);
   const now = new Date();
   for (const profile of listProfiles()) {
