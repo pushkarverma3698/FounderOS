@@ -163,12 +163,13 @@ export function retryDelayMs(attempt: number, random: number): number {
   return Math.round(ceiling * (0.5 + 0.5 * random));
 }
 
-/** Injectable wait, so the retry tests do not spend real seconds proving a delay. */
+/** Injectable wait for the retry tests. `cache: null` skips the Postgres validator cache: a one-off probe has no next sweep. */
 export interface FetchBoardDeps {
   readonly sleep: (ms: number) => Promise<void>;
+  readonly cache?: null;
 }
 
-const realSleep: FetchBoardDeps = {
+export const realSleep: FetchBoardDeps = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
@@ -235,12 +236,11 @@ export async function fetchBoard(
       let payload: unknown;
       for (let attempt = 1; ; attempt++) {
         try {
-          payload = await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, boardCache, request), undefined, workdayTenant(board.token));
+          payload = await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, deps.cache === null ? null : boardCache, request), undefined, workdayTenant(board.token));
           break;
         } catch (err) {
           if (attempt >= attemptsFor(board.ats, BOARD_ATTEMPTS) || !isRetryable(err)) throw err;
           if (board.ats === "workday" && err instanceof HttpStatusError && err.status === 429) throw err; // #1387: no in-sweep retry
-          
           let delay = retryDelayMs(attempt, Math.random());
           if (err instanceof HttpStatusError && err.retryAfterMs) {
             if (err.retryAfterMs > 60_000) throw err; // Don't hang the worker for more than a minute

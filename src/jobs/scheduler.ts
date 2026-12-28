@@ -3,7 +3,7 @@
  *
  * Each entry is lifted unchanged from the retired src/infra/scheduler.ts: the free board
  * sweep (which also sends the due daily brief, alert-digest.ts), the follow-up nudges, the
- * Monday pipeline digest, the nightly funding grower, the monthly import-boards reminder and
+ * Monday pipeline digest, the nightly funding grower, the weekly board import and
  * the daily findings check. Every job catches its own errors here, so a rejection never
  * becomes an unhandled one in the bot process.
  */
@@ -34,13 +34,6 @@ const log = childLogger({ module: "jobs-scheduler" });
  */
 export async function runFundingGrowerSweep(): Promise<void> {
   await runMaintenanceChild("node", ["--import", "tsx/esm", "scripts/jobhunt-funding-grow.ts"], "Funding registry grower sweep");
-}
-
-async function sendImportBoardsReminder(): Promise<void> {
-  await sendToChat(
-    "⏰ <b>Monthly Reminder:</b> Time to refresh the ATS sponsor boards registry! Run <code>pnpm jobhunt:import-boards</code> on your laptop to discover and register new companies.",
-    "HTML",
-  );
 }
 
 async function runFollowups(): Promise<void> {
@@ -95,6 +88,12 @@ export async function runDeadBoardReportJob(): Promise<unknown> {
   return runDeadBoardReport({ registry: getFreeBoards, fetch: (b) => fetchBoard(b), health: boardHealthDeps(), send: (t) => sendToChat(t) });
 }
 
+/** Weekly (T-147): add sponsors and finance employers that now list Dutch vacancies on a board we can read. */
+export async function runBoardImportJob(): Promise<unknown> {
+  const { boardImportDeps, runBoardImport } = await import("../tools/jobhunt/board-import-run.js");
+  return runBoardImport(boardImportDeps((t) => sendToChat(t)));
+}
+
 /** Monthly (T-102): re-scrape the IND register into the runtime copy. Never throws. */
 export async function runSponsorRefreshJob(): Promise<unknown> {
   const { runSponsorRefresh } = await import("../tools/jobhunt/sponsor-refresh.js");
@@ -123,7 +122,8 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "funded-startups-digest", expr: "10 9 * * *", run: () => runFundedDigestCron(), local: true },
   // T-135: Monday 09:20 in his timezone, to the jobs group: found, researched, sent, replied.
   { name: "funded-startups-weekly", expr: "20 9 * * 1", run: () => runFundedWeeklySummaryJob(), local: true },
-  { name: "import-boards-reminder", expr: "0 10 1 * *", run: sendImportBoardsReminder },
+  // T-147: Sunday, off the :00/:30 sweep minutes. It replaced a monthly message asking him to run the import by hand.
+  { name: "board-import", expr: "45 4 * * 0", run: runBoardImportJob },
   // The one paid (Apify) sweep: 18:30 Amsterdam, so it lands before the 19:00 batch below. Spend-capped in spend-gate.ts.
   { name: "paid-sweep", expr: JOB_SWEEP_CRON, run: runJobIngestSweep, timezone: JOB_SWEEP_TIME_ZONE },
   // 09:30 in appTimeZone(): the server is on UTC, so a bare "30 9" would fire at 15:00 IST.

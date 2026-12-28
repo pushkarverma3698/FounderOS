@@ -6,6 +6,7 @@
  */
 
 import type { AggregatorSource } from "./types.js";
+import { createAdzunaSource } from "./adzuna.js";
 import { createArbeitnowSource } from "./arbeitnow.js";
 import { createHimalayasSource } from "./himalayas.js";
 import { createJobicySource } from "./jobicy.js";
@@ -21,5 +22,6 @@ export function getAllAggregatorSources(): readonly AggregatorSource[] {
     createArbeitnowSource(),
     createHimalayasSource(),
     createJobicySource(),
+    createAdzunaSource(),
   ];
 }
