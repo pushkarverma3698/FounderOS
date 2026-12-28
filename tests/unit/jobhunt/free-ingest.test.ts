@@ -416,3 +416,33 @@ describe("summariseBodyless — a drop that names its own cause", () => {
     expect(summariseBodyless([])).toBeNull();
   });
 });
+
+describe("filterCandidates — T-148 stale on-track NL age bands", () => {
+  const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000);
+
+  it("counts stale NL on-track postings by age band and ignores off-track, off-market and fresh ones", () => {
+    const rows = [
+      candidate({ url: "a", postedAt: daysAgo(45) }),
+      candidate({ url: "b", postedAt: daysAgo(46) }),
+      candidate({ url: "c", postedAt: daysAgo(75) }),
+      candidate({ url: "d", postedAt: daysAgo(200) }),
+      candidate({ url: "e", postedAt: daysAgo(45), title: "Barista" }),
+      candidate({ url: "f", postedAt: daysAgo(45), location: "Paris, France" }),
+      candidate({ url: "g", postedAt: daysAgo(5) }),
+    ];
+
+    const { counts } = filterCandidates(rows, NOW, 720);
+
+    expect(counts.stale).toBe(6);
+    expect(counts.staleOnTrackInMarket).toEqual({ under30: 0, d30to60: 2, d60to90: 1, d90plus: 1 });
+  });
+
+  it("bands a deferred (dateOnlyInDetail) stale row and files a short window under under30", () => {
+    const deferred = candidate({ board: DEFERRED_BOARD, url: "x", postedAt: daysAgo(45) });
+    expect(applyDeferredFreshness([deferred], NOW, 720).staleOnTrackInMarket).toEqual({
+      under30: 0, d30to60: 1, d60to90: 0, d90plus: 0,
+    });
+    const tenDays = candidate({ url: "y", postedAt: daysAgo(10) });
+    expect(filterCandidates([tenDays], NOW, 168).counts.staleOnTrackInMarket.under30).toBe(1);
+  });
+});
