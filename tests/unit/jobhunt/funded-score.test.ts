@@ -17,9 +17,21 @@ describe("scoreStartup", () => {
     expect(scoreStartup({ country: "US", sector: "dev_tool", round: "pre-seed", isSponsor: false }).verdict).toBe("client_lead");
     expect(scoreStartup({ country: "US", sector: "ai", round: "series-a", isSponsor: false }).verdict).toBe("client_lead");
   });
+  it("a seed software startup in India is a client lead", () => {
+    expect(scoreStartup({ country: "IN", sector: "software", round: "seed", isSponsor: false })).toMatchObject({ verdict: "client_lead", reason: expect.stringContaining("software") });
+    expect(scoreStartup({ country: null, sector: "software", round: "series-a", isSponsor: false }).verdict).toBe("client_lead");
+  });
+  it("flags a round above 10 times the usual top for its stage as doubtful, and keeps the verdict", () => {
+    const big = scoreStartup({ country: "IN", sector: "ai", round: "seed", isSponsor: false, amountMillions: 400, currency: "USD" });
+    expect(big.verdict).toBe("client_lead");
+    expect(big.reason).toContain("Doubtful");
+    expect(scoreStartup({ country: "IN", sector: "ai", round: "seed", isSponsor: false, amountMillions: 5, currency: "USD" }).reason).not.toContain("Doubtful");
+    // 400 million rupees is about 5 million dollars: not doubtful
+    expect(scoreStartup({ country: "IN", sector: "ai", round: "seed", isSponsor: false, amountMillions: 400, currency: "INR" }).reason).not.toContain("Doubtful");
+  });
   it("skip, with the reason: late round abroad, plain software abroad, other sector, unknown round", () => {
     expect(scoreStartup({ country: "US", sector: "ai", round: "series-c-plus", isSponsor: false })).toMatchObject({ verdict: "skip", reason: expect.stringContaining("not pre-seed to Series A") });
-    expect(scoreStartup({ country: "US", sector: "software", round: "seed", isSponsor: false }).verdict).toBe("skip");
+    expect(scoreStartup({ country: "US", sector: "software", round: "series-b", isSponsor: false }).verdict).toBe("skip");
     expect(scoreStartup({ country: "NL", sector: "other", round: "seed", isSponsor: true })).toMatchObject({ verdict: "skip", reason: expect.stringContaining("not an AI or software") });
     expect(scoreStartup({ country: "US", sector: "ai", round: null, isSponsor: false }).verdict).toBe("skip");
   });
@@ -109,5 +121,20 @@ describe("mergeDuplicateRounds", () => {
   it("keeps a different company as its own record", async () => {
     const { mergeDuplicateRounds } = await import("../../../src/tools/jobhunt/funded-score.js");
     expect(mergeDuplicateRounds([mk({}), mk({ company: "Other Co" })])).toHaveLength(2);
+  });
+});
+
+describe("worldwide amounts and ranking (T-141)", async () => {
+  const { amountInSource, countryInSource } = await import("../../../src/tools/jobhunt/funded-verify.js");
+  const { rankRows } = await import("../../../src/jobs/funded-export.js");
+  it("reads rupee crore amounts and an Estonian city", () => {
+    expect(amountInSource(40, "INR", "Pune startup raises ₹4 crore in seed round")).toBe(true);
+    expect(amountInSource(25, "INR", "Acme raises Rs 25 million")).toBe(true);
+    expect(countryInSource("EE", "Tallinn-based Acme raises seed")).toBe("EE");
+    expect(countryInSource("IN", "Bengaluru-based Acme raises seed")).toBe("IN");
+  });
+  it("ranks AI and developer tools above software among client leads", () => {
+    const row = (company: string, sector: string, day: number) => ({ company, sector, verdict: "client_lead", announced_at: new Date(Date.UTC(2026, 11, day)) }) as never;
+    expect(rankRows([row("soft", "software", 28), row("ai", "ai", 27)]).map((r) => (r as { company: string }).company)).toEqual(["ai", "soft"]);
   });
 });
