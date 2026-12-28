@@ -1,16 +1,16 @@
 /**
  * FounderOS - the Research and sent/skipped/replied buttons (T-135)
  * =================================================================
- * Handles `fr:` callbacks from the funded-startups digest and from a research message. Founder-only: his own private
- * chat, checked before anything else happens. A Research tap answers the callback at once, researches (one run per
- * row: a double tap gets "already running"), and replies in his chat with one message.
+ * Handles `fr:` callbacks from the funded-startups digest and from a research message. Founder-only, in his own chat
+ * or the jobs group, checked before anything else happens. A Research tap answers the callback at once, researches (one run per
+ * row: a double tap gets "already running"), and replies in the same chat with one message.
  */
 
 import type { Context } from "grammy";
-import { isFounderDm } from "../gateway/decision-loop.js";
 import { childLogger } from "../infra/logger.js";
 import { realResearchStore, type OutreachStatus } from "../db/funded-research-queries.js";
 import { FUNDED_CALLBACK_PREFIX, outreachKeyboard, parseFundedCallback, renderBrief } from "../tools/jobhunt/funded-research-format.js";
+import { fundedChatOf } from "./funded-chat.js";
 import { realResearchDeps, researchRow, type ResearchRunDeps } from "./funded-research-run.js";
 
 const log = childLogger({ module: "funded-callbacks" });
@@ -30,7 +30,7 @@ export async function realFundedCallbackDeps(): Promise<FundedCallbackDeps> {
 export async function handleFundedCallback(ctx: Context, ownerUserId: string | null, deps?: FundedCallbackDeps): Promise<boolean> {
   const data = ctx.callbackQuery?.data ?? "";
   if (!data.startsWith(FUNDED_CALLBACK_PREFIX)) return false;
-  if (!isFounderDm(ctx, ownerUserId)) {
+  if (fundedChatOf(ctx, ownerUserId) === null) {
     await ctx.answerCallbackQuery({ text: "Only the founder can use this." });
     return true;
   }
@@ -57,7 +57,7 @@ export async function handleFundedCallback(ctx: Context, ownerUserId: string | n
   return true;
 }
 
-/** Runs the research and replies in his chat. Never rejects: every failure is logged and answered with one line. */
+/** Runs the research and replies in the chat of the tap. Never rejects: every failure is logged and answered with one line. */
 async function researchAndReply(ctx: Context, id: string, d: FundedCallbackDeps): Promise<void> {
   try {
     const out = await researchRow(id, d.research(), "tap");
