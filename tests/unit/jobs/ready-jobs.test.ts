@@ -129,6 +129,14 @@ describe("when a part fails", () => {
     expect((await runReadyJobs(deps, true)).status).toBe("sent");
   });
 
+  it("a damaged record of shown jobs stops the run with the failure line, so nothing is repeated blindly", async () => {
+    const { deps, log } = setup(seven());
+    fs.mkdirSync(path.join(dir, "ready-jobs"));
+    fs.writeFileSync(path.join(dir, "ready-jobs", "shown.json"), '{"row":"x"}');
+    expect((await runReadyJobs(deps, true)).status).toBe("failed");
+    expect(log).toHaveLength(1);
+  });
+
   it("every CV unreadable is a failure, not a quiet day", async () => {
     const { deps, log } = setup(seven(), { cv: async () => null });
     expect((await runReadyJobs(deps, true)).status).toBe("failed");

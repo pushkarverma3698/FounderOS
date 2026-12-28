@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Context } from "grammy";
+import { z } from "zod";
 import { dataRoot } from "../core/data-root.js";
 import { appTimeZone } from "../core/time.js";
 import type { JobApplication } from "../db/schema.js";
@@ -27,6 +28,7 @@ const log = childLogger({ module: "ready-jobs" });
 /** 08:50 in appTimeZone(), before the 09:10 startups digest. */
 export const READY_CRON = "50 8 * * *";
 const KEEP_SHOWN_MS = 90 * 86_400_000;
+const shownSchema = z.record(z.object({ at: z.string().datetime(), company: z.string() }));
 
 export interface ReadyDeps {
   readonly candidate: string;
@@ -123,7 +125,7 @@ const dayPath = (now: Date): string => path.join(stateDir(), `${now.toLocaleDate
 
 /** The two files this job keeps, under the deploy-surviving data root. */
 export const readyState: Pick<ReadyDeps, "readShown" | "writeShown" | "claimDay" | "releaseDay"> = {
-  readShown: () => (fs.existsSync(shownPath()) ? (JSON.parse(fs.readFileSync(shownPath(), "utf8")) as ShownJobs) : {}),
+  readShown: () => (fs.existsSync(shownPath()) ? shownSchema.parse(JSON.parse(fs.readFileSync(shownPath(), "utf8"))) : {}),
   writeShown: (shown) => {
     fs.mkdirSync(stateDir(), { recursive: true, mode: 0o700 });
     const oldest = Date.now() - KEEP_SHOWN_MS;
