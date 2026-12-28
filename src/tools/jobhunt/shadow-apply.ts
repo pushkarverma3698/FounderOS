@@ -29,7 +29,7 @@ import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget } from
 import { classifyFormUrl } from "./form-platform.js";
 import { resolveAggregatorRow } from "./aggregator-resolve.js";
 import { rescreenForProfile } from "./location-rescreen.js";
-import { hasNoEmployerLink, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
+import { hasNoEmployerLink, isAdzunaUrl, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { prepareApplicationForm } from "./form-runner.js";
 import { listProfiles, type JobSearchProfile } from "./profile-config.js";
 import { artifactDirForChat, resolveResumePdf } from "./resume-pdf.js";
@@ -257,7 +257,7 @@ async function employerRow(deps: ShadowDeps, row: ShadowRow): Promise<{ readonly
     outcome = r.outcome;
   } else {
     // Jobicy has no employer link anywhere, so it is not fetched; the others get one attempt.
-    next = deps.resolveUrl && !isJobicyUrl(url) ? await deps.resolveUrl(url) : url;
+    next = deps.resolveUrl && !isJobicyUrl(url) && !isAdzunaUrl(url) ? await deps.resolveUrl(url) : url;
     if (next !== url) outcome = `resolved to ${new URL(next).host}`;
   }
   if (!next || next === url || isAggregatorUrl(next)) return { row: null, outcome };
@@ -312,7 +312,7 @@ export async function runShadowApply(deps: ShadowDeps = realShadowDeps(), env: N
       }
       // A resolved row opens a browser, so it takes a slot like any other; the rest wait for the next pass.
       const resolvedSlots = rows.filter((r) => fromAggregator.has(r.id) && classifyFormUrl(r.url ?? "").supported).length;
-      if (!isJobicyUrl(candidate.url ?? "") && cap - opened - directSlots - resolvedSlots <= 0) continue;
+      if (!isJobicyUrl(candidate.url ?? "") && !isAdzunaUrl(candidate.url ?? "") && cap - opened - directSlots - resolvedSlots <= 0) continue;
       try {
         // Claim first: a second overlapping pass must not resolve, store a URL or record over this one.
         if (!(await deps.claim(candidate.id, deps.now()))) continue;

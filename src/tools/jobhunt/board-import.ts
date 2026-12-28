@@ -20,6 +20,7 @@
  */
 
 import type { BoardMarket, FreeAts, FreeBoard } from "./free-boards.js";
+import { LEVER_EU_PREFIX } from "./adapters/lever.js";
 import { workdayTokenFromUrl } from "./adapters/workday.js";
 import { LEGAL_SUFFIX_TOKENS } from "./sponsor-match.js";
 import { parseCsvLine } from "./sponsor-registry.js";
@@ -170,8 +171,15 @@ export function parseAtsCorpus(csv: string): AtsCorpusRow[] {
  * a failing board rather than an absent company.
  */
 export function tokenForCorpusRow(ats: FreeAts, row: AtsCorpusRow): string | null {
-  if (ats !== "workday") return row.slug;
-  return workdayTokenFromUrl(row.url);
+  if (ats === "workday") return workdayTokenFromUrl(row.url);
+  if (!/^https?:\/\//i.test(row.slug)) return row.slug;
+  // The corpus writes a board outside the platform's main host as a full URL: Lever's EU region, and a Teamtailor
+  // site on the employer's own domain. Any other URL slug has no reader, so it is dropped.
+  const leverEu = /^https:\/\/jobs\.eu\.lever\.co\/([^/?#]+)/i.exec(row.slug)?.[1];
+  if (ats === "lever" && leverEu) return `${LEVER_EU_PREFIX}${leverEu}`;
+  const ownDomain = /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/?$/i.exec(row.slug)?.[1];
+  if (ats === "teamtailor" && ownDomain) return ownDomain.toLowerCase();
+  return null;
 }
 
 /**

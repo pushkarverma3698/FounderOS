@@ -13,6 +13,7 @@
  * variants both platforms also serve traffic from.
  */
 
+import { LEVER_EU_PREFIX } from "./adapters/lever.js";
 import type { BoardMarket, FreeAts } from "./free-boards.js";
 import type { PostingCountry } from "./country.js";
 
@@ -63,7 +64,9 @@ interface TokenPattern {
  */
 const PATTERNS: readonly TokenPattern[] = [
   { ats: "greenhouse", re: /^https?:\/\/(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/([^/?#]+)/i },
-  { ats: "lever", re: /^https?:\/\/jobs(?:\.eu)?\.lever\.co\/([^/?#]+)/i },
+  { ats: "lever", re: /^https?:\/\/jobs\.lever\.co\/([^/?#]+)/i },
+  // Lever's EU region is a separate API: the bare slug 404s on the global one, so the token says which (T-147).
+  { ats: "lever", re: /^https?:\/\/jobs\.eu\.lever\.co\/([^/?#]+)/i, build: (m) => `${LEVER_EU_PREFIX}${m[1]}` },
   { ats: "ashby", re: /^https?:\/\/jobs\.ashbyhq\.com\/([^/?#]+)/i },
   { ats: "recruitee", re: /^https?:\/\/([a-z0-9-]+)\.recruitee\.com(?:\/|$|\?)/i },
   { ats: "smartrecruiters", re: /^https?:\/\/jobs\.smartrecruiters\.com\/([^/?#]+)/i },
