@@ -4,7 +4,7 @@ const sendMessageTo = vi.fn(async () => undefined);
 const sendToJobsChat = vi.fn(async () => undefined);
 vi.mock("../../../src/infra/telegram-send.js", () => ({ sendMessageTo, sendToJobsChat, sendToChat: vi.fn() }));
 
-const { runFundedDigest, runFundedDigestJob, founderOnlySend } = await import("../../../src/jobs/funded-digest.js");
+const { runFundedDigest, runFundedDigestJob, realFundedDigestDeps } = await import("../../../src/jobs/funded-digest.js");
 import type { FundedDigestDeps } from "../../../src/jobs/funded-digest.js";
 import type { FundedStore } from "../../../src/db/funded-startups-queries.js";
 import type { FundedStartupRow } from "../../../src/db/funded-startups-schema.js";
@@ -194,10 +194,17 @@ describe("runFundedDigestJob", () => {
   });
 });
 
-describe("founderOnlySend", () => {
-  it("goes to the founder's own chat with HTML and no preview, never the jobs group", async () => {
-    await founderOnlySend("<b>hi</b>");
-    expect(sendMessageTo).toHaveBeenCalledTimes(1);
+describe("realFundedDigestDeps", () => {
+  it("sends the cron's digest to the jobs group, with no link preview", async () => {
+    const kb = [[{ text: "Research", callback_data: "fr:r:1" }]];
+    await realFundedDigestDeps().send("<b>hi</b>", kb);
+    expect(sendToJobsChat).toHaveBeenCalledWith("<b>hi</b>", "HTML", kb, { linkPreview: false });
+    expect(sendMessageTo).not.toHaveBeenCalled();
+  });
+
+  it("sends to the founder's own chat when he asked there", async () => {
+    sendToJobsChat.mockClear();
+    await realFundedDigestDeps("founder").send("<b>hi</b>");
     const [chat, text, opts] = sendMessageTo.mock.calls[0] as unknown as [string, string, Record<string, unknown>];
     expect(String(chat)).toBe(String((await import("../../../src/core/config.js")).env.TELEGRAM_CHAT_ID));
     expect(text).toBe("<b>hi</b>");

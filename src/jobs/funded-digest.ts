@@ -2,7 +2,7 @@
  * FounderOS - daily funded-startups digest (T-132)
  * ================================================
  * Read feeds, extract facts with the worker model, score, store each company round once, send ONE Telegram
- * message to the founder's own chat. Everything that touches the world is injected (`FundedDigestDeps`), so the
+ * message to the jobs group (funded-chat.ts, T-139). Everything that touches the world is injected (`FundedDigestDeps`), so the
  * flow is tested keyless and offline.
  *
  * Sending is at-least-once on purpose: rows are stamped sent only AFTER Telegram confirms, so a crash between
@@ -12,9 +12,7 @@
  * An article is marked seen only when its model batch worked, so a failed batch is retried on the next run.
  */
 
-import { env } from "../core/config.js";
 import { childLogger } from "../infra/logger.js";
-import { sendMessageTo } from "../infra/telegram-send.js";
 import { realFundedStore, type FundedStore, type SeenEntry } from "../db/funded-startups-queries.js";
 import type { FundedStartupRow, NewFundedStartup } from "../db/funded-startups-schema.js";
 import { extractAll, type ArticleOutcome, type ExtractModel } from "../tools/jobhunt/funded-extract.js";
@@ -22,6 +20,7 @@ import { readAllFeeds, selectCandidates, type FeedArticle, type FeedFailure } fr
 import { emptyDigestLine, failureLine, renderDigest, DIGEST_MAX_ROWS, type DigestRow } from "../tools/jobhunt/funded-digest-format.js";
 import { INSIGHT_DAYS, DEDUPE_WINDOW_DAYS, companyKeyOf, identityOfRound, insightLine, isDuplicateRound, mergeDuplicateRounds, scoreStartup, type RoundIdentity } from "../tools/jobhunt/funded-score.js";
 import { digestKeyboard, type Button } from "../tools/jobhunt/funded-research-format.js";
+import { fundedSendTo, type FundedChat } from "./funded-chat.js";
 import { exportFundedStartups, rankRows } from "./funded-export.js";
 import { realResearchStore } from "../db/funded-research-queries.js";
 import { realResearchDeps, runDailyResearch, runFundedWeeklySummary } from "./funded-research-run.js";
@@ -147,8 +146,9 @@ export const workerModel: ExtractModel = async (messages) => {
   return invokeWorkerWithFallbacks(messages, { attribution: { agent: "jobhunt", stage: "worker" } });
 };
 
-/** The real dependencies: live feeds, the worker model chain with cost attribution, the DB, the founder's chat. */
-export function realFundedDigestDeps(): FundedDigestDeps {
+/** The real dependencies: live feeds, the worker model chain with cost attribution, the DB, and the chat the messages go to. */
+export function realFundedDigestDeps(chat: FundedChat = "jobs"): FundedDigestDeps {
+  const send = fundedSendTo(chat);
   const store = realFundedStore();
   return {
     now: () => new Date(),
@@ -156,18 +156,10 @@ export function realFundedDigestDeps(): FundedDigestDeps {
     model: workerModel,
     store,
     isSponsor: (company) => sponsorCheck(company),
-    send: founderOnlySend,
+    send,
     exportFile: (now) => exportFundedStartups((since) => store.rowsSince(since), now),
-    research: (ids) => runDailyResearch(ids, realResearchDeps(workerModel), founderOnlySend),
+    research: (ids) => runDailyResearch(ids, realResearchDeps(workerModel), send),
   };
-}
-
-/**
- * The founder's own chat (TELEGRAM_CHAT_ID), never the family jobs group (sendToJobsChat / JOBHUNT_CHAT_ID) and
- * never the second profile's chat. Link previews off: eight article links would otherwise unfurl one card.
- */
-export async function founderOnlySend(html: string, keyboard?: Button[][]): Promise<void> {
-  await sendMessageTo(env.TELEGRAM_CHAT_ID, html, { parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(keyboard?.length ? { reply_markup: { inline_keyboard: keyboard } } : {}) });
 }
 
 function sponsorCheck(company: string): boolean {
@@ -203,8 +195,8 @@ export async function runFundedDigestJob(deps: FundedDigestDeps = realFundedDige
   return result;
 }
 
-/** T-135: the Monday line (found, researched, sent, replied) to the founder's own chat. Never throws. */
+/** T-135: the Monday line (found, researched, sent, replied) to the jobs group. Never throws. */
 export async function runFundedWeeklySummaryJob(): Promise<void> {
   const store = realResearchStore();
-  await runFundedWeeklySummary({ now: () => new Date(), activeSince: (since) => store.activeSince(since), send: (html) => founderOnlySend(html) });
+  await runFundedWeeklySummary({ now: () => new Date(), activeSince: (since) => store.activeSince(since), send: fundedSendTo("jobs") });
 }
