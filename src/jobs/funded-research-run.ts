@@ -4,7 +4,7 @@
  * `researchRow` is the one path for a Research tap and for the daily top rows: claim the row first (one conditional
  * UPDATE, so a double tap runs once), research with a time limit, store the brief with the row, release the claim on
  * failure. A country found on the way is stored and the row is scored again with it (T-140). `runDailyResearch` runs
- * after the digest was sent, handles each of at most 8 rows on its own, sends at most 3 of them and keeps the rest for
+ * after the digest was sent, handles each of at most 11 rows on its own, sends at most 3 of them and keeps the rest for
  * a tap, and never throws: a research failure cannot break, delay or repeat the digest. Messages go only to
  * the jobs group or the founder's own chat (funded-chat.ts).
  */
@@ -25,8 +25,10 @@ import { outreachKeyboard, hasFacts, renderBrief, renderWeekly, weeklyCounts, ty
 
 const log = childLogger({ module: "funded-research" });
 
-/** Most rows researched automatically after one digest. */
+/** Most of today's digest rows researched automatically. */
 export const DAILY_RESEARCH_MAX = 8;
+/** Slots a day for older rows without a current brief, on top of those: a full digest must not starve them. */
+export const DAILY_RETRY_SLOTS = 3;
 /** Most of them sent as a message. The others are stored, so a Research tap answers at once. */
 export const DAILY_SEND_MAX = 3;
 const RESEARCH_TIMEOUT_MS = 180_000;
@@ -97,16 +99,17 @@ export async function researchRow(id: string, deps: ResearchRunDeps, by: Researc
 }
 
 /**
- * Today's top rows first (at most 8), then, only in the slots they leave, rows from the last 7 days without a
- * current brief (3 attempts in all, 20 hours apart), so the same failing companies never take every slot every day.
+ * Today's top rows first (at most 8), then rows from the last 7 days without a current brief (3 attempts in all, 20 hours
+ * apart): the slots the fresh rows leave, and never fewer than 3, so a full digest cannot starve them.
  * Each row on its own; never throws. A retry that is still empty sends nothing again.
  * Returns how many briefs were made.
  */
 export async function runDailyResearch(ids: readonly string[], deps: ResearchRunDeps, send: (html: string, keyboard: Button[][]) => Promise<void>): Promise<number> {
   const fresh = ids.slice(0, DAILY_RESEARCH_MAX);
-  const retries = DAILY_RESEARCH_MAX > fresh.length
-    ? (await deps.store.retryCandidates(deps.now(), DAILY_RESEARCH_MAX - fresh.length).catch((err: unknown) => { log.error({ err: String(err) }, "Research retry list failed"); return [] as string[]; })).filter((id) => !fresh.includes(id)) // allow-failopen: no retries today, the fresh rows still run
-    : [];
+  const slots = Math.max(DAILY_RETRY_SLOTS, DAILY_RESEARCH_MAX - fresh.length);
+  // Today's rows are on the retry list too (never tried, so first): ask for that many more, or they would use up the slots.
+  const waiting = await deps.store.retryCandidates(deps.now(), slots + ids.length).catch((err: unknown) => { log.error({ err: String(err) }, "Research retry list failed"); return [] as string[]; }); // allow-failopen: no retries today, the fresh rows still run
+  const retries = waiting.filter((id) => !fresh.includes(id)).slice(0, slots);
   let [made, sent] = [0, 0];
   for (const [id, isRetry] of [...fresh.map((f) => [f, false] as const), ...retries.map((r) => [r, true] as const)]) {
     try {

@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
+import { dossierLines } from "../../../src/tools/jobhunt/funded-dossier.js";
 import { countryOf, verifiedFacts } from "../../../src/tools/jobhunt/funded-facts.js";
 import { boardOn } from "../../../src/tools/jobhunt/funded-roles.js";
 import { findSite, guessSites, ownPages } from "../../../src/tools/jobhunt/funded-site.js";
 import { githubRecord, parseBingNews, realSources, ycRecord, type CompanySources } from "../../../src/tools/jobhunt/funded-sources.js";
 import { focus, isOrdinaryWord, isSameCompany, topicOf } from "../../../src/tools/jobhunt/funded-text.js";
-import { researchCompany, type ResearchInput } from "../../../src/tools/jobhunt/funded-research.js";
+import { researchCompany, type Brief, type ResearchInput } from "../../../src/tools/jobhunt/funded-research.js";
 import { htmlToPage } from "../../../src/tools/jobhunt/funded-research-fetch.js";
 
 const NOW = new Date("2026-12-28T09:20:00Z");
@@ -165,5 +166,22 @@ describe("the whole dossier", () => {
       sources: { ...none, news: async () => [{ title: "Zentrio raises seed", url: "https://b.example/" }], yc: async () => [{ site: "https://zentrio.example/", page: page("<p>Zentrio: routes for bicycle couriers.</p>", "https://www.ycombinator.com/companies/zentrio") }] },
     }, NOW);
     expect(b).toMatchObject({ complete: true, unreadable: false, builds: { source: "https://b.example/" }, website: { text: "https://zentrio.example/", source: "https://www.ycombinator.com/companies/zentrio" }, news: [{ url: "https://b.example/" }] });
+  });
+});
+
+describe("the dossier as lines for the Mini App and the hub", () => {
+  const brief: Brief = {
+    v: 2, company: "Zentrio", kind: "job", website: { text: "https://zentrio.example/", source: "https://zentrio.example/", guessed: true }, builds: null, roles: [], need: null, contact: null, draft: "Hi", researchedAt: NOW.toISOString(),
+    facts: [{ kind: "customers", text: "Two cities use it", source: "https://zentrio.example/customers" }], news: [{ title: "Zentrio raises", url: "javascript:alert(1)" }],
+    people: [{ name: "Ada Mock", role: "CEO", source: "https://zentrio.example/team", search: "https://www.linkedin.com/search/results/people/?keywords=Ada%20Mock%20Zentrio" }],
+  };
+  it("shows people, facts and news before the draft, marks a guessed site and drops an unsafe link", () => {
+    expect(dossierLines(brief).map((l) => [l.label, l.text, l.url !== undefined])).toEqual([
+      ["Website (found by name, check it)", "https://zentrio.example/", true], ["Person (link searches LinkedIn)", "Ada Mock, CEO", true],
+      ["Customers", "Two cities use it", true], ["News", "Zentrio raises", false], ["Draft (job)", "Hi", false],
+    ]);
+  });
+  it("a brief of the older shape still reads", () => {
+    expect(dossierLines({ ...brief, facts: undefined, people: undefined, news: undefined } as Brief).map((l) => l.label)).toEqual(["Website (found by name, check it)", "Draft (job)"]);
   });
 });

@@ -38,7 +38,7 @@ const claimLine = (label: string, c: Claim, show: (c: Claim) => string): string 
 /** Anything in the brief he can use, from the company site or from the article alone. */
 export const hasFacts = (b: Brief): boolean => Boolean(b.website || b.builds || b.need || b.contact || b.roles.length || b.draft || b.facts?.length || b.people?.length);
 
-const FACT_LABELS: Record<FactKind, string> = {
+export const FACT_LABELS: Record<FactKind, string> = {
   customers: "Customers", traction: "Traction", investors: "Investors", use_of_funds: "Money is for", tech: "Tech", team_size: "Team", founded: "Founded", location: "Where",
 };
 /** How much of a long brief is shown. The steps below shrink it until it is one Telegram message. */
