@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderBrief } from "../../../src/tools/jobhunt/funded-research-format.js";
-import { researchCompany, draftProblem, type ResearchInput } from "../../../src/tools/jobhunt/funded-research.js";
+import { researchCompany, type ResearchInput } from "../../../src/tools/jobhunt/funded-research.js";
+import { draftProblem } from "../../../src/tools/jobhunt/funded-draft.js";
 import { htmlToPage, type Page } from "../../../src/tools/jobhunt/funded-research-fetch.js";
 import type { ExtractModel } from "../../../src/tools/jobhunt/funded-extract.js";
 import { ARTICLE_HTML, CAREERS_HTML, HOME_HTML } from "../../fixtures/funded-research/pages.js";
@@ -62,7 +63,7 @@ describe("researchCompany", () => {
     expect(brief.website).toBeNull();
     expect(brief.roles).toEqual([]);
     expect(brief.contact).toBeNull();
-    expect(f.asked).toEqual(["https://news.example/zentrio"]);
+    expect(f.asked.filter((u) => !/^https:\/\/zentrio\.[a-z.]+\/$/.test(u))).toEqual(["https://news.example/zentrio"]); // only guesses on its own name
   });
 
   it("follows a careers link only on the company's own host or a subdomain, never a look-alike host", async () => {

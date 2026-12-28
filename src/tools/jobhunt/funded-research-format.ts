@@ -6,6 +6,7 @@
  * skipped, replied.
  */
 
+import { FACT_KINDS, type FactKind } from "./funded-facts.js";
 import type { Brief, Claim } from "./funded-research.js";
 import { TELEGRAM_MAX_CHARS, esc, link, truncateAtWord } from "./telegram-format.js";
 
@@ -32,40 +33,60 @@ export function outreachKeyboard(id: string): Button[][] {
   return [[{ text: "Sent", callback_data: `fr:s:${id}` }, { text: "Skipped", callback_data: `fr:k:${id}` }, { text: "Replied", callback_data: `fr:p:${id}` }]];
 }
 
-const claimLine = (label: string, c: Claim | null, show: (c: Claim) => string, miss: string): string =>
-  `${label}: ${c ? `${show(c)} (${link("source", c.source)})` : miss}`;
+const claimLine = (label: string, c: Claim, show: (c: Claim) => string): string => `${label}: ${show(c)} (${link("source", c.source)})`;
 
 /** Anything in the brief he can use, from the company site or from the article alone. */
-export const hasFacts = (b: Brief): boolean => Boolean(b.website || b.builds || b.need || b.contact || b.roles.length || b.draft);
+export const hasFacts = (b: Brief): boolean => Boolean(b.website || b.builds || b.need || b.contact || b.roles.length || b.draft || b.facts?.length || b.people?.length);
 
-export function renderBrief(brief: Brief): string {
-  // A refused or timed-out page says so: the site may answer next time, which is different from "not found".
-  const NOT_FOUND = brief.unreadable
-    ? "could not be read (the site refused or timed out; a later tap retries)"
-    : brief.unnamed ? "not found (the linked article does not name this company)" : "not found";
+export const FACT_LABELS: Record<FactKind, string> = {
+  customers: "Customers", traction: "Traction", investors: "Investors", use_of_funds: "Money is for", tech: "Tech", team_size: "Team", founded: "Founded", location: "Where",
+};
+/** How much of a long brief is shown. The steps below shrink it until it is one Telegram message. */
+interface Size { readonly roles: number; readonly perKind: number; readonly kinds: number; readonly news: number; readonly keep: number }
+const SIZES: readonly Size[] = [
+  { roles: 5, perKind: 2, kinds: 8, news: 3, keep: 99 }, { roles: 5, perKind: 1, kinds: 8, news: 2, keep: 99 }, { roles: 3, perKind: 1, kinds: 5, news: 0, keep: 99 },
+  { roles: 2, perKind: 1, kinds: 2, news: 0, keep: 99 }, { roles: 0, perKind: 0, kinds: 0, news: 0, keep: 99 }, ...[7, 6, 5, 4, 3].map((keep) => ({ roles: 0, perKind: 0, kinds: 0, news: 0, keep })),
+];
+
+function rolesBlock(brief: Brief, max: number): string | null {
   const others = brief.otherRoles ? `${brief.otherRoles} other engineering role${brief.otherRoles === 1 ? "" : "s"} on the site` : "";
-  const noRoles = others ? ` none; ${others}` : ` ${NOT_FOUND}`;
-  const rolesWith = (n: number): string => (brief.roles.length ? brief.roles.slice(0, n).map((r) => `\n- ${link(r.title, r.url)}`).join("") + (brief.roles.length > n ? `\n(${brief.roles.length - n} more on the careers page)` : "") + (others ? `\n(${others})` : "") : noRoles);
-  const build = (roleCount: number, keep: number): string => {
+  if (!brief.roles.length) return others ? `Open roles that fit: none; ${others}` : null;
+  const listed = brief.roles.slice(0, max).map((r) => `\n- ${link(r.title, r.url)}${r.location ? `, ${esc(truncateAtWord(r.location, 40))}` : ""}`).join("");
+  return `Open roles that fit:${listed}${brief.roles.length > max ? `\n(${brief.roles.length - max} more on the careers page)` : ""}${others ? `\n(${others})` : ""}`;
+}
+
+/** What was found, each line with its source; then one line that names what was not found. */
+export function renderBrief(brief: Brief): string {
+  const missing = [
+    brief.website ? "" : "website", brief.builds ? "" : "what it builds", brief.people?.length ? "" : "founders", brief.roles.length || brief.otherRoles ? "" : "open roles",
+    brief.need ? "" : "a likely need", brief.contact ? "" : "the right person's role", brief.draft ? "" : "a draft",
+  ].filter(Boolean).join(", ");
+  // A refused or timed-out page says so: the site may answer next time, which is different from "not found".
+  const gap = !missing ? null
+    : brief.unreadable ? `Not found: ${missing}. The page could not be read (the site refused or timed out; a later tap retries).`
+      : brief.unnamed ? `Not found: ${missing}. The reason: the linked article does not name this company, and no other source did.` : `Not found: ${missing}.`;
+  const build = (z: Size): string => {
+    const kinds = FACT_KINDS.flatMap((kind) => { const of = (brief.facts ?? []).filter((f) => f.kind === kind).slice(0, z.perKind); return of.length ? [of.map((f) => `${FACT_LABELS[kind]}: "${esc(f.text)}" (${link("source", f.source)})`).join("\n")] : []; }).slice(0, z.kinds);
+    const people = (brief.people ?? []).map((p) => `\n- ${esc(p.name)}, ${esc(p.role)} (${link("source", p.source)}, ${link("find on LinkedIn", p.search)})`).join("");
     const blocks = [
-      `<b>${esc(brief.company)}</b>, researched`,
-      claimLine("Website", brief.website, (c) => esc(c.text), NOT_FOUND),
-      claimLine("Builds", brief.builds, (c) => `"${esc(c.text)}"`, NOT_FOUND),
-      `Open roles that fit:${rolesWith(roleCount)}`,
-      claimLine("Likely need", brief.need, (c) => `"${esc(c.text)}"`, NOT_FOUND),
-      claimLine("Right person's role", brief.contact, (c) => esc(c.text), NOT_FOUND),
-      brief.draft ? `Draft (${brief.kind === "job" ? "job" : "client work"}):\n<blockquote>${esc(brief.draft)}</blockquote>` : `Draft: ${NOT_FOUND}`,
+      `<b>${esc(brief.company)}</b>, researched${brief.country ? ` (${esc(brief.country)})` : ""}`,
+      brief.website && claimLine("Website", brief.website, (c) => `${esc(c.text)}${c.guessed ? " (found by name, check it)" : ""}`),
+      brief.builds && claimLine("Builds", brief.builds, (c) => `"${esc(c.text)}"`),
+      rolesBlock(brief, z.roles),
+      brief.need && claimLine("Likely need", brief.need, (c) => `"${esc(c.text)}"`),
+      brief.contact && claimLine("Right person's role", brief.contact, (c) => esc(c.text)),
+      z.kinds > 0 && people ? `People:${people}` : null,
+      kinds.length ? kinds.join("\n") : null,
+      z.news > 0 && brief.news?.length ? `Also read: ${brief.news.slice(0, z.news).map((n) => link(truncateAtWord(n.title, 70), n.url)).join("; ")}` : null,
+      gap,
+      brief.draft && `Draft (${brief.kind === "job" ? "job" : "client work"}):\n<blockquote>${esc(brief.draft)}</blockquote>`,
       "Nothing was sent. Tap what you did with it.",
-    ];
-    return blocks.slice(0, keep).join("\n\n");
+    ].filter((b): b is string => Boolean(b));
+    return blocks.slice(0, z.keep).join("\n\n");
   };
-  // Blocks are whole HTML units split on blank lines, so dropping trailing ones never cuts a tag. Roles shrink first.
-  const limit = TELEGRAM_MAX_CHARS - 100;
-  for (const [n, keep] of [[5, 8], [2, 8], [0, 8], [0, 7], [0, 6], [0, 5], [0, 4]] as const) {
-    const text = build(n, keep);
-    if (text.length <= limit) return text;
-  }
-  return build(0, 3);
+  // Blocks are whole HTML units split on blank lines, so dropping trailing ones never cuts a tag.
+  const sizes = SIZES.map(build);
+  return sizes.find((text) => text.length <= TELEGRAM_MAX_CHARS - 100) ?? sizes.at(-1)!;
 }
 
 const WEEK_MS = 7 * 24 * 3_600_000;
