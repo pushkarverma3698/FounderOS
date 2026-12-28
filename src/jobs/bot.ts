@@ -22,6 +22,7 @@ import { handleAutoApplySwitch } from "../gateway/autoapply-command.js";
 import { injectSenderProfile, parseSenderProfiles } from "../gateway/jobhunt-sender-profile.js";
 import { handleFundedCallback } from "./funded-callbacks.js";
 import { handleFunded } from "./funded-command.js";
+import { handleReady } from "./ready-jobs.js";
 import { handleStartup } from "./startup-command.js";
 import { handleJobCallback } from "../gateway/jobhunt-callbacks.js";
 import { handleReplied, handleRejected } from "../gateway/live-application-commands.js";
@@ -143,6 +144,8 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
   bot.command("focus", (ctx: Context) => handleFocus(ctx, access.ownerUserId));
   // Same owner rule: run the 09:10 funded-startups digest now.
   bot.command("funded", (ctx: Context) => handleFunded(ctx, access.ownerUserId));
+  // Same owner rule: the next 5 jobs with CV, letter and link, now instead of at 08:50.
+  bot.command("ready", (ctx: Context) => handleReady(ctx, access.ownerUserId));
   // Same owner rule: look one funded startup up by name and answer with its dossier.
   bot.command("startup", (ctx: Context) => handleStartup(ctx, access.ownerUserId));
 
