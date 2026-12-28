@@ -185,6 +185,23 @@ describe("names, roles and refused pages", () => {
   });
 });
 
+describe("no company site in the article (first live run, 2026-12-28)", () => {
+  const ARTICLE = "<p>Zentrio builds route planning software for city bike couriers.</p><p>Zentrio plans to hire engineers across Europe.</p><p>Othercorp builds rockets for the moon and beyond.</p>";
+  const run = (claims: unknown, article = ARTICLE) => researchCompany(INPUT, { fetchPage: fetcher({ "https://news.example/zentrio": article }).fetchPage, model: model(claims, "Hi, I saw Zentrio plans to hire engineers. Could we talk?") }, NOW);
+
+  it("still builds the brief and the draft from the article", async () => {
+    const brief = await run({ builds: GOOD_CLAIMS.builds, need: { quote: "Zentrio plans to hire engineers across Europe." }, contact: null });
+    expect(brief).toMatchObject({ website: null, builds: { source: "https://news.example/zentrio" }, need: { source: "https://news.example/zentrio" }, roles: [], complete: true });
+    expect(brief.draft).toContain("Zentrio");
+  });
+  it("refuses a quote about another company on the same page", async () => {
+    expect((await run({ builds: { quote: "Othercorp builds rockets for the moon and beyond." }, need: null, contact: null })).builds).toBeNull();
+  });
+  it("an article that never names the company was not read: nothing is claimed and it is retried", async () => {
+    expect(await run(GOOD_CLAIMS, "<p>Before you continue to the site</p>")).toMatchObject({ builds: null, draft: null, unreadable: true, complete: false });
+  });
+});
+
 describe("draftProblem", () => {
   const allowed = "Zentrio hiring engineers 3.5 years of experience AI";
   it("accepts a short draft of known facts", () => expect(draftProblem(GOOD_DRAFT, allowed)).toBeNull());

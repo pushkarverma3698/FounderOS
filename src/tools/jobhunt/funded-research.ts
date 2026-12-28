@@ -5,7 +5,8 @@
  * renders "not found". The model only PICKS quotes from the pages: code checks each quote is on a page, and a quote
  * that reads like an instruction is refused. Open roles come from the careers page links, not from the model. The
  * company website must be linked from the funding article under the company's own name or domain, and its page must
- * name the company. The draft is at most 80 words and may use only facts from the founder's profile and the verified
+ * name the company. With no such website the brief comes from the article alone, and only from quotes that name the
+ * company, because a news page also carries other stories. The draft is at most 80 words and may use only facts from the founder's profile and the verified
  * quotes: any number, name, past-work claim, link or contact detail that is not in them refuses it. Nothing here sends anything.
  */
 
@@ -179,26 +180,32 @@ export async function researchCompany(input: ResearchInput, deps: ResearchDeps, 
   };
   const article = await read(input.articleUrl);
   const site = article ? tiedSite(article, input.company) : null;
-  const home = site ? await read(site) : null;
-  if (!article || !home || !(mentions(home.text, input.company) || mentionsSquashed(home.text, input.company))) {
-    // Everything read and still no site: a final "not found". An article we could not fetch may answer next time.
-    return { ...empty, unreadable, complete: article !== null && !unreadable && (site === null || home !== null) };
-  }
-  const careerUrls = [...new Set(home.links.filter((l) => CAREERS_LINK.test(l.text) || CAREERS_LINK.test(new URL(l.href).pathname)).map((l) => l.href))].filter((u) => sameSite(hostOf(u), hostOf(site!))).slice(0, 2);
+  const names = (text: string): boolean => mentions(text, input.company) || mentionsSquashed(text, input.company);
+  // An article that never names the company is a shell, a consent page or the wrong page: not read, so never final.
+  if (!article || !names(article.text)) return { ...empty, unreadable: unreadable || article !== null, complete: false };
+  const homePage = site ? await read(site) : null;
+  const home = homePage && names(homePage.text) ? homePage : null;
+  // No site linked, or one that is not theirs, is a final "not found". A site that did not answer may do so next time.
+  const settled = !unreadable && (site === null || homePage !== null);
+  const careerUrls = [...new Set((home?.links ?? []).filter((l) => CAREERS_LINK.test(l.text) || CAREERS_LINK.test(new URL(l.href).pathname)).map((l) => l.href))].filter((u) => sameSite(hostOf(u), hostOf(site!))).slice(0, 2);
   const careers = (await Promise.all(careerUrls.map((u) => read(u)))).filter((p): p is Page => p !== null);
-  const engineering = [...new Map([...roleLinks(home, false), ...careers.flatMap((p) => roleLinks(p, true))].map((r) => [r.url, r])).values()];
+  const engineering = [...new Map([...(home ? roleLinks(home, false) : []), ...careers.flatMap((p) => roleLinks(p, true))].map((r) => [r.url, r])).values()];
   const roles = engineering.filter((r) => classifyTrack(r.title) !== null);
-  const brief: Brief = { ...empty, website: { text: site!, source: article.url }, roles: roles.slice(0, 5), otherRoles: engineering.length - roles.length, unreadable, complete: false };
-  const pages = [home, ...careers, article];
+  const brief: Brief = { ...empty, website: home ? { text: site!, source: article.url } : null, roles: roles.slice(0, 5), otherRoles: engineering.length - roles.length, unreadable, complete: false };
+  const pages = [...(home ? [home] : []), ...careers, article];
+  const claim = (raw: unknown, role?: string): Claim | null => {
+    const c = verify(pages, raw, role);
+    return c && (home || names(c.quote ?? "")) ? c : null;
+  };
   let withClaims: Brief = brief;
   try {
     const reply = parseJson((await deps.model([
-      { role: "system", content: CLAIMS_PROMPT },
+      { role: "system", content: `${CLAIMS_PROMPT}\nThe company is ${JSON.stringify(input.company)}. Pick only sentences about it.` },
       { role: "user", content: JSON.stringify(pages.map((p) => ({ url: p.url, text: p.text.slice(0, 5000) }))) },
     ])).content);
     const c = reply as { builds?: unknown; need?: unknown; contact?: { role?: unknown } };
     const role = typeof c.contact?.role === "string" && c.contact.role.length <= 60 ? c.contact.role : undefined;
-    withClaims = { ...brief, complete: !unreadable, builds: verify(pages, c.builds), need: verify(pages, c.need), contact: role ? verify(pages, c.contact, role) : null };
+    withClaims = { ...brief, complete: settled && !unreadable, builds: claim(c.builds), need: claim(c.need), contact: role ? claim(c.contact, role) : null };
   } catch {
     return brief; // allow-failopen: a model failure leaves the page facts and reads "not found" for the rest
   }

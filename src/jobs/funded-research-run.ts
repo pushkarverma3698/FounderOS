@@ -13,7 +13,8 @@ import { realResearchStore, type ResearchStore, type ResearchTrigger } from "../
 import type { FundedStartupRow } from "../db/funded-startups-schema.js";
 import type { ExtractModel } from "../tools/jobhunt/funded-extract.js";
 import { researchCompany, type Brief } from "../tools/jobhunt/funded-research.js";
-import { fetchPage } from "../tools/jobhunt/funded-research-fetch.js";
+import { googleNewsId, resolveGoogleNews } from "../tools/jobhunt/funded-gnews.js";
+import { fetchPage, type PageResult } from "../tools/jobhunt/funded-research-fetch.js";
 import { outreachKeyboard, renderBrief, renderWeekly, weeklyCounts, type Button } from "../tools/jobhunt/funded-research-format.js";
 
 const log = childLogger({ module: "funded-research" });
@@ -101,6 +102,13 @@ export async function runFundedWeeklySummary(deps: WeeklySummaryDeps): Promise<v
   }
 }
 
+/** A page for research. A Google News link is opened at the publisher; when Google does not say where that is, "refused", so it is retried. */
+export async function readResearchPage(url: string, resolve = resolveGoogleNews, read: (url: string) => Promise<PageResult> = fetchPage): Promise<PageResult> {
+  const id = googleNewsId(url);
+  const target = id ? await resolve(id) : url;
+  return target ? read(target) : "refused";
+}
+
 export function realResearchDeps(model: ExtractModel): ResearchRunDeps {
-  return { now: () => new Date(), store: realResearchStore(), model, fetchPage: (url) => fetchPage(url) };
+  return { now: () => new Date(), store: realResearchStore(), model, fetchPage: (url) => readResearchPage(url) };
 }

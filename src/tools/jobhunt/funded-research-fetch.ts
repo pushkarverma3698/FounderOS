@@ -3,7 +3,7 @@
  * ============================================================
  * Web pages are untrusted data. This is the only way the research code reads one: public http(s) only, ports 80 and
  * 443 only, no credentials in the URL, no LinkedIn, every address the host resolves to must be public, every redirect
- * hop is checked again, 3 hops at most, 8 seconds and 300 KB at most. Scripts and styles are dropped, and emails and
+ * hop is checked again, 3 hops at most, 8 seconds and 1.5 MB of HTML at most, 300 KB of text kept. Scripts and styles are dropped, and emails and
  * phone numbers are removed before the text is returned, so nothing downstream can store them. Any failure is `null`
  * ("not found"), never an exception. The fetch and the DNS lookup are injected, so tests run offline.
  * Known gap: the name is resolved once here and again by fetch (DNS rebinding); the fetch is read-only and its text is only ever quoted.
@@ -13,7 +13,10 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { decodeEntities } from "./funded-feeds.js";
 
+/** Text kept from one page. */
 export const MAX_PAGE_BYTES = 300_000;
+/** Raw HTML read. Real articles carry 300 KB and more of inline styles before the first sentence (a 715 KB one, 2026-12-28). */
+export const MAX_HTML_BYTES = 1_500_000;
 const TIMEOUT_MS = 8_000;
 const MAX_HOPS = 3;
 const USER_AGENT = "FounderOS-research/1.0 (+read-only, one page per company)";
@@ -31,13 +34,13 @@ export const realFetchDeps: FetchDeps = {
   resolve: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
   fetchImpl: async (url, init) => {
     const res = await fetch(url, init);
-    // Read at most 2 x MAX_PAGE_BYTES from the wire, then stop: a huge body is cut, never buffered whole.
+    // Read at most MAX_HTML_BYTES from the wire, then stop: a huge body is cut, never buffered whole.
     const text = async (): Promise<string> => {
       const reader = res.body?.getReader();
       if (!reader) return "";
       const chunks: Uint8Array[] = [];
       let size = 0;
-      while (size < MAX_PAGE_BYTES * 2) {
+      while (size < MAX_HTML_BYTES) {
         const { done, value } = await reader.read();
         if (done || !value) break;
         chunks.push(value);
@@ -92,7 +95,7 @@ const MAX_TAG_CHARS = 2_000;
  * style or comment that never closes drops the rest of the page.
  */
 export function htmlToPage(url: string, rawHtml: string): Page {
-  const html = rawHtml.slice(0, MAX_PAGE_BYTES);
+  const html = rawHtml.slice(0, MAX_HTML_BYTES);
   const lower = html.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32)); // ASCII only: indexes must line up with `html`
   const out: string[] = [];
   const links: PageLink[] = [];
@@ -165,7 +168,7 @@ export async function fetchPage(rawUrl: string, deps: FetchDeps = realFetchDeps)
       }
       if ([401, 403, 429].includes(res.status) || res.status >= 500) return "refused";
       if (res.status !== 200 || !/^(text\/html|application\/xhtml)/i.test(res.headers.get("content-type") ?? "")) return null;
-      return htmlToPage(u.href, (await res.text()).slice(0, MAX_PAGE_BYTES * 2));
+      return htmlToPage(u.href, await res.text());
     }
     return null;
   } catch {
