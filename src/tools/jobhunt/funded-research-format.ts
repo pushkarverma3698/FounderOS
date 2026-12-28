@@ -35,9 +35,14 @@ export function outreachKeyboard(id: string): Button[][] {
 const claimLine = (label: string, c: Claim | null, show: (c: Claim) => string, miss: string): string =>
   `${label}: ${c ? `${show(c)} (${link("source", c.source)})` : miss}`;
 
+/** Anything in the brief he can use, from the company site or from the article alone. */
+export const hasFacts = (b: Brief): boolean => Boolean(b.website || b.builds || b.need || b.contact || b.roles.length || b.draft);
+
 export function renderBrief(brief: Brief): string {
   // A refused or timed-out page says so: the site may answer next time, which is different from "not found".
-  const NOT_FOUND = brief.unreadable ? "could not be read (the site refused or timed out; a later tap retries)" : "not found";
+  const NOT_FOUND = brief.unreadable
+    ? "could not be read (the site refused or timed out; a later tap retries)"
+    : brief.unnamed ? "not found (the linked article does not name this company)" : "not found";
   const others = brief.otherRoles ? `${brief.otherRoles} other engineering role${brief.otherRoles === 1 ? "" : "s"} on the site` : "";
   const noRoles = others ? ` none; ${others}` : ` ${NOT_FOUND}`;
   const rolesWith = (n: number): string => (brief.roles.length ? brief.roles.slice(0, n).map((r) => `\n- ${link(r.title, r.url)}`).join("") + (brief.roles.length > n ? `\n(${brief.roles.length - n} more on the careers page)` : "") + (others ? `\n(${others})` : "") : noRoles);

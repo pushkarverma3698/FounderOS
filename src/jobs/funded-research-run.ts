@@ -13,8 +13,9 @@ import { realResearchStore, type ResearchStore, type ResearchTrigger } from "../
 import type { FundedStartupRow } from "../db/funded-startups-schema.js";
 import type { ExtractModel } from "../tools/jobhunt/funded-extract.js";
 import { researchCompany, type Brief } from "../tools/jobhunt/funded-research.js";
-import { fetchPage } from "../tools/jobhunt/funded-research-fetch.js";
-import { outreachKeyboard, renderBrief, renderWeekly, weeklyCounts, type Button } from "../tools/jobhunt/funded-research-format.js";
+import { googleNewsId, resolveGoogleNews } from "../tools/jobhunt/funded-gnews.js";
+import { fetchPage, type PageResult } from "../tools/jobhunt/funded-research-fetch.js";
+import { outreachKeyboard, hasFacts, renderBrief, renderWeekly, weeklyCounts, type Button } from "../tools/jobhunt/funded-research-format.js";
 
 const log = childLogger({ module: "funded-research" });
 
@@ -76,7 +77,7 @@ export async function runDailyResearch(ids: readonly string[], deps: ResearchRun
   for (const [id, isRetry] of [...fresh.map((f) => [f, false] as const), ...retries.map((r) => [r, true] as const)]) {
     try {
       const out = await researchRow(id, deps, "daily");
-      if (out.status === "done" && (!isRetry || out.brief.website !== null)) await send(renderBrief(out.brief), outreachKeyboard(id));
+      if (out.status === "done" && (!isRetry || hasFacts(out.brief))) await send(renderBrief(out.brief), outreachKeyboard(id));
     } catch (err) {
       log.error({ err: String(err).slice(0, 200), id }, "Daily funded research could not be sent"); // allow-failopen: the next row still runs
     }
@@ -101,6 +102,13 @@ export async function runFundedWeeklySummary(deps: WeeklySummaryDeps): Promise<v
   }
 }
 
+/** A page for research. A Google News link is opened at the publisher; when Google does not say where that is, "refused", so it is retried. */
+export async function readResearchPage(url: string, resolve = resolveGoogleNews, read: (url: string) => Promise<PageResult> = fetchPage): Promise<PageResult> {
+  const id = googleNewsId(url);
+  const target = id ? await resolve(id) : url;
+  return target ? read(target) : "refused";
+}
+
 export function realResearchDeps(model: ExtractModel): ResearchRunDeps {
-  return { now: () => new Date(), store: realResearchStore(), model, fetchPage: (url) => fetchPage(url) };
+  return { now: () => new Date(), store: realResearchStore(), model, fetchPage: (url) => readResearchPage(url) };
 }
