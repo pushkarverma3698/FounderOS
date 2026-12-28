@@ -21,15 +21,29 @@ const CURRENCY_MARKERS: Readonly<Record<string, readonly string[]>> = {
   SEK: ["sek", "kronor"],
   DKK: ["dkk"],
   NOK: ["nok"],
+  INR: ["₹", "inr", "rs", "rupee", "rupees", "crore", "lakh"],
+  AUD: ["a$", "aud", "au$"],
+  CAD: ["c$", "cad", "ca$"],
+  SGD: ["s$", "sgd"],
+  BRL: ["r$", "brl", "reais"],
+  MXN: ["mxn", "pesos"],
+  NGN: ["₦", "ngn", "naira"],
+  ZAR: ["zar", "rand"],
+  KES: ["kes", "ksh"],
+  AED: ["aed", "dirham", "dirhams"],
+  CNY: ["cny", "rmb", "yuan"],
+  JPY: ["jpy", "yen", "¥"],
+  IDR: ["idr", "rupiah"],
 };
 
 const UNIT_MULTIPLIER: Readonly<Record<string, number>> = {
   k: 0.001, thousand: 0.001, duizend: 0.001,
   m: 1, mn: 1, mm: 1, million: 1, miljoen: 1, mio: 1,
   b: 1000, bn: 1000, billion: 1000, miljard: 1000,
+  lakh: 0.1, lakhs: 0.1, lac: 0.1, lacs: 0.1, crore: 10, crores: 10, cr: 10,
 };
 
-const NUMBER_WITH_UNIT = /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(billion|miljard|thousand|duizend|million|miljoen|mio|bn|mn|mm|k|m|b)?(?![\p{L}\p{N}])/giu;
+const NUMBER_WITH_UNIT = /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(billion|miljard|thousand|duizend|million|miljoen|mio|crores?|lakhs?|lacs?|cr|bn|mn|mm|k|m|b)?(?![\p{L}\p{N}])/giu;
 
 /** Lowercase letters and digits only, single-spaced: the form both sides are compared in. */
 function squash(text: string): string {
@@ -112,6 +126,32 @@ const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   CH: ["switzerland", "swiss", "zurich"],
   IN: ["india", "indian", "bengaluru", "bangalore", "mumbai", "delhi"],
   IL: ["israel", "israeli", "tel aviv"],
+  EE: ["estonia", "estonian", "tallinn", "tartu"],
+  CA: ["canada", "canadian", "toronto", "vancouver", "montreal", "ottawa"],
+  AU: ["australia", "australian", "sydney", "melbourne", "brisbane"],
+  NZ: ["new zealand", "auckland", "wellington"],
+  SG: ["singapore", "singaporean"],
+  ID: ["indonesia", "indonesian", "jakarta"],
+  CN: ["china", "chinese", "beijing", "shanghai", "shenzhen"],
+  JP: ["japan", "japanese", "tokyo"],
+  KR: ["south korea", "korean", "seoul"],
+  AE: ["uae", "dubai", "abu dhabi", "emirati"],
+  SA: ["saudi", "riyadh"],
+  EG: ["egypt", "egyptian", "cairo"],
+  NG: ["nigeria", "nigerian", "lagos"],
+  KE: ["kenya", "kenyan", "nairobi"],
+  ZA: ["south africa", "south african", "cape town", "johannesburg"],
+  BR: ["brazil", "brazilian", "sao paulo", "rio de janeiro"],
+  MX: ["mexico", "mexican", "mexico city"],
+  CO: ["colombia", "colombian", "bogota"],
+  AR: ["argentina", "argentine", "buenos aires"],
+  CL: ["chile", "chilean", "santiago"],
+  PT: ["portugal", "portuguese", "lisbon", "porto"],
+  PL: ["poland", "polish", "warsaw", "krakow"],
+  AT: ["austria", "austrian", "vienna"],
+  IT: ["italy", "italian", "milan", "rome"],
+  LT: ["lithuania", "lithuanian", "vilnius"],
+  LV: ["latvia", "latvian", "riga"],
 };
 
 /** The country code only when the source text names the country or one of its cities or demonyms. */
