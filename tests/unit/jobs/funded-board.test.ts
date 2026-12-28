@@ -40,6 +40,21 @@ describe("buildBoard", () => {
   });
 });
 
+describe("scrubbed strings", () => {
+  const dossier = (over: object) => buildBoard([row({ research: { company: "Acme", kind: "job", ...over } })], NOW).startups[0]!.dossier!;
+
+  it("keeps the draft's line breaks", () => {
+    expect(dossier({ draft: "Hi Jane,\n\nI saw  the round.\nPushkar" }).draft).toBe("Hi Jane,\n\nI saw the round.\nPushkar");
+  });
+
+  it("removes an email from a link and keeps job ids and handles", () => {
+    const d = dossier({
+      news: [{ title: "a", url: "https://x.example/go?to=jane.doe@acme.example&id=4567890123" }, { title: "b", url: "https://x.example/go?to=jane%40acme.example" }, { title: "c", url: "https://medium.com/@acme/launch" }],
+    });
+    expect((d.news as { url: string }[]).map((n) => n.url)).toEqual(["https://x.example/go?to=&id=4567890123", "https://x.example/go?to=", "https://medium.com/@acme/launch"]);
+  });
+});
+
 describe("exportBoard", () => {
   let root: string;
   beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "t143-")); });

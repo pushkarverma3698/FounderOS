@@ -160,10 +160,7 @@ export function realFundedDigestDeps(chat: FundedChat = "jobs"): FundedDigestDep
       await exportFundedStartups((since) => store.rowsSince(since), now);
       return exportBoard((since) => store.rowsSince(since), now); // T-143: the UI's board file, same moment
     },
-    research: async (ids) => {
-      await runDailyResearch(ids, realResearchDeps(workerModel), send);
-      await exportBoard((since) => store.rowsSince(since), new Date()); // T-143: the dossiers just stored
-    },
+    research: (ids) => runDailyResearch(ids, realResearchDeps(workerModel), send), // the count: exportFile runs again when briefs were made
   };
 }
 

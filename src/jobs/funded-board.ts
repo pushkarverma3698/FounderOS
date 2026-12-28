@@ -5,7 +5,7 @@
  * too), newest first, with its id, outreach state and researched dossier (or null). The UI reads the file, so it needs
  * no token and no HTTP route. funded-startups.json (T-136) is a separate contract for the LinkedIn engine and is not
  * touched. Written after the digest, after the daily research and after a Research or outreach tap, by the same atomic
- * write. Contact details are redacted from every dossier string. A failure is logged, never thrown.
+ * write. Contact details are redacted from every dossier string; a link only loses an email. A failure is logged, never thrown.
  */
 
 import { dataRoot } from "../core/data-root.js";
@@ -47,10 +47,15 @@ export interface StartupsBoard {
 const iso = (d: Date): string => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 const URL_ONLY = /^https?:\/\/\S+$/;
+const URL_EMAIL = /[\w.+-]{1,64}(?:@|%40)[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}/gi;
+/** A link keeps its job id and `/@handle` path; an email after the host is cut out. */
+const scrubUrl = (url: string): string => url.replace(/^(https?:\/\/[^/?#]*)(.*)$/i, (_, host: string, rest: string) => host + rest.replace(URL_EMAIL, ""));
+/** Emails, phone numbers and "@" removed; line breaks stay, because the draft is pasted as it is. */
+const scrubText = (text: string): string => redactContacts(text).replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").trim();
 
-/** Same shape, every free-text string with emails, phone numbers and "@" removed. Links (`url`, `source`, any whole-URL string) stay intact: a job id or a `/@handle` path is not a contact detail. */
+/** Same shape, every string scrubbed. */
 function scrub(value: unknown, key = ""): unknown {
-  if (typeof value === "string") return key === "url" || key === "source" || URL_ONLY.test(value) ? value : redactContacts(value).replace(/\s+/g, " ").trim();
+  if (typeof value === "string") return key === "url" || key === "source" || URL_ONLY.test(value) ? scrubUrl(value) : scrubText(value);
   if (Array.isArray(value)) return value.map((v) => scrub(v, key));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrub(v, k)]));
   return value;
