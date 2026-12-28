@@ -20,6 +20,7 @@ import { handleDraft, handleApplied } from "../gateway/jobhunt-commands.js";
 import { handleAutoApply, tryHandlePendingApplyReply } from "../gateway/auto-apply.js";
 import { handleAutoApplySwitch } from "../gateway/autoapply-command.js";
 import { injectSenderProfile, parseSenderProfiles } from "../gateway/jobhunt-sender-profile.js";
+import { handleFundedCallback } from "./funded-callbacks.js";
 import { handleJobCallback } from "../gateway/jobhunt-callbacks.js";
 import { handleReplied, handleRejected } from "../gateway/live-application-commands.js";
 import { handleProfile } from "../gateway/profile-commands.js";
@@ -179,6 +180,7 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
     if (await handleRoutineSwitchCallback(ctx, access.ownerUserId)) return;
     if (await handleDecisionCallback(ctx, access.ownerUserId)) return;
     if (await handleAnswerImportCallback(ctx)) return;
+    if (await handleFundedCallback(ctx, access.ownerUserId)) return;
     if (await handleJobCallback(ctx, jobsDeps)) return;
     await ctx.answerCallbackQuery({ text: "Unknown action" });
   });

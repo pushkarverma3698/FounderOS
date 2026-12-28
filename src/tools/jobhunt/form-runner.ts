@@ -10,22 +10,12 @@ import { chromium, type Locator, type Page } from "playwright";
 import { childLogger } from "../../infra/logger.js";
 import type { ApplyProfile } from "./apply-profile.js";
 import type { CandidateDossier } from "./candidate-dossier.js";
-import {
-  buildFormFillPlan,
-  summariseFormPlan,
-  type FormFillAction,
-  type FormPlanSummary,
-  type RowApplicationFacts,
-} from "./form-brain.js";
+import { buildFormFillPlan, summariseFormPlan, type FormFillAction, type FormPlanSummary, type RowApplicationFacts, type ScrapedField } from "./form-brain.js";
 import { emptyStarredFields } from "./form-required-guard.js";
+import { syncDisabilitySignature } from "./form-disability-signature.js";
 import { noFieldsReason } from "./form-smartrecruiters.js";
 import { chooseComboboxOption, installEvaluateShim, typeIntoCombobox } from "./form-combobox.js";
-import {
-  classifyFormTarget,
-  revealPlatformForm,
-  scrapePageFields,
-  type FormPlatform,
-} from "./form-scraper.js";
+import { classifyFormTarget, revealPlatformForm, scrapePageFields, type FormPlatform } from "./form-scraper.js";
 
 import { fieldHoldsValue } from "./form-phone.js";
 import { filesFirst, recheckTypedValues, settleOnceAfterUploads } from "./form-fill-guard.js";
@@ -244,6 +234,13 @@ async function launchHeadlessBrowser() {
   return chromium.launch({ headless: true }).catch(() => chromium.launch({ headless: true, channel: "chrome" }));
 }
 
+async function fillAndSummarise(page: Page, fields: readonly ScrapedField[], profile: ApplyProfile, row: RowApplicationFacts, dossier?: CandidateDossier): Promise<FormPlanSummary> {
+  const rawPlan = buildFormFillPlan(fields, profile, row, dossier);
+  const rawVerified = await executeFormPlan(page, rawPlan);
+  const synced = await syncDisabilitySignature(page, fields, rawPlan, profile, rawVerified, typeIntoField);
+  return summariseFormPlan(synced.plan, synced.fields, synced.verified);
+}
+
 /** Open the ATS page, fill known fields from profile + dossier, and return summary + preview PNG. */
 export async function prepareApplicationForm(
   url: string,
@@ -270,9 +267,7 @@ export async function prepareApplicationForm(
       };
     }
 
-    const plan = buildFormFillPlan(fields, profile, row, dossier);
-    const verified = await executeFormPlan(page, plan);
-    const summary = summariseFormPlan(plan, fields, verified);
+    const summary = await fillAndSummarise(page, fields, profile, row, dossier);
     const screenshotPng = await page.screenshot({ fullPage: true, type: "png" });
 
     return {
@@ -335,9 +330,7 @@ export async function submitApplicationForm(
       return { ok: false, reason: await noFieldsReason(page, check.platform), platform: check.platform };
     }
 
-    const plan = buildFormFillPlan(fields, profile, row, dossier);
-    const verified = await executeFormPlan(page, plan);
-    const summary = summariseFormPlan(plan, fields, verified);
+    const summary = await fillAndSummarise(page, fields, profile, row, dossier);
 
     if (summary.requiredUnanswered.length > 0) {
       const missing = summary.requiredUnanswered.map((u) => u.question).join("; ");

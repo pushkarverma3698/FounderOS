@@ -13,7 +13,7 @@
  * article is written here only after its model batch succeeded, so a failed batch is retried on the next run.
  */
 
-import { index, numeric, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, numeric, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const agents = pgSchema("agents");
 
@@ -49,6 +49,17 @@ export const fundedStartups = agents.table(
     first_seen_at: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     /** NULL until Telegram confirmed the digest that named this row. */
     sent_at: timestamp("sent_at", { withTimezone: true }),
+    /** T-135 (drizzle/0053): the researched brief and draft; NULL until researched. */
+    research: jsonb("research"),
+    /** The claim that stops a double tap researching twice; older than RESEARCH_CLAIM_TTL_MS counts as abandoned. */
+    research_started_at: timestamp("research_started_at", { withTimezone: true }),
+    researched_at: timestamp("researched_at", { withTimezone: true }),
+    /** How many research runs started (a claim counts); bounds the daily retry of rows that came back incomplete. */
+    research_attempts: integer("research_attempts").notNull().default(0),
+    research_last_attempt_at: timestamp("research_last_attempt_at", { withTimezone: true }),
+    /** sent | skipped | replied, by one tap; NULL until he taps. */
+    outreach_status: text("outreach_status"),
+    outreach_at: timestamp("outreach_at", { withTimezone: true }),
   },
   (t) => [index("funded_startups_company_idx").on(t.company_key, t.announced_at)],
 );

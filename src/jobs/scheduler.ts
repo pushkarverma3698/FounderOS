@@ -20,7 +20,7 @@ import { realShadowDeps, runShadowApply, shadowApplyEnabled } from "../tools/job
 import { runEveningBatch, EVENING_CRON, EVENING_TIME_ZONE } from "./apply-evening-batch.js";
 import { runMacOfflineAlertJob } from "./mac-offline-alert.js";
 import { LIVENESS_SWEEP_CRON, runLivenessSweep } from "../tools/jobhunt/liveness-sweep.js";
-import { runFundedDigestJob } from "./funded-digest.js";
+import { runFundedDigestJob, runFundedWeeklySummaryJob } from "./funded-digest.js";
 import { runJobhuntFindingsCheck } from "../evolution/jobhunt-check.js";
 
 const log = childLogger({ module: "jobs-scheduler" });
@@ -116,6 +116,8 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "funding-grower", expr: "0 2 * * *", run: runFundingGrowerSweep },
   // T-132: one Telegram digest of newly funded startups to the founder, 09:10 in his timezone, after the 02:00 grower.
   { name: "funded-startups-digest", expr: "10 9 * * *", run: () => runFundedDigestJob(), local: true },
+  // T-135: Monday 09:20 in his timezone, to his own chat (not the jobs chat the pipeline digest uses): found, researched, sent, replied.
+  { name: "funded-startups-weekly", expr: "20 9 * * 1", run: () => runFundedWeeklySummaryJob(), local: true },
   { name: "import-boards-reminder", expr: "0 10 1 * *", run: sendImportBoardsReminder },
   // The one paid (Apify) sweep: 18:30 Amsterdam, so it lands before the 19:00 batch below. Spend-capped in spend-gate.ts.
   { name: "paid-sweep", expr: JOB_SWEEP_CRON, run: runJobIngestSweep, timezone: JOB_SWEEP_TIME_ZONE },

@@ -56,6 +56,7 @@ const row = (company: string, verdict: FundedStartupRow["verdict"], day: string)
   id: company, company, company_key: company.toLowerCase(), round: "seed", amount_millions: "4.500", currency: "EUR", country: "NL",
   what_it_does: "tools", sector: "ai", announced_at: new Date(`${day}T00:00:00Z`), article_url: `https://example.test/${company}`,
   article_title: "t", source: "s", verdict, reason: "because", first_seen_at: NOW, sent_at: null,
+  research: null, research_started_at: null, researched_at: null, research_attempts: 0, research_last_attempt_at: null, outreach_status: null, outreach_at: null,
 });
 const ROWS = [row("Lead", "client_lead", "2026-12-26"), row("Old", "job_target", "2026-12-20"), row("New", "job_target", "2026-12-25"), row("No", "skip", "2026-12-26")];
 
