@@ -10,6 +10,8 @@ import type { Context } from "grammy";
 import { childLogger } from "../infra/logger.js";
 import { realResearchStore, type OutreachStatus } from "../db/funded-research-queries.js";
 import { FUNDED_CALLBACK_PREFIX, outreachKeyboard, parseFundedCallback, renderBrief } from "../tools/jobhunt/funded-research-format.js";
+import { realFundedStore } from "../db/funded-startups-queries.js";
+import { exportBoard } from "./funded-board.js";
 import { fundedChatOf } from "./funded-chat.js";
 import { realResearchDeps, researchRow, type ResearchRunDeps } from "./funded-research-run.js";
 
@@ -18,12 +20,15 @@ const log = childLogger({ module: "funded-callbacks" });
 export interface FundedCallbackDeps {
   readonly research: () => ResearchRunDeps;
   readonly setOutreach: (id: string, status: OutreachStatus, at: Date) => Promise<boolean>;
+  /** T-143: refresh the UI board file after a tap changed a row. Never throws. */
+  readonly refreshBoard?: () => Promise<unknown>;
 }
 
 export async function realFundedCallbackDeps(): Promise<FundedCallbackDeps> {
   const { workerModel } = await import("./funded-digest.js");
   const store = realResearchStore();
-  return { research: () => realResearchDeps(workerModel), setOutreach: (id, status, at) => store.setOutreach(id, status, at) };
+  const funded = realFundedStore();
+  return { research: () => realResearchDeps(workerModel), setOutreach: (id, status, at) => store.setOutreach(id, status, at), refreshBoard: () => exportBoard((since) => funded.rowsSince(since), new Date()) };
 }
 
 /** False when the payload is not ours, so the next handler gets it. */
@@ -44,6 +49,7 @@ export async function handleFundedCallback(ctx: Context, ownerUserId: string | n
     if (tap.action !== "research") {
       const found = await d.setOutreach(tap.id, tap.action, new Date());
       await ctx.answerCallbackQuery({ text: found ? `Marked ${tap.action}.` : "That row is gone." });
+      if (found) await d.refreshBoard?.(); // after the toast: the tap never waits on the file
       return true;
     }
     await ctx.answerCallbackQuery({ text: "Researching, about a minute." });
@@ -61,6 +67,7 @@ export async function handleFundedCallback(ctx: Context, ownerUserId: string | n
 async function researchAndReply(ctx: Context, id: string, d: FundedCallbackDeps): Promise<void> {
   try {
     const out = await researchRow(id, d.research(), "tap");
+    if (out.status === "done") await d.refreshBoard?.();
     if (out.status === "done" || out.status === "cached") {
       await ctx.reply(renderBrief(out.brief), { parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: outreachKeyboard(id) } });
     } else {

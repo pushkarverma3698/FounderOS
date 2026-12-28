@@ -265,6 +265,22 @@ describe("handleFundedCallback", () => {
     expect(c.d.modelCalls).toBe(calls);
   });
 
+  it("refreshes the UI board after a Research tap and after a sent tap (after the toast), not after a refused or missing one (T-143)", async () => {
+    const order: string[] = [];
+    const d = deps();
+    const refreshBoard = vi.fn(async () => { order.push("refresh"); });
+    const c = { research: () => d, setOutreach: async (id: string) => id === ID(1), refreshBoard };
+    const tap = ctx(`fr:s:${ID(1)}`);
+    tap.answerCallbackQuery.mockImplementation(async () => { order.push("toast"); });
+    await handleFundedCallback(tap as never, "42", c);
+    expect(order).toEqual(["toast", "refresh"]);
+    await handleFundedCallback(ctx(`fr:s:${ID(2)}`) as never, "42", c);
+    await handleFundedCallback(ctx(`fr:s:${ID(1)}`, 99) as never, "42", c);
+    expect(refreshBoard).toHaveBeenCalledTimes(1);
+    await handleFundedCallback(ctx(`fr:r:${ID(1)}`) as never, "42", c);
+    await vi.waitFor(() => expect(refreshBoard).toHaveBeenCalledTimes(2));
+  });
+
   it("a Research tap does not block the bot: the handler resolves while research is still running, then the brief arrives", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });

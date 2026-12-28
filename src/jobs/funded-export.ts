@@ -76,9 +76,9 @@ export function buildExport(rows: readonly FundedStartupRow[], now: Date): Funde
 }
 
 /** Write the file atomically with fixed permissions. Throws on failure after removing its own temp file. */
-export async function writeExportFile(root: string, content: FundedExport): Promise<string> {
+export async function writeExportFile(root: string, content: unknown, file: string = EXPORT_FILE): Promise<string> {
   const dir = join(root, EXPORT_DIR);
-  const target = join(dir, EXPORT_FILE);
+  const target = join(dir, file);
   const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
   await mkdir(dir, { recursive: true });
   await chmod(dir, 0o755);
