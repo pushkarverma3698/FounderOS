@@ -115,7 +115,7 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "follow-up", expr: "0 9 * * *", run: runFollowups },
   { name: "pipeline-digest", expr: "0 9 * * 1", run: runPipelineDigest },
   { name: "funding-grower", expr: "0 2 * * *", run: runFundingGrowerSweep },
-  // T-132: one Telegram digest of newly funded startups to the founder, 09:10 in his timezone, after the 02:00 grower.
+  // T-132: one Telegram digest of newly funded startups to the jobs group, 09:10 in his timezone, after the 02:00 grower.
   { name: "funded-startups-digest", expr: "10 9 * * *", run: () => runFundedDigestCron(), local: true },
   // T-135: Monday 09:20 in his timezone, to his own chat (not the jobs chat the pipeline digest uses): found, researched, sent, replied.
   { name: "funded-startups-weekly", expr: "20 9 * * 1", run: () => runFundedWeeklySummaryJob(), local: true },

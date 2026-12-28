@@ -87,11 +87,11 @@ export interface WeeklySummaryDeps {
   readonly now: () => Date;
   /** Announced, researched or tapped since then (`ResearchStore.activeSince`). */
   readonly activeSince: (since: Date) => Promise<FundedStartupRow[]>;
-  /** The founder's own chat (founderOnlySend), never the jobs chat. */
+  /** The jobs group (fundedSendTo in funded-chat.ts). */
   readonly send: (html: string) => Promise<void>;
 }
 
-/** Monday: found, researched, sent, replied for the last 7 days, to the founder only. Never throws. */
+/** Monday: found, researched, sent, replied for the last 7 days, to the jobs group. Never throws. */
 export async function runFundedWeeklySummary(deps: WeeklySummaryDeps): Promise<void> {
   try {
     const now = deps.now();

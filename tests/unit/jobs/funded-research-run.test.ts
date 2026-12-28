@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-vi.mock("../../../src/infra/telegram-send.js", () => ({ sendMessageTo: vi.fn(async () => undefined), sendToJobsChat: vi.fn(), sendToChat: vi.fn() }));
+vi.mock("../../../src/infra/telegram-send.js", () => ({ jobsChatId: () => process.env["JOBHUNT_CHAT_ID"] ?? "42", sendMessageTo: vi.fn(async () => undefined), sendToJobsChat: vi.fn(), sendToChat: vi.fn() }));
 
 const { researchRow, runDailyResearch, runFundedWeeklySummary } = await import("../../../src/jobs/funded-research-run.js");
 const { handleFundedCallback } = await import("../../../src/jobs/funded-callbacks.js");
@@ -218,6 +218,18 @@ describe("handleFundedCallback", () => {
   const cbDeps = (d = deps()) => ({ research: () => d, setOutreach: d.store.setOutreach.bind(d.store), d });
 
   it("leaves other payloads to the next handler", async () => expect(await handleFundedCallback(ctx("jh:x") as never, "42", cbDeps())).toBe(false));
+
+  it("works for the founder in the jobs group, and refuses a guest there", async () => {
+    vi.stubEnv("JOBHUNT_CHAT_ID", "-200");
+    const c = cbDeps();
+    const mine = ctx(`fr:k:${ID(1)}`, 42, "group", -200);
+    await handleFundedCallback(mine as never, "42", c);
+    expect(mine.answerCallbackQuery).not.toHaveBeenCalledWith({ text: "Only the founder can use this." });
+    const guest = ctx(`fr:k:${ID(1)}`, 99, "group", -200);
+    await handleFundedCallback(guest as never, "42", c);
+    expect(guest.answerCallbackQuery).toHaveBeenCalledWith({ text: "Only the founder can use this." });
+    vi.unstubAllEnvs();
+  });
 
   it("refuses anyone but the founder in his own chat, and researches nothing", async () => {
     const c = cbDeps();
