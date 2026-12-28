@@ -16,6 +16,7 @@ import { ChatOpenAI } from "@langchain/openai";
 import { modelFallbackMiddleware } from "langchain";
 import { geminiThinkingConfig } from "../core/gemini-thinking.js";
 import { modelMaxOutputTokens } from "../core/model-output-cap.js"; // AG-050: every model gets an output cap
+import { openRouterReasoning } from "../core/openrouter-reasoning.js";
 import { missingCredentialReason, noteWorkerModelChoice } from "./model-truth.js";
 
 export const RETRY_BACKOFF_MS = [2_000, 4_000, 8_000] as const;
@@ -361,7 +362,7 @@ function buildModel(
       model: parsed.model,
       temperature,
       maxRetries: 2, maxTokens: modelMaxOutputTokens(),
-      apiKey: apiKey || "missing-openrouter-key",
+      apiKey: apiKey || "missing-openrouter-key", modelKwargs: openRouterReasoning(parsed.model),
       configuration: { baseURL: "https://openrouter.ai/api/v1" },
     });
   }
