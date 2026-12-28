@@ -23,6 +23,7 @@ import { LIVENESS_SWEEP_CRON, runLivenessSweep } from "../tools/jobhunt/liveness
 import { runFundedDigestCron } from "./funded-command.js";
 import { runFundedWeeklySummaryJob } from "./funded-digest.js";
 import { runBoardExport } from "./funded-board.js";
+import { READY_CRON, runReadyJobsCron } from "./ready-jobs.js";
 import { runJobhuntFindingsCheck } from "../evolution/jobhunt-check.js";
 
 const log = childLogger({ module: "jobs-scheduler" });
@@ -116,6 +117,8 @@ export const JOBS_CRONS: readonly JobsCron[] = [
   { name: "follow-up", expr: "0 9 * * *", run: runFollowups },
   { name: "pipeline-digest", expr: "0 9 * * 1", run: runPipelineDigest },
   { name: "funding-grower", expr: "0 2 * * *", run: runFundingGrowerSweep },
+  // T-145: his 5 best open jobs with CV, letter and link, 08:50 in his timezone, to the jobs group. He submits them.
+  { name: "ready-jobs", expr: READY_CRON, run: () => runReadyJobsCron(), local: true },
   // T-132: one Telegram digest of newly funded startups to the jobs group, 09:10 in his timezone, after the 02:00 grower.
   { name: "funded-startups-digest", expr: "10 9 * * *", run: () => runFundedDigestCron(), local: true },
   // T-135: Monday 09:20 in his timezone, to the jobs group: found, researched, sent, replied.

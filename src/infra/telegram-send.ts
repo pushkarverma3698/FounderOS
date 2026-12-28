@@ -165,6 +165,26 @@ export async function sendPhoto(
 }
 
 /**
+ * Send files that exist only in memory, silently: the message after them is the one that should ring. Two or more go
+ * as one album. A jobs chat Telegram cannot reach sends them to the founder's chat, as `sendToJobsChat` does.
+ */
+export async function sendDocuments(files: readonly { readonly name: string; readonly data: Buffer }[], chatId: string = jobsChatId()): Promise<void> {
+  const post = async (target: string): Promise<void> => {
+    const [first, ...rest] = files.map((f) => new InputFile(f.data, f.name));
+    if (!first) return;
+    if (rest.length === 0) await api().sendDocument(target, first, { disable_notification: true });
+    else await api().sendMediaGroup(target, [first, ...rest].map((media) => ({ type: "document" as const, media })), { disable_notification: true });
+  };
+  try {
+    await post(chatId);
+  } catch (err) {
+    if (chatId === defaultChatId() || !isChatUnreachable(err)) throw err;
+    await post(defaultChatId());
+  }
+  log.info({ files: files.length, bytes: files.reduce((sum, f) => sum + f.data.length, 0) }, "Documents sent to Telegram");
+}
+
+/**
  * Send a message to an explicit chat with grammy's own send options (parse mode, keyboard, link preview).
  * Used by the apply answer page to deliver the refreshed card to the chat that started the apply, from an
  * HTTP request with no Telegram context. A delivery failure reaches the caller, which decides what to do.

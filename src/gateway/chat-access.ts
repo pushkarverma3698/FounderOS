@@ -116,6 +116,7 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "login",
   "focus",
   "funded",
+  "ready",
   "projects",
   "goal",
   "goals",

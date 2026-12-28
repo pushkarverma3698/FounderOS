@@ -63,6 +63,7 @@ export const COMMAND_MENU: readonly MenuCommand[] = [
   // `/jobs tashi`, `/draft tashi 3` (jobhunt-profile-arg.ts) — so each row says
   // so, and the `wife_` twins are `hidden`: still registered (he has typed them
   // for months), still listed by /wife_commands and /commands, out of the ☰ menu.
+  { command: "ready", description: "Your next 5 jobs to submit, each with CV, cover letter and link", group: "jobs" },
   {
     command: "fresh",
     description: "What has arrived since you last looked. fresh 2d for a window, fresh tashi for Tashi's",
