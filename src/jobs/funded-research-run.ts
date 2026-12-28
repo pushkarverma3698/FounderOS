@@ -4,8 +4,8 @@
  * `researchRow` is the one path for a Research tap and for the daily top rows: claim the row first (one conditional
  * UPDATE, so a double tap runs once), research with a time limit, store the brief with the row, release the claim on
  * failure. `runDailyResearch` runs after the digest was sent, handles each of at most 3 rows on its own, and never
- * throws: a research failure cannot break, delay or repeat the digest. Nothing here sends to anyone but the
- * founder's own chat.
+ * throws: a research failure cannot break, delay or repeat the digest. Messages go only to
+ * the jobs group or the founder's own chat (funded-chat.ts).
  */
 
 import { childLogger } from "../infra/logger.js";
