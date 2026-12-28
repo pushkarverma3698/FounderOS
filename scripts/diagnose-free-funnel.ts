@@ -28,7 +28,8 @@ import {
 } from "../src/tools/jobhunt/free-ats-source.js";
 import { getProfile } from "../src/tools/jobhunt/profile-config.js";
 import {
-  FREE_LANE_MAX_AGE_HOURS,
+  describeAgeWindow,
+  isStale,
   filterCandidates,
   bodylessCause,
 } from "../src/tools/jobhunt/free-ingest.js";
@@ -41,7 +42,8 @@ function arg(flag: string): string | undefined {
 }
 
 const boardLimit = Number(arg("--boards") ?? 0);
-const maxAgeHours = Number(arg("--age") ?? FREE_LANE_MAX_AGE_HOURS);
+const ageArg = arg("--age");
+const maxAgeHours = ageArg === undefined ? undefined : Number(ageArg);
 const profileId = arg("--profile");
 
 /** Enough samples to spot a pattern, few enough to read in a terminal. */
@@ -61,7 +63,7 @@ async function main(): Promise<void> {
   const boards = boardLimit > 0 ? all.slice(0, boardLimit) : all;
 
   console.log(`\nFREE LANE FUNNEL — ${now.toISOString()}`);
-  console.log(`boards=${boards.length}/${all.length}  maxAgeHours=${maxAgeHours}\n`);
+  console.log(`boards=${boards.length}/${all.length}  maxAge=${describeAgeWindow(maxAgeHours)}\n`);
 
   const sweep = await sweepBoards(boards);
   const total = sweep.candidates.length;
@@ -92,7 +94,7 @@ async function main(): Promise<void> {
       age <= 168 ? "3-7d" : age <= 720 ? "7-30d" : ">30d";
     ageBuckets.set(bucket, (ageBuckets.get(bucket) ?? 0) + 1);
 
-    if (age > maxAgeHours) {
+    if (isStale(c, age, maxAgeHours, getProfile(profileId))) {
       stale += 1;
       if (staleSamples.length < 5) {
         staleSamples.push(`${age.toFixed(0)}h  ${c.board.name} — ${c.title}`);
@@ -107,7 +109,7 @@ async function main(): Promise<void> {
   console.log("SEQUENTIAL FUNNEL (first gate that rejects wins)");
   console.log(`  fetched                 ${total}`);
   console.log(`  ├─ dropped: undated     ${undated}\t${pct(undated, total)}`);
-  console.log(`  ├─ dropped: stale >${maxAgeHours}h  ${stale}\t${pct(stale, total)}`);
+  console.log(`  ├─ dropped: stale >${describeAgeWindow(maxAgeHours)}  ${stale}\t${pct(stale, total)}`);
   console.log(`  ├─ dropped: off-track   ${offTrack}\t${pct(offTrack, total)}`);
   console.log(`  ├─ dropped: off-market  ${offMarket}\t${pct(offMarket, total)}`);
   console.log(`  └─ KEPT to dedupe       ${kept}\t${pct(kept, total)}`);
