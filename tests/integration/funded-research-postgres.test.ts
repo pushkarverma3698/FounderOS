@@ -41,14 +41,14 @@ describe.skipIf(!live)("funded research storage (real Postgres)", () => {
     }).returning();
     const id = row!.id;
     const now = new Date();
-    const wins = (await Promise.all(Array.from({ length: 20 }, () => store.claim(id, now)))).filter(Boolean);
+    const wins = (await Promise.all(Array.from({ length: 20 }, () => store.claim(id, now, "daily")))).filter(Boolean);
     expect(wins).toHaveLength(1);
-    expect(await store.claim(id, new Date(now.getTime() + 60_000))).toBe(false);
-    expect(await store.claim(id, new Date(now.getTime() + RESEARCH_CLAIM_TTL_MS + 1000))).toBe(true);
+    expect(await store.claim(id, new Date(now.getTime() + 60_000), "daily")).toBe(false);
+    expect(await store.claim(id, new Date(now.getTime() + RESEARCH_CLAIM_TTL_MS + 1000), "daily")).toBe(true);
     await store.save(id, { company: COMPANY }, now);
     await store.release(id);
     expect((await store.getRow(id))?.research).toEqual({ company: COMPANY });
-    expect(await store.claim(id, new Date(now.getTime() + 3 * RESEARCH_CLAIM_TTL_MS))).toBe(false);
+    expect(await store.claim(id, new Date(now.getTime() + 3 * RESEARCH_CLAIM_TTL_MS), "daily")).toBe(false);
     expect(await store.setOutreach(id, "replied", now)).toBe(true);
     expect((await store.getRow(id))?.outreach_status).toBe("replied");
     expect(await store.setOutreach("00000000-0000-4000-8000-000000000000", "sent", now)).toBe(false);
@@ -67,9 +67,9 @@ describe.skipIf(!live)("funded research storage (real Postgres)", () => {
     const stale = await make(4, 9 * day);
     const never = await make(5, day);
     const gone = new Date(now.getTime() - RETRY_GAP_MS - 60_000);
-    for (const id of [old, capped, stale]) { await store.claim(id, gone); await store.release(id); }
-    await store.claim(fresh, now); await store.release(fresh);
-    for (let i = 1; i < MAX_RESEARCH_ATTEMPTS; i += 1) { await store.claim(capped, new Date(gone.getTime() + i)); await store.release(capped); }
+    for (const id of [old, capped, stale]) { await store.claim(id, gone, "daily"); await store.release(id); }
+    await store.claim(fresh, now, "daily"); await store.release(fresh);
+    for (let i = 1; i < MAX_RESEARCH_ATTEMPTS; i += 1) { await store.claim(capped, new Date(gone.getTime() + i), "daily"); await store.release(capped); }
     expect((await store.getRow(capped))?.research_attempts).toBe(MAX_RESEARCH_ATTEMPTS);
     const ids = await store.retryCandidates(now, 10);
     expect(ids).toContain(old);
@@ -79,5 +79,24 @@ describe.skipIf(!live)("funded research storage (real Postgres)", () => {
     expect(ids).not.toContain(never); // never attempted: today's digest handles it
     await store.save(old, { complete: true }, now);
     expect(await store.retryCandidates(now, 10)).not.toContain(old);
+  });
+
+  it("a tap spends no attempt but starts the retry gap; activeSince finds this week's tap on an old round", async () => {
+    const store = realResearchStore();
+    const now = new Date();
+    const day = 24 * 3_600_000;
+    const make = async (n: number) => (await getDb().insert(fundedStartups).values({
+      company: COMPANY, company_key: "t135researchprobeco", announced_at: new Date(now.getTime() - 15 * day), article_url: `https://a.example/tap-${n}-${Date.now()}`, article_title: "t", source: "s", verdict: "job_target", reason: "r", sent_at: new Date(now.getTime() - day),
+    }).returning())[0]!.id;
+    const tapped = await make(1);
+    const quiet = await make(2);
+    expect(await store.claim(tapped, new Date(now.getTime() - RETRY_GAP_MS - 60_000), "tap")).toBe(true);
+    await store.release(tapped);
+    expect((await store.getRow(tapped))?.research_attempts).toBe(0);
+    expect(await store.retryCandidates(now, 10)).toContain(tapped);
+    await store.setOutreach(tapped, "replied", now);
+    const active = (await store.activeSince(new Date(now.getTime() - 7 * day))).map((r) => r.id);
+    expect(active).toContain(tapped);
+    expect(active).not.toContain(quiet);
   });
 });

@@ -26,7 +26,7 @@ const GOOD_CLAIMS = {
   need: { quote: "We are hiring engineers to scale our dispatch engine across Europe." },
   contact: { role: "Head of Operations", quote: "Our Head of Operations, Mira Okafor, talks to every new courier company." },
 };
-const GOOD_DRAFT = "Hi, I saw Zentrio is hiring engineers to scale its dispatch engine. I am a software engineer with 3.5 years of experience in AI and backend work, and I would like to help. Could we talk for fifteen minutes this week?";
+const GOOD_DRAFT = "Hi, I saw Zentrio is hiring engineers to scale its dispatch engine. I am a software engineer with 3.5 years of experience in AI and backend work, and I would like to help. Could we have a short call this week?";
 function model(claims: unknown = GOOD_CLAIMS, draft: unknown = GOOD_DRAFT, calls: string[] = []): ExtractModel {
   return async (messages) => {
     const system = messages[0]!.content;
@@ -138,21 +138,30 @@ describe("names, roles and refused pages", () => {
   it("lists plain /jobs/ links with a sane title cut from the URL slug, and strips tab and contract junk", async () => {
     const f = fetcher({ ...PAGES, "https://zentrio.example/careers": careersPage });
     const titles = (await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).roles.map((r) => r.title);
-    expect(titles).toEqual(["Applied AI Engineer", "Backend Engineer", "ML Researcher", "Mobile Engineer Android", "Runtime and Performance Engineer"]);
+    expect(titles).toEqual(["Applied AI Engineer", "Backend Engineer"]);
   });
 
-  it("lists the roles matching his tracks before other engineering roles", async () => {
+  it("lists only the roles that fit his tracks and counts the rest", async () => {
     const page = `<a href="/jobs/ios-engineer">iOS Engineer</a><a href="/jobs/android-engineer">Android Engineer</a><a href="/jobs/ai-engineer">AI Engineer</a>`;
     const f = fetcher({ ...PAGES, "https://zentrio.example/careers": page });
     const b = await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW);
-    expect(b.roles[0]!.title).toBe("AI Engineer");
-    expect(b.roles).toHaveLength(3);
+    expect(b.roles.map((r) => r.title)).toEqual(["AI Engineer"]);
+    expect(b.otherRoles).toBe(2);
+    expect(renderBrief(b)).toContain("2 other engineering roles on the site");
+    expect(renderBrief(b)).not.toMatch(/iOS|Android/);
+  });
+
+  it("says none fit, with the count, when the site has only other engineering roles", async () => {
+    const f = fetcher({ ...PAGES, "https://zentrio.example/careers": `<a href="/jobs/ios-engineer">iOS Engineer</a>` });
+    const b = await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW);
+    expect(b.roles).toEqual([]);
+    expect(renderBrief(b)).toContain("Open roles that fit: none; 1 other engineering role on the site");
   });
 
   it("nav and blog links that merely contain AI, data or platform are not roles", async () => {
-    const page = `<a href="/platform">Platform overview</a><a href="/blog/ministral-3">Ministral 3 3B Mistral AI</a><a href="/shadow-ai">Shadow AI</a><a href="/jobs/ml-researcher/">ML Researcher</a>`;
+    const page = `<a href="/platform">Platform overview</a><a href="/blog/ministral-3">Ministral 3 3B Mistral AI</a><a href="/shadow-ai">Shadow AI</a><a href="/jobs/ml-engineer/">ML Engineer</a>`;
     const f = fetcher({ ...PAGES, "https://zentrio.example/careers": page });
-    expect((await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).roles.map((r) => r.title)).toEqual(["ML Researcher"]);
+    expect((await researchCompany(INPUT, { fetchPage: f.fetchPage, model: model() }, NOW)).roles.map((r) => r.title)).toEqual(["ML Engineer"]);
   });
   it("a refused home page reads 'could not be read', is not complete, and keeps nothing invented", async () => {
     const f = fetcher({ ...PAGES, "https://zentrio.example/": "refused" });
@@ -162,9 +171,12 @@ describe("names, roles and refused pages", () => {
     expect(html).toContain("could not be read");
     expect(html).not.toContain("Website: not found");
   });
-  it("a plain missing site is final 'not found' but a full brief is complete", async () => {
+  it("an article that was read and links no company site is a final 'not found'; one that was not read is not", async () => {
     const none = fetcher({ "https://news.example/zentrio": `<p>Zentrio raises.</p>` });
-    expect(await researchCompany(INPUT, { fetchPage: none.fetchPage, model: model() }, NOW)).toMatchObject({ website: null, unreadable: false, complete: false });
+    expect(await researchCompany(INPUT, { fetchPage: none.fetchPage, model: model() }, NOW)).toMatchObject({ website: null, unreadable: false, complete: true });
+    expect(await researchCompany(INPUT, { fetchPage: async () => null, model: model() }, NOW)).toMatchObject({ website: null, complete: false });
+    const homeGone = fetcher({ "https://news.example/zentrio": ARTICLE_HTML });
+    expect(await researchCompany(INPUT, { fetchPage: homeGone.fetchPage, model: model() }, NOW)).toMatchObject({ website: null, complete: false });
     expect(await researchCompany(INPUT, { fetchPage: fetcher().fetchPage, model: model() }, NOW)).toMatchObject({ unreadable: false, complete: true });
   });
   it("a model failure is not complete (it may work later)", async () => {
@@ -174,7 +186,7 @@ describe("names, roles and refused pages", () => {
 });
 
 describe("draftProblem", () => {
-  const allowed = "Zentrio hiring engineers 3.5 years of experience";
+  const allowed = "Zentrio hiring engineers 3.5 years of experience AI";
   it("accepts a short draft of known facts", () => expect(draftProblem(GOOD_DRAFT, allowed)).toBeNull());
   it("refuses more than 80 words", () => expect(draftProblem(Array(81).fill("word").join(" "), allowed)).toMatch(/words/));
   it("refuses an invented number, a link, an email, a phone", () => {
@@ -182,6 +194,19 @@ describe("draftProblem", () => {
     expect(draftProblem("See https://x.example for more", allowed)).toMatch(/link/);
     expect(draftProblem("Write to me at a@b.example", allowed)).toMatch(/contact/);
     expect(draftProblem("Call 020 555 0142", allowed)).toMatch(/number|contact/);
+  });
+  it("refuses a number in words, a name or past work that is not in the facts", () => {
+    expect(draftProblem("I bring twelve years of experience.", allowed)).toMatch(/number/);
+    expect(draftProblem("Hi, I was an engineer at Google before this.", allowed)).toMatch(/name/);
+    expect(draftProblem("Hi, I led a platform team before this.", allowed)).toMatch(/past work/);
+    expect(draftProblem("Hi, at my previous company we did the same.", allowed)).toMatch(/past work/);
+    expect(draftProblem("Hi Zentrio team. I'd like to help one of your engineers. Could we talk?", allowed)).toBeNull();
+  });
+  it("the facts given to the model state no job title that is not in the profile", async () => {
+    const calls: string[] = [];
+    await researchCompany(INPUT, { fetchPage: fetcher().fetchPage, model: model(GOOD_CLAIMS, GOOD_DRAFT, calls) }, NOW);
+    expect(calls[1]).toMatch(/has [\d.]+ years of experience/);
+    expect(calls[1]).not.toContain("is a software engineer");
   });
   it("refuses an empty or non-string draft", () => {
     expect(draftProblem("  ", allowed)).not.toBeNull();

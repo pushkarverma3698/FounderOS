@@ -60,7 +60,7 @@ export async function handleFundedCallback(ctx: Context, ownerUserId: string | n
 /** Runs the research and replies in his chat. Never rejects: every failure is logged and answered with one line. */
 async function researchAndReply(ctx: Context, id: string, d: FundedCallbackDeps): Promise<void> {
   try {
-    const out = await researchRow(id, d.research());
+    const out = await researchRow(id, d.research(), "tap");
     if (out.status === "done" || out.status === "cached") {
       await ctx.reply(renderBrief(out.brief), { parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: outreachKeyboard(id) } });
     } else {

@@ -18,17 +18,21 @@ const RETRY_WINDOW_MS = 7 * 24 * 3_600_000;
 export const OUTREACH_STATUSES = ["sent", "skipped", "replied"] as const;
 export type OutreachStatus = (typeof OUTREACH_STATUSES)[number];
 
+export type ResearchTrigger = "daily" | "tap";
+
 export interface ResearchStore {
   getRow(id: string): Promise<FundedStartupRow | null>;
-  /** True for exactly one caller while the row has no brief and no live claim. */
-  claim(id: string, now: Date): Promise<boolean>;
+  /** True for exactly one caller while the row has no brief and no live claim. Only a daily run uses up an attempt; a tap does not. */
+  claim(id: string, now: Date, by: ResearchTrigger): Promise<boolean>;
   /** Stores a COMPLETE brief as final. An incomplete one is never saved: the claim is released instead. */
   save(id: string, brief: unknown, at: Date): Promise<void>;
-  /** Sent rows from the last 7 days with no stored brief, tried before, under the attempt cap and not tried within RETRY_GAP_MS. */
+  /** Sent rows from the last 7 days with no stored brief, tried before (a null last attempt never matches), under the attempt cap and not tried within RETRY_GAP_MS. */
   retryCandidates(now: Date, limit: number): Promise<string[]>;
   /** Lets the row be researched again after a failure. Never clears a stored brief. */
   release(id: string): Promise<void>;
   setOutreach(id: string, status: OutreachStatus, at: Date): Promise<boolean>;
+  /** Rows announced, researched or tapped since `since`, whatever the age of the round. */
+  activeSince(since: Date): Promise<FundedStartupRow[]>;
 }
 
 export function realResearchStore(): ResearchStore {
@@ -37,9 +41,9 @@ export function realResearchStore(): ResearchStore {
     async getRow(id) {
       return (await getDb().select().from(t).where(eq(t.id, id)).limit(1))[0] ?? null;
     },
-    async claim(id, now) {
+    async claim(id, now, by) {
       const stale = new Date(now.getTime() - RESEARCH_CLAIM_TTL_MS);
-      const rows = await getDb().update(t).set({ research_started_at: now, research_last_attempt_at: now, research_attempts: sql`${t.research_attempts} + 1` })
+      const rows = await getDb().update(t).set({ research_started_at: now, research_last_attempt_at: now, ...(by === "daily" ? { research_attempts: sql`${t.research_attempts} + 1` } : {}) })
         .where(and(eq(t.id, id), isNull(t.research), or(isNull(t.research_started_at), lt(t.research_started_at, stale)))).returning({ id: t.id });
       return rows.length > 0;
     },
@@ -52,9 +56,12 @@ export function realResearchStore(): ResearchStore {
     async retryCandidates(now, limit) {
       const rows = await getDb().select({ id: t.id }).from(t).where(and(
         isNull(t.research), ne(t.verdict, "skip"), gte(t.sent_at, new Date(now.getTime() - RETRY_WINDOW_MS)),
-        gte(t.research_attempts, 1), lt(t.research_attempts, MAX_RESEARCH_ATTEMPTS), lte(t.research_last_attempt_at, new Date(now.getTime() - RETRY_GAP_MS)),
+        lt(t.research_attempts, MAX_RESEARCH_ATTEMPTS), lte(t.research_last_attempt_at, new Date(now.getTime() - RETRY_GAP_MS)),
       )).orderBy(asc(t.research_last_attempt_at)).limit(limit);
       return rows.map((r) => r.id);
+    },
+    async activeSince(since) {
+      return getDb().select().from(t).where(or(gte(t.announced_at, since), gte(t.researched_at, since), gte(t.outreach_at, since)));
     },
     async setOutreach(id, status, at) {
       return (await getDb().update(t).set({ outreach_status: status, outreach_at: at }).where(eq(t.id, id)).returning({ id: t.id })).length > 0;

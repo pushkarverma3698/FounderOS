@@ -9,7 +9,7 @@
  */
 
 import { childLogger } from "../infra/logger.js";
-import { realResearchStore, type ResearchStore } from "../db/funded-research-queries.js";
+import { realResearchStore, type ResearchStore, type ResearchTrigger } from "../db/funded-research-queries.js";
 import type { FundedStartupRow } from "../db/funded-startups-schema.js";
 import type { ExtractModel } from "../tools/jobhunt/funded-extract.js";
 import { researchCompany, type Brief } from "../tools/jobhunt/funded-research.js";
@@ -39,13 +39,13 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
-export async function researchRow(id: string, deps: ResearchRunDeps): Promise<ResearchOutcome> {
+export async function researchRow(id: string, deps: ResearchRunDeps, by: ResearchTrigger): Promise<ResearchOutcome> {
   let claimed = false;
   try {
     const row: FundedStartupRow | null = await deps.store.getRow(id);
     if (!row) return { status: "missing" };
     if (row.research) return { status: "cached", brief: row.research as Brief };
-    claimed = await deps.store.claim(id, deps.now());
+    claimed = await deps.store.claim(id, deps.now(), by);
     if (!claimed) return { status: "busy" };
     const brief = await withTimeout(researchCompany({ company: row.company, whatItDoes: row.what_it_does, verdict: row.verdict, articleUrl: row.article_url }, deps, deps.now()), RESEARCH_TIMEOUT_MS);
     // Only a complete brief is final. One with a refused page or a failed model is sent but not stored, and the claim is released so a tap or the daily retry can try again.
@@ -75,7 +75,7 @@ export async function runDailyResearch(ids: readonly string[], deps: ResearchRun
     : [];
   for (const [id, isRetry] of [...fresh.map((f) => [f, false] as const), ...retries.map((r) => [r, true] as const)]) {
     try {
-      const out = await researchRow(id, deps);
+      const out = await researchRow(id, deps, "daily");
       if (out.status === "done" && (!isRetry || out.brief.website !== null)) await send(renderBrief(out.brief), outreachKeyboard(id));
     } catch (err) {
       log.error({ err: String(err).slice(0, 200), id }, "Daily funded research could not be sent"); // allow-failopen: the next row still runs
@@ -85,7 +85,8 @@ export async function runDailyResearch(ids: readonly string[], deps: ResearchRun
 
 export interface WeeklySummaryDeps {
   readonly now: () => Date;
-  readonly rowsSince: (since: Date) => Promise<FundedStartupRow[]>;
+  /** Announced, researched or tapped since then (`ResearchStore.activeSince`). */
+  readonly activeSince: (since: Date) => Promise<FundedStartupRow[]>;
   /** The founder's own chat (founderOnlySend), never the jobs chat. */
   readonly send: (html: string) => Promise<void>;
 }
@@ -94,7 +95,7 @@ export interface WeeklySummaryDeps {
 export async function runFundedWeeklySummary(deps: WeeklySummaryDeps): Promise<void> {
   try {
     const now = deps.now();
-    await deps.send(renderWeekly(weeklyCounts(await deps.rowsSince(new Date(now.getTime() - 7 * 24 * 3_600_000)), now)));
+    await deps.send(renderWeekly(weeklyCounts(await deps.activeSince(new Date(now.getTime() - 7 * 24 * 3_600_000)), now)));
   } catch (err) {
     log.error({ err: String(err).slice(0, 200) }, "Funded startups weekly summary failed"); // allow-failopen: a missed Monday line is not worth a crash; the next Monday sends it
   }

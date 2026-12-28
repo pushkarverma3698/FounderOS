@@ -26,16 +26,17 @@ function memoryStore(n = 6): ResearchStore & { rows: Map<string, FundedStartupRo
   const s = {
     rows, claims: 0,
     async getRow(id: string) { return rows.get(id) ?? null; },
-    async claim(id: string, now: Date) {
+    async claim(id: string, now: Date, by: "daily" | "tap") {
       const r = rows.get(id)!;
       if (r.research || r.research_started_at) return false;
-      r.research_started_at = now; r.research_last_attempt_at = now; r.research_attempts += 1; s.claims += 1; return true;
+      r.research_started_at = now; r.research_last_attempt_at = now; if (by === "daily") r.research_attempts += 1; s.claims += 1; return true;
     },
     async save(id: string, brief: unknown, at: Date) { Object.assign(rows.get(id)!, { research: brief, researched_at: at }); },
     async release(id: string) { rows.get(id)!.research_started_at = null; },
     async retryCandidates(now: Date, limit: number) {
-      return [...rows.values()].filter((r) => !r.research && r.research_attempts >= 1 && r.research_attempts < 3 && now.getTime() - r.research_last_attempt_at!.getTime() >= 20 * 3_600_000).slice(0, limit).map((r) => r.id);
+      return [...rows.values()].filter((r) => !r.research && r.research_last_attempt_at && r.research_attempts < 3 && now.getTime() - r.research_last_attempt_at.getTime() >= 20 * 3_600_000).slice(0, limit).map((r) => r.id);
     },
+    async activeSince() { return [...rows.values()]; },
     async setOutreach(id: string, status: "sent" | "skipped" | "replied", at: Date) { const r = rows.get(id); if (!r) return false; Object.assign(r, { outreach_status: status, outreach_at: at }); return true; },
   };
   return s;
@@ -55,17 +56,17 @@ function deps(store = memoryStore(), over: Partial<ResearchRunDeps> = {}): Resea
 describe("researchRow", () => {
   it("stores the brief with the row, and a second ask returns it without researching again", async () => {
     const d = deps();
-    const first = await researchRow(ID(1), d);
+    const first = await researchRow(ID(1), d, "tap");
     expect(first.status).toBe("done");
     expect(d.store.rows.get(ID(1))!.research).toMatchObject({ company: "Zentrio", website: { source: "https://news.example/zentrio" } });
     const calls = d.modelCalls;
-    expect((await researchRow(ID(1), d)).status).toBe("cached");
+    expect((await researchRow(ID(1), d, "tap")).status).toBe("cached");
     expect(d.modelCalls).toBe(calls);
   });
 
   it("a double tap runs once: the second concurrent call is busy", async () => {
     const d = deps();
-    const [a, b] = await Promise.all([researchRow(ID(1), d), researchRow(ID(1), d)]);
+    const [a, b] = await Promise.all([researchRow(ID(1), d, "tap"), researchRow(ID(1), d, "tap")]);
     expect([a.status, b.status].sort()).toEqual(["busy", "done"]);
     expect(d.store.claims).toBe(1);
     expect(d.modelCalls).toBe(2); // one claims call, one draft call, for one run
@@ -74,13 +75,13 @@ describe("researchRow", () => {
   it("a failure releases the claim so a later tap can retry, and never throws", async () => {
     let boom = true;
     const d = deps(memoryStore(), { fetchPage: async (u) => { if (boom) throw new Error("net"); return htmlToPage(u, PAGES[u] ?? "<p></p>"); } });
-    expect((await researchRow(ID(1), d)).status).toBe("failed");
+    expect((await researchRow(ID(1), d, "tap")).status).toBe("failed");
     expect(d.store.rows.get(ID(1))!.research_started_at).toBeNull();
     boom = false;
-    expect((await researchRow(ID(1), d)).status).toBe("done");
+    expect((await researchRow(ID(1), d, "tap")).status).toBe("done");
   });
 
-  it("an unknown row is missing", async () => expect((await researchRow(ID(9), deps())).status).toBe("missing"));
+  it("an unknown row is missing", async () => expect((await researchRow(ID(9), deps(), "tap")).status).toBe("missing"));
 });
 
 describe("runDailyResearch", () => {
@@ -108,11 +109,11 @@ describe("an incomplete brief is sent but not stored as final", () => {
   const down = (store = memoryStore()) => deps(store, { model: async () => { throw new Error("chain down"); } });
   it("the first tap gets the brief, nothing is stored, the claim is released, and the next tap researches again", async () => {
     const d = down();
-    const first = await researchRow(ID(1), d);
+    const first = await researchRow(ID(1), d, "tap");
     expect(first).toMatchObject({ status: "done", brief: { complete: false } });
     expect(d.store.rows.get(ID(1))!.research).toBeNull();
     expect(d.store.rows.get(ID(1))!.research_started_at).toBeNull();
-    expect((await researchRow(ID(1), d)).status).toBe("done");
+    expect((await researchRow(ID(1), d, "tap")).status).toBe("done");
     expect(d.store.claims).toBe(2);
   });
   it("daily: fresh rows take the slots first; retries only fill what is left and stop after 3 attempts", async () => {
@@ -123,7 +124,7 @@ describe("an incomplete brief is sent but not stored as final", () => {
     Object.assign(store.rows.get(ID(4))!, { research_attempts: 1, research_last_attempt_at: new Date(NOW.getTime() - 2 * 3_600_000) });
     const tried: string[] = [];
     const spy = store.claim.bind(store);
-    store.claim = async (id, now) => { tried.push(id); return spy(id, now); };
+    store.claim = async (id, now, by) => { tried.push(id); return spy(id, now, by); };
     await runDailyResearch([ID(5), ID(6)], d, async () => undefined);
     expect(tried).toEqual([ID(5), ID(6), ID(1)]); // 2 fresh, then one retry; ID(2) waits for tomorrow, ID(3) is out of attempts, ID(4) tried too recently
     tried.length = 0;
@@ -146,13 +147,22 @@ describe("an incomplete brief is sent but not stored as final", () => {
 
 describe("the Monday summary", () => {
   const day = (n: number) => new Date(NOW.getTime() - n * 24 * 3_600_000);
-  const rows = [
-    { announced_at: day(1), research: { complete: true }, outreach_status: "sent" }, { announced_at: day(2), research: { complete: true }, outreach_status: "replied" },
-    { announced_at: day(3), research: { complete: true }, outreach_status: "skipped" }, { announced_at: day(3), research: null, outreach_status: null },
-    { announced_at: day(20), research: { complete: true }, outreach_status: "replied" },
-  ] as unknown as FundedStartupRow[];
+  const row = (announced: number, researched: number | null, status: string | null, tapped: number | null) => ({ announced_at: day(announced), research: researched === null ? null : { complete: true }, researched_at: researched === null ? null : day(researched), outreach_status: status, outreach_at: tapped === null ? null : day(tapped) });
+  const rows = [row(1, 1, "sent", 1), row(2, 2, "replied", 1), row(3, 3, "skipped", 2), row(3, null, null, null), row(20, 19, "replied", 18)] as unknown as FundedStartupRow[];
   it("counts the last 7 days; a reply counts as sent, so replied never exceeds sent", () => {
     expect(weeklyCounts(rows, NOW)).toEqual({ found: 4, researched: 3, sent: 2, replied: 1, skipped: 1 });
+  });
+  it("counts this week's reply and research on a round announced earlier", () => {
+    expect(weeklyCounts([row(12, 11, "replied", 1), row(9, 2, null, null)] as unknown as FundedStartupRow[], NOW)).toEqual({ found: 0, researched: 1, sent: 1, replied: 1, skipped: 0 });
+  });
+  it("a tap does not use up a daily attempt, and the daily run may still retry the row", async () => {
+    const store = memoryStore();
+    const d = deps(store, { fetchPage: async () => "refused" as const });
+    await researchRow(ID(1), d, "tap");
+    expect(store.rows.get(ID(1))).toMatchObject({ research_attempts: 0, research_last_attempt_at: NOW });
+    expect(await store.retryCandidates(new Date(NOW.getTime() + 21 * 3_600_000), 5)).toEqual([ID(1)]);
+    await researchRow(ID(1), d, "daily");
+    expect(store.rows.get(ID(1))!.research_attempts).toBe(1);
   });
   it("says what the numbers come from, and says so when no tap was recorded", () => {
     expect(renderWeekly({ found: 4, researched: 3, sent: 2, replied: 1, skipped: 1 })).toContain("Found 4");
@@ -162,9 +172,9 @@ describe("the Monday summary", () => {
   });
   it("goes to the founder's own chat only, and a failure is swallowed", async () => {
     const send = vi.fn(async () => undefined);
-    await runFundedWeeklySummary({ now: () => NOW, rowsSince: async () => rows, send });
+    await runFundedWeeklySummary({ now: () => NOW, activeSince: async () => rows, send });
     expect(send).toHaveBeenCalledTimes(1);
-    await expect(runFundedWeeklySummary({ now: () => NOW, rowsSince: async () => { throw new Error("db"); }, send })).resolves.toBeUndefined();
+    await expect(runFundedWeeklySummary({ now: () => NOW, activeSince: async () => { throw new Error("db"); }, send })).resolves.toBeUndefined();
   });
 });
 

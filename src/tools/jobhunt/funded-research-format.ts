@@ -38,13 +38,15 @@ const claimLine = (label: string, c: Claim | null, show: (c: Claim) => string, m
 export function renderBrief(brief: Brief): string {
   // A refused or timed-out page says so: the site may answer next time, which is different from "not found".
   const NOT_FOUND = brief.unreadable ? "could not be read (the site refused or timed out; a later tap retries)" : "not found";
-  const rolesWith = (n: number): string => (brief.roles.length ? brief.roles.slice(0, n).map((r) => `\n- ${link(r.title, r.url)}`).join("") + (brief.roles.length > n ? `\n(${brief.roles.length - n} more on the careers page)` : "") : ` ${NOT_FOUND}`);
+  const others = brief.otherRoles ? `${brief.otherRoles} other engineering role${brief.otherRoles === 1 ? "" : "s"} on the site` : "";
+  const noRoles = others ? ` none; ${others}` : ` ${NOT_FOUND}`;
+  const rolesWith = (n: number): string => (brief.roles.length ? brief.roles.slice(0, n).map((r) => `\n- ${link(r.title, r.url)}`).join("") + (brief.roles.length > n ? `\n(${brief.roles.length - n} more on the careers page)` : "") + (others ? `\n(${others})` : "") : noRoles);
   const build = (roleCount: number, keep: number): string => {
     const blocks = [
       `<b>${esc(brief.company)}</b>, researched`,
       claimLine("Website", brief.website, (c) => esc(c.text), NOT_FOUND),
       claimLine("Builds", brief.builds, (c) => `"${esc(c.text)}"`, NOT_FOUND),
-      `Open engineering roles:${rolesWith(roleCount)}`,
+      `Open roles that fit:${rolesWith(roleCount)}`,
       claimLine("Likely need", brief.need, (c) => `"${esc(c.text)}"`, NOT_FOUND),
       claimLine("Right person's role", brief.contact, (c) => esc(c.text), NOT_FOUND),
       brief.draft ? `Draft (${brief.kind === "job" ? "job" : "client work"}):\n<blockquote>${esc(brief.draft)}</blockquote>` : `Draft: ${NOT_FOUND}`,
@@ -64,11 +66,13 @@ export function renderBrief(brief: Brief): string {
 const WEEK_MS = 7 * 24 * 3_600_000;
 export interface WeeklyCounts { readonly found: number; readonly researched: number; readonly sent: number; readonly replied: number; readonly skipped: number }
 
-/** Funding rounds announced in the last 7 days. A reply implies a send, so replied never exceeds sent. */
-export function weeklyCounts(rows: readonly { readonly announced_at: Date; readonly research: unknown; readonly outreach_status: string | null }[], now: Date): WeeklyCounts {
-  const week = rows.filter((r) => now.getTime() - r.announced_at.getTime() <= WEEK_MS);
-  const status = (s: string): number => week.filter((r) => r.outreach_status === s).length;
-  return { found: week.length, researched: week.filter((r) => r.research).length, sent: status("sent") + status("replied"), replied: status("replied"), skipped: status("skipped") };
+interface WeeklyRow { readonly announced_at: Date; readonly research: unknown; readonly researched_at: Date | null; readonly outreach_status: string | null; readonly outreach_at: Date | null }
+
+/** Each number by its own date: announced, researched or tapped in the last 7 days. A reply implies a send, so replied never exceeds sent. */
+export function weeklyCounts(rows: readonly WeeklyRow[], now: Date): WeeklyCounts {
+  const recent = (at: Date | null): boolean => at !== null && now.getTime() - at.getTime() <= WEEK_MS;
+  const status = (s: string): number => rows.filter((r) => r.outreach_status === s && recent(r.outreach_at)).length;
+  return { found: rows.filter((r) => recent(r.announced_at)).length, researched: rows.filter((r) => r.research && recent(r.researched_at)).length, sent: status("sent") + status("replied"), replied: status("replied"), skipped: status("skipped") };
 }
 
 /** Sent and replied come only from his taps, so with no tap recorded the message says that instead of printing 0 as a fact. */

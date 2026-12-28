@@ -23,6 +23,7 @@ import { emptyDigestLine, failureLine, renderDigest, DIGEST_MAX_ROWS, type Diges
 import { INSIGHT_DAYS, DEDUPE_WINDOW_DAYS, companyKeyOf, identityOfRound, insightLine, isDuplicateRound, mergeDuplicateRounds, scoreStartup, type RoundIdentity } from "../tools/jobhunt/funded-score.js";
 import { digestKeyboard, type Button } from "../tools/jobhunt/funded-research-format.js";
 import { exportFundedStartups, rankRows } from "./funded-export.js";
+import { realResearchStore } from "../db/funded-research-queries.js";
 import { realResearchDeps, runDailyResearch, runFundedWeeklySummary } from "./funded-research-run.js";
 import { matchSponsor } from "../tools/jobhunt/sponsor-match.js";
 import { getSponsorIndex } from "../tools/jobhunt/sponsor-registry.js";
@@ -204,6 +205,6 @@ export async function runFundedDigestJob(deps: FundedDigestDeps = realFundedDige
 
 /** T-135: the Monday line (found, researched, sent, replied) to the founder's own chat. Never throws. */
 export async function runFundedWeeklySummaryJob(): Promise<void> {
-  const store = realFundedStore();
-  await runFundedWeeklySummary({ now: () => new Date(), rowsSince: (since) => store.rowsSince(since), send: (html) => founderOnlySend(html) });
+  const store = realResearchStore();
+  await runFundedWeeklySummary({ now: () => new Date(), activeSince: (since) => store.activeSince(since), send: (html) => founderOnlySend(html) });
 }
