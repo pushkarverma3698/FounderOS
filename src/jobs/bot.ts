@@ -21,6 +21,7 @@ import { handleAutoApply, tryHandlePendingApplyReply } from "../gateway/auto-app
 import { handleAutoApplySwitch } from "../gateway/autoapply-command.js";
 import { injectSenderProfile, parseSenderProfiles } from "../gateway/jobhunt-sender-profile.js";
 import { handleFundedCallback } from "./funded-callbacks.js";
+import { handleFunded } from "./funded-command.js";
 import { handleJobCallback } from "../gateway/jobhunt-callbacks.js";
 import { handleReplied, handleRejected } from "../gateway/live-application-commands.js";
 import { handleProfile } from "../gateway/profile-commands.js";
@@ -139,6 +140,8 @@ export function registerJobsHandlers(bot: Registrar, access: ChatAccessConfig = 
   // Same owner rule: list the server's scheduled routines, switch them off and on, focus them on one project.
   bot.command("routines", (ctx: Context) => handleRoutines(ctx, access.ownerUserId));
   bot.command("focus", (ctx: Context) => handleFocus(ctx, access.ownerUserId));
+  // Same owner rule: run the 09:10 funded-startups digest now.
+  bot.command("funded", (ctx: Context) => handleFunded(ctx, access.ownerUserId));
 
   both(bot, "draft", (ctx) => handleDraft(ctx));
   both(bot, "apply", (ctx) => handleAutoApply(ctx));
