@@ -48,6 +48,7 @@ describe("Phase 1 — filterCandidates structured counts", () => {
       stale: 1,
       offTrack: 1,
       offMarket: 1,
+      staleOnTrackInMarket: { under30: 0, d30to60: 1, d60to90: 0, d90plus: 0 },
     });
   });
 });

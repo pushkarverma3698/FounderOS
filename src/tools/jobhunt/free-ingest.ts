@@ -232,7 +232,7 @@ export async function runFreeIngest(
   const { unseen, known } = await keepUnseen(filtered.kept, profile);
   const hydrated = await hydrateDescriptions(unseen);
   const maxAgeHours = opts.maxAgeHours ?? FREE_LANE_MAX_AGE_HOURS;
-  const deferred = applyDeferredFreshness(hydrated, now, maxAgeHours);
+  const deferred = applyDeferredFreshness(hydrated, now, maxAgeHours, profile);
   // The market gate, re-run now that hydration may have supplied a location the
   // list payload withheld. See applyDeferredMarket — a Paris vacancy reached rank
   // 2 of a Netherlands-only brief because Workday's list payload said nothing and
@@ -264,6 +264,16 @@ export async function runFreeIngest(
   const lines = await screenBatch(postings, profile);
 
   const notes = [...filtered.notes];
+  // T-148: both stages, one total. Written to the structured log below because the
+  // free lane drops `notes` and last_funnel has no column for it.
+  const f = filtered.counts.staleOnTrackInMarket;
+  const d = deferred.staleOnTrackInMarket;
+  const staleBands = {
+    under30: f.under30 + d.under30,
+    d30to60: f.d30to60 + d.d30to60,
+    d60to90: f.d60to90 + d.d60to90,
+    d90plus: f.d90plus + d.d90plus,
+  };
   if (deferred.stale > 0) {
     notes.push(
       `${deferred.stale} postings older than ${maxAgeHours}h — not screened (date resolved after fetch)`,
@@ -351,6 +361,7 @@ export async function runFreeIngest(
   log.info(
     {
       funnel,
+      staleOnTrackInMarket: staleBands,
       // WHAT WAS POLLED, not what is on file. Since the sweep became injectable
       // (one poll shared by every profile) the registry size and the poll size
       // are different numbers, and `runFreeSweep` always injects — so logging
