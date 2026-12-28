@@ -23,9 +23,7 @@ import { digestKeyboard, type Button } from "../tools/jobhunt/funded-research-fo
 import { fundedSendTo, type FundedChat } from "./funded-chat.js";
 import { exportFundedStartups, rankRows } from "./funded-export.js";
 import { realResearchStore } from "../db/funded-research-queries.js";
-import { realResearchDeps, runDailyResearch, runFundedWeeklySummary } from "./funded-research-run.js";
-import { matchSponsor } from "../tools/jobhunt/sponsor-match.js";
-import { getSponsorIndex } from "../tools/jobhunt/sponsor-registry.js";
+import { isListedSponsor, realResearchDeps, runDailyResearch, runFundedWeeklySummary } from "./funded-research-run.js";
 
 export { rankRows };
 
@@ -45,8 +43,8 @@ export interface FundedDigestDeps {
   readonly send: (html: string, keyboard?: Button[][]) => Promise<void>;
   /** T-136: writes the shared file for the LinkedIn engine. Never throws. Absent in tests that do not cover it. */
   readonly exportFile?: (now: Date) => Promise<unknown>;
-  /** T-135: researches the top rows after the digest was sent. Never throws. Absent in tests that do not cover it. */
-  readonly research?: (ids: readonly string[]) => Promise<void>;
+  /** T-135: researches the top rows after the digest was sent and returns how many. Never throws. Absent in tests that do not cover it. */
+  readonly research?: (ids: readonly string[]) => Promise<number | void>;
 }
 
 export interface FundedDigestResult {
@@ -155,20 +153,11 @@ export function realFundedDigestDeps(chat: FundedChat = "jobs"): FundedDigestDep
     readFeeds: () => readAllFeeds(),
     model: workerModel,
     store,
-    isSponsor: (company) => sponsorCheck(company),
+    isSponsor: (company) => isListedSponsor(company),
     send,
     exportFile: (now) => exportFundedStartups((since) => store.rowsSince(since), now),
     research: (ids) => runDailyResearch(ids, realResearchDeps(workerModel), send),
   };
-}
-
-function sponsorCheck(company: string): boolean {
-  try {
-    return matchSponsor(company, getSponsorIndex()).verdict === "sponsor";
-  } catch (err) {
-    log.warn({ err: (err as Error).message }, "Sponsor register unavailable; treating the company as not on it");
-    return false; // allow-failopen: without the register a company is simply not a sponsor target; the NL country check still applies
-  }
 }
 
 /** The cron entry: never throws. A failure that left the founder with nothing still reaches him as one line. */
@@ -190,7 +179,9 @@ export async function runFundedDigestJob(deps: FundedDigestDeps = realFundedDige
   }
   // T-135: only after the digest is out, and only for a digest that was sent. A failure here is logged and goes nowhere else.
   if (result?.kind === "digest" && deps.research) {
-    await deps.research(result.sentIds).catch((err: unknown) => log.error({ err: String(err) }, "Funded startups research crashed")); // allow-failopen: the digest already reached him
+    const made = await deps.research(result.sentIds).catch((err: unknown) => log.error({ err: String(err) }, "Funded startups research crashed")); // allow-failopen: the digest already reached him
+    // T-140: research can fill in a country and change the verdict, so the shared file is written again.
+    if (made) await deps.exportFile?.(deps.now()).catch((err: unknown) => log.error({ err: String(err) }, "Funded startups export crashed")); // allow-failopen: the next run writes it
   }
   return result;
 }

@@ -3,8 +3,9 @@
  * =====================================================
  * `researchRow` is the one path for a Research tap and for the daily top rows: claim the row first (one conditional
  * UPDATE, so a double tap runs once), research with a time limit, store the brief with the row, release the claim on
- * failure. `runDailyResearch` runs after the digest was sent, handles each of at most 3 rows on its own, and never
- * throws: a research failure cannot break, delay or repeat the digest. Messages go only to
+ * failure. A country found on the way is stored and the row is scored again with it (T-140). `runDailyResearch` runs
+ * after the digest was sent, handles each of at most 8 rows on its own, sends at most 3 of them and keeps the rest for
+ * a tap, and never throws: a research failure cannot break, delay or repeat the digest. Messages go only to
  * the jobs group or the founder's own chat (funded-chat.ts).
  */
 
@@ -12,22 +13,49 @@ import { childLogger } from "../infra/logger.js";
 import { realResearchStore, type ResearchStore, type ResearchTrigger } from "../db/funded-research-queries.js";
 import type { FundedStartupRow } from "../db/funded-startups-schema.js";
 import type { ExtractModel } from "../tools/jobhunt/funded-extract.js";
-import { researchCompany, type Brief } from "../tools/jobhunt/funded-research.js";
+import { BRIEF_VERSION, researchCompany, type Brief, type ResearchDeps } from "../tools/jobhunt/funded-research.js";
 import { googleNewsId, resolveGoogleNews } from "../tools/jobhunt/funded-gnews.js";
 import { fetchPage, type PageResult } from "../tools/jobhunt/funded-research-fetch.js";
+import { readBoard } from "../tools/jobhunt/funded-roles.js";
+import { scoreStartup, type Score } from "../tools/jobhunt/funded-score.js";
+import { realSources } from "../tools/jobhunt/funded-sources.js";
+import { matchSponsor } from "../tools/jobhunt/sponsor-match.js";
+import { getSponsorIndex } from "../tools/jobhunt/sponsor-registry.js";
 import { outreachKeyboard, hasFacts, renderBrief, renderWeekly, weeklyCounts, type Button } from "../tools/jobhunt/funded-research-format.js";
 
 const log = childLogger({ module: "funded-research" });
 
 /** Most rows researched automatically after one digest. */
-export const DAILY_RESEARCH_MAX = 3;
-const RESEARCH_TIMEOUT_MS = 120_000;
+export const DAILY_RESEARCH_MAX = 8;
+/** Most of them sent as a message. The others are stored, so a Research tap answers at once. */
+export const DAILY_SEND_MAX = 3;
+const RESEARCH_TIMEOUT_MS = 180_000;
 
 export interface ResearchRunDeps {
   readonly now: () => Date;
   readonly store: ResearchStore;
   readonly model: ExtractModel;
-  readonly fetchPage: Parameters<typeof researchCompany>[1]["fetchPage"];
+  readonly fetchPage: ResearchDeps["fetchPage"];
+  /** News, Y Combinator and GitHub. Absent in tests that do not cover them. */
+  readonly sources?: ResearchDeps["sources"];
+  readonly readBoard?: ResearchDeps["readBoard"];
+  readonly isSponsor?: (company: string) => boolean;
+}
+
+/** On the IND sponsor register. */
+export function isListedSponsor(company: string): boolean {
+  try {
+    return matchSponsor(company, getSponsorIndex()).verdict === "sponsor";
+  } catch (err) {
+    log.warn({ err: (err as Error).message }, "Sponsor register unavailable; treating the company as not on it");
+    return false; // allow-failopen: without the register a company is simply not a sponsor target; the NL country check still applies
+  }
+}
+
+/** The score of a row once its country is known. A lead he was already shown never drops to "skip". */
+function scoreWith(row: FundedStartupRow, country: string, isSponsor: (company: string) => boolean): Score {
+  const score = scoreStartup({ country, sector: row.sector, round: row.round, isSponsor: isSponsor(row.company) });
+  return score.verdict === "skip" && row.verdict !== "skip" ? { verdict: row.verdict, reason: row.reason } : score;
 }
 
 export type ResearchOutcome =
@@ -45,10 +73,14 @@ export async function researchRow(id: string, deps: ResearchRunDeps, by: Researc
   try {
     const row: FundedStartupRow | null = await deps.store.getRow(id);
     if (!row) return { status: "missing" };
-    if (row.research) return { status: "cached", brief: row.research as Brief };
+    const stored = row.research as Brief | null;
+    if (stored?.v === BRIEF_VERSION) return { status: "cached", brief: stored };
     claimed = await deps.store.claim(id, deps.now(), by);
     if (!claimed) return { status: "busy" };
-    const brief = await withTimeout(researchCompany({ company: row.company, whatItDoes: row.what_it_does, verdict: row.verdict, articleUrl: row.article_url }, deps, deps.now()), RESEARCH_TIMEOUT_MS);
+    const score = (country: string): Score => scoreWith(row, country, deps.isSponsor ?? (() => false));
+    const input = { company: row.company, whatItDoes: row.what_it_does, verdict: row.verdict, articleUrl: row.article_url, country: row.country };
+    const brief = await withTimeout(researchCompany(input, { ...deps, rescore: (country) => score(country).verdict }, deps.now()), RESEARCH_TIMEOUT_MS);
+    if (brief.country && !row.country) await deps.store.setCountry(id, { country: brief.country, ...score(brief.country) });
     // Only a complete brief is final. One with a refused page or a failed model is sent but not stored, and the claim is released so a tap or the daily retry can try again.
     if (brief.complete === false) {
       await deps.store.release(id);
@@ -65,23 +97,30 @@ export async function researchRow(id: string, deps: ResearchRunDeps, by: Researc
 }
 
 /**
- * Today's top rows first (at most 3), then, only in the slots they leave, rows from the last 7 days whose research came
- * back incomplete (3 attempts in all, 20 hours apart), so the same failing companies never take every slot every day.
+ * Today's top rows first (at most 8), then, only in the slots they leave, rows from the last 7 days without a
+ * current brief (3 attempts in all, 20 hours apart), so the same failing companies never take every slot every day.
  * Each row on its own; never throws. A retry that is still empty sends nothing again.
+ * Returns how many briefs were made.
  */
-export async function runDailyResearch(ids: readonly string[], deps: ResearchRunDeps, send: (html: string, keyboard: Button[][]) => Promise<void>): Promise<void> {
+export async function runDailyResearch(ids: readonly string[], deps: ResearchRunDeps, send: (html: string, keyboard: Button[][]) => Promise<void>): Promise<number> {
   const fresh = ids.slice(0, DAILY_RESEARCH_MAX);
   const retries = DAILY_RESEARCH_MAX > fresh.length
     ? (await deps.store.retryCandidates(deps.now(), DAILY_RESEARCH_MAX - fresh.length).catch((err: unknown) => { log.error({ err: String(err) }, "Research retry list failed"); return [] as string[]; })).filter((id) => !fresh.includes(id)) // allow-failopen: no retries today, the fresh rows still run
     : [];
+  let [made, sent] = [0, 0];
   for (const [id, isRetry] of [...fresh.map((f) => [f, false] as const), ...retries.map((r) => [r, true] as const)]) {
     try {
       const out = await researchRow(id, deps, "daily");
-      if (out.status === "done" && (!isRetry || hasFacts(out.brief))) await send(renderBrief(out.brief), outreachKeyboard(id));
+      if (out.status !== "done") continue;
+      made += 1;
+      if (sent >= DAILY_SEND_MAX || (isRetry && !hasFacts(out.brief))) continue;
+      sent += 1;
+      await send(renderBrief(out.brief), outreachKeyboard(id));
     } catch (err) {
       log.error({ err: String(err).slice(0, 200), id }, "Daily funded research could not be sent"); // allow-failopen: the next row still runs
     }
   }
+  return made;
 }
 
 export interface WeeklySummaryDeps {
@@ -110,5 +149,5 @@ export async function readResearchPage(url: string, resolve = resolveGoogleNews,
 }
 
 export function realResearchDeps(model: ExtractModel): ResearchRunDeps {
-  return { now: () => new Date(), store: realResearchStore(), model, fetchPage: (url) => readResearchPage(url) };
+  return { now: () => new Date(), store: realResearchStore(), model, fetchPage: (url) => readResearchPage(url), sources: realSources(), readBoard, isSponsor: isListedSponsor };
 }
