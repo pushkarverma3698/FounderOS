@@ -38,7 +38,7 @@ export function answerSourceOf(why: string): AnswerSource {
     why === "auto_consent enabled in candidate profile" ||
     /^matched [\w/ -]+ field$/.test(why) ||
     /^work_authorization=\S+ (?:answered|matched) /.test(why) ||
-    /^answers\.self_identification\.\w+ (?:declines|in the candidate profile)$/.test(why)
+    /^answers\.self_identification\.\w+ (?:declines|in the candidate profile|signature)$/.test(why)
   ) {
     return "profile";
   }

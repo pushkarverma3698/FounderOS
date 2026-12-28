@@ -108,6 +108,12 @@ const mockExportJobSheet = vi.fn(async () => ({
 vi.mock("../../../src/tools/jobhunt/sheet-export.js", () => ({
   exportJobSheet: mockExportJobSheet,
 }));
+// The real module reads apify-off.json under /opt/founderos-data, so a host that has seen a rejected
+// token sent an extra "Apify is back" line and broke every once-only assertion below.
+vi.mock("../../../src/tools/jobhunt/apify-state.js", async (orig) => ({
+  ...(await orig<typeof import("../../../src/tools/jobhunt/apify-state.js")>()),
+  recordApifyState: () => "unchanged" as const,
+}));
 vi.mock("../../../src/db/job-run-queries.js", () => ({
   summariseSpend: async () => ({ runs: 0, returned: 0, screened: 0, passed: 0, costUsd: 0, failed: 0, fresh: 0 }),
 }));

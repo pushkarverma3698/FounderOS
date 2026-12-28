@@ -28,7 +28,7 @@ import {
   SKILL_SCOPED,
   SPONSORSHIP_ASK_PHRASES,
 } from "./form-answer-synonyms.js";
-import { chooseSelfIdentification } from "./self-identification.js";
+import { chooseSelfIdentification, disabilitySignatureAction, hasProfileDisabilityChoice, isDisabilitySignatureField } from "./self-identification.js";
 
 export { summariseFormPlan, type FormPlanSummary, type UnansweredQuestion } from "./form-filled.js";
 
@@ -41,6 +41,7 @@ export type ScrapedFieldKind =
 
 export interface ScrapedField {
   readonly selector: string;
+  readonly name?: string;
   readonly type: ScrapedFieldKind;
   readonly label: string;
   readonly required: boolean;
@@ -274,13 +275,15 @@ export function buildFormFillPlan(
   profile: ApplyProfile,
   row: RowApplicationFacts = {},
   dossier?: CandidateDossier,
+  todayIso: string = new Date().toISOString().slice(0, 10),
 ): FormFillAction[] {
   const actions: FormFillAction[] = [];
+  const canSignDisability = hasProfileDisabilityChoice(fields.flatMap((f) => chooseSelfIdentification(f, profile) ?? []), fields);
 
   for (const field of fields) {
     if (field.isCaptcha || field.type === "captcha") continue;
 
-    const selfId = chooseSelfIdentification(field, profile);
+    const selfId = chooseSelfIdentification(field, profile) ?? (isDisabilitySignatureField(field) ? disabilitySignatureAction(field, profile, canSignDisability, todayIso) : null);
     if (selfId) {
       actions.push(selfId);
       continue;
