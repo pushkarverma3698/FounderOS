@@ -125,4 +125,33 @@ describe("prod examples, screened end to end", () => {
     const o = await screen("Acme B.V.", "Backend Engineer", "Amsterdam, Netherlands", "");
     expect(locationOf(o)).toBeUndefined();
   });
+  it("T-151: a 6-segment Workday India location stores IN and raises no Location flag", async () => {
+    const o = await screen(
+      "FactSet",
+      "Software Engineer",
+      "India, Hyderabad, DVS, SEZ-1, Divyasree Orion, Block B",
+      "Global team with flexible remote policy.",
+    );
+    expect(mockRecord.mock.calls.at(-1)?.[0]?.["country"]).toBe("IN");
+    expect(locationOf(o)).toBeUndefined();
+  });
+  it("T-151: explicit unknown country still falls back to location text", async () => {
+    const outcome = await screenPosting({
+      company: "FactSet",
+      title: "Software Engineer",
+      country: "unknown",
+      location: "India, Hyderabad, DVS, SEZ-1",
+      description: FILLER + "Global team with flexible remote policy.",
+      source: "free-ats-ingest",
+    });
+    if (outcome.kind !== "screened") throw new Error(`expected screened, got ${outcome.kind}`);
+    expect(mockRecord.mock.calls.at(-1)?.[0]?.["country"]).toBe("IN");
+    expect(outcome.verdict.gates.find((g) => g.gate === "Location")).toBeUndefined();
+  });
+  it("T-151: Remote with no country stays flagged with never says where", async () => {
+    const o = await screen("Acme", "Backend Engineer", "Remote", "");
+    expect(mockRecord.mock.calls.at(-1)?.[0]?.["country"]).toBe("unknown");
+    expect(locationOf(o)?.status).toBe("flag");
+    expect(locationOf(o)?.evidence).toContain("never says where the work is based");
+  });
 });
