@@ -28,6 +28,7 @@ for (const line of readFileSync(path, "utf8").trim().split("\n")) {
   const m = matchSponsor(company, index);
   if (m.verdict === "not-sponsor") continue;
   moved += Number(count);
-  console.log(`${company}\t${count}\t-> ${m.verdict}\t${m.registered_name ?? m.candidates.slice(0, 2).join(" / ")}`);
+  const detail = m.registered_name ?? (m.candidates.length > 0 ? m.candidates.slice(0, 2).join(" / ") : m.evidence);
+  console.log(`${company}\t${count}\t-> ${m.verdict}\t${detail}`);
 }
 console.log(`rows moved ${moved} of ${total}`);
