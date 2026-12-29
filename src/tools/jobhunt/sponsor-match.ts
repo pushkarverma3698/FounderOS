@@ -71,6 +71,15 @@ export const LEGAL_SUFFIX_TOKENS = new Set([
 /** Tokens too generic to carry identity on their own. */
 const GENERIC_TOKENS = new Set(["the", "and", "of", "company", "tech", "technologies"]);
 
+/** Reason recorded when a listing names an agency or aggregator instead of the employer. */
+export const AGENCY_UNKNOWN_REASON = "agency: employer unknown";
+
+/** Normalised names of agencies/aggregators whose listings hide the real employer (T-101). */
+export const AGENCY_AGGREGATOR_NAMES: ReadonlySet<string> = new Set([
+  "jobgether",
+  "friday recruitment",
+]);
+
 /**
  * Lowercase, strip punctuation, drop trailing legal-form tokens, collapse spaces.
  * Idempotent: normalise(normalise(x)) === normalise(x).
@@ -157,6 +166,14 @@ export function matchSponsor(companyName: string, index: SponsorIndex): SponsorM
       verdict: "uncertain",
       candidates: [],
       evidence: "Empty or unparseable company name — cannot screen against the register.",
+    };
+  }
+
+  if (AGENCY_AGGREGATOR_NAMES.has(normalised) || AGENCY_AGGREGATOR_NAMES.has(stripLocale(normalised))) {
+    return {
+      verdict: "uncertain",
+      candidates: [],
+      evidence: AGENCY_UNKNOWN_REASON,
     };
   }
 
