@@ -197,7 +197,7 @@ export async function screenPosting(input: PostingInput): Promise<ScreenOutcome>
   // feed's own location string, then (T-50) from the title and body if still unknown;
   // never from the word "hybrid", which used to file Indian roles as Dutch ones.
   const fetched = input.country ?? countryFromLocation(input.location ?? "", profile);
-  const country = fetched === "unknown" ? inferCountry({ title, description, profile }) : fetched;
+  const country = fetched === "unknown" ? inferCountry({ title, description, location: input.location ?? "", profile }) : fetched;
   const facts = extractPostingFacts(description, country);
   const scope = remoteScope(input.location ?? "", description);
   const postingRoute = routeForScope(facts.route, country, scope);

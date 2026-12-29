@@ -36,6 +36,11 @@ const FOREIGN = [
   "new york", "seattle", "austin", "toronto", "sydney", "stockholm", "copenhagen", "zurich", "lisbon",
   "boston", "chicago", "denver", "los angeles", "manchester", "edinburgh", "warsaw", "prague", "vienna",
   "brussels", "hamburg", "oslo", "helsinki", "tel aviv", "tokyo", "bangkok", "vancouver", "montreal",
+  "scotland", "wales", "luxembourg", "slovakia", "slovenia", "iceland", "malta", "cyprus", "russia",
+  "belarus", "taiwan", "thailand", "hong kong", "saudi arabia", "qatar", "kuwait", "bahrain", "oman",
+  "lebanon", "morocco", "tunisia", "ghana", "peru", "ecuador", "uruguay", "costa rica", "panama",
+  "nepal", "afghanistan", "albania", "algeria", "angola", "armenia", "azerbaijan", "kazakhstan",
+  "myanmar", "cambodia",
 ];
 const FOREIGN_ABBR = /\b(?:USA|US|U\.S\.A?\.?|UK)\b/;
 /** Words that may follow a place and still mean the place ("London Office", "New York City"). */
@@ -102,14 +107,38 @@ export interface InferInput {
 }
 
 /**
+ * Re-read a multi-segment location string that `countryFromLocation` left `unknown`
+ * (e.g. a 6+ segment Workday address with building/SEZ tokens or a merged detail
+ * location). Returns a target country only when no foreign place appears anywhere
+ * in it and the segments name exactly one target market.
+ */
+function countryFromUnknownLocation(location: string, profile: JobSearchProfile): PostingCountry | null {
+  const trimmed = location.trim();
+  if (trimmed.length === 0) return null;
+  const segs = trimmed.split(/[,;|]/).map((p) => p.trim()).filter(Boolean);
+  if (segs.length < 2) return null;
+  if (mentionsAny(trimmed, FOREIGN) || FOREIGN_ABBR.test(trimmed)) return null;
+  const targetCodes = new Set(profile.targetCountries.map((c) => c.code));
+  const targets = new Set<string>();
+  for (const seg of segs) {
+    const c = countryFromLocation(seg, profile);
+    if (targetCodes.has(c)) targets.add(c);
+  }
+  return targets.size === 1 ? ([...targets][0] as string) : null;
+}
+
+/**
  * The country of a posting whose location string did not decide it, or
  * `unknown` when the text does not either. Never returns a market the profile
  * does not target; `other` means "named a place, neither market".
  */
 export function inferCountry(input: InferInput): PostingCountry {
   const { profile } = input;
-  const own = countryFromLocation(input.location ?? "", profile);
+  const loc = input.location ?? "";
+  const own = countryFromLocation(loc, profile);
   if (own !== "unknown") return own;
+  const fromLoc = countryFromUnknownLocation(loc, profile);
+  if (fromLoc !== null) return fromLoc;
 
   const body = plainText(input.description);
   const bodyScan = scan(body, profile);
