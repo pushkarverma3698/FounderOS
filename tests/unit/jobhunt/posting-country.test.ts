@@ -24,8 +24,10 @@ import {
   countryFromUrl,
   countryName,
 } from "../../../src/tools/jobhunt/country.js";
+import { inferCountry } from "../../../src/tools/jobhunt/country-infer.js";
 import { extractRoute } from "../../../src/tools/jobhunt/extract.js";
 import { getProfile } from "../../../src/tools/jobhunt/profile-config.js";
+import { locationGate } from "../../../src/tools/jobhunt/screen-gates.js";
 
 describe("countryFromLocation — reading the feed's own location string", () => {
   it("recognises the Netherlands from a city, region, country phrase", () => {
@@ -281,5 +283,48 @@ describe("the NL/IN fallback is scoped to the profile's own markets", () => {
     expect(countryFromLocation("Hyderabad, India")).toBe("IN");
     expect(countryFromLocation("Amsterdam, Netherlands")).toBe("NL");
     expect(countryFromLocation("Bogotá, Colombia")).toBe("other");
+  });
+});
+
+describe("T-151: inferCountry and locationGate on structured location strings", () => {
+  const profile = getProfile();
+  const nlOnly = {
+    ...getProfile("wife-nl-finance"),
+    targetCountries: getProfile("wife-nl-finance").targetCountries.filter((c) => c.code === "NL"),
+  };
+  const infer = (location: string, description = "Global remote team. Join us.", p = profile) =>
+    inferCountry({ title: "Software Engineer", description, location, profile: p });
+
+  it("infers IN for India/Hyderabad Workday strings, NL for Amsterdam/Netherlands, and unknown for Remote", () => {
+    expect(infer("India, Hyderabad, DVS, SEZ-1")).toBe("IN");
+    expect(infer("Amsterdam, Netherlands")).toBe("NL");
+    expect(infer("Remote")).toBe("unknown");
+  });
+
+  it("infers the single target country for 6+ segment Workday/merged addresses with non-city tokens", () => {
+    expect(infer("India, Hyderabad, DVS, SEZ-1, Divyasree Orion, Block B")).toBe("IN");
+    expect(infer("India, Hyderabad, DVS, SEZ-1, Hyderabad, Telangana")).toBe("IN");
+    expect(infer("2 Locations, India, Hyderabad, DVS, SEZ-1, India, Bengaluru")).toBe("IN");
+    expect(infer("Netherlands, Amsterdam, HQ, Building A, Floor 2, Desk 1")).toBe("NL");
+    expect(infer("Netherlands, Groningen, Campus, Building 1, Floor 2, Room 3")).toBe("NL");
+  });
+
+  it("never asserts a target country for mixed, foreign, non-target, or non-place 6+ segment lists", () => {
+    expect(infer("India, Hyderabad, DVS, SEZ-1, New York, United States", "Join us.")).toBe("unknown");
+    expect(infer("Netherlands, Belgium, Germany, France, Spain, Italy", "Join us.")).toBe("unknown");
+    expect(infer("Afghanistan, Albania, Algeria, Angola, Argentina, Armenia, Netherlands", "Join us.")).toBe("unknown");
+    expect(infer("India, Hyderabad, DVS, SEZ-1, Netherlands, Amsterdam", "Join us.")).toBe("unknown");
+    expect(infer("Indianapolis, Indiana, DVS, SEZ-1, Floor 3, Tower A", "Join us.")).toBe("other");
+    expect(infer("Remote, Worldwide, Global, EMEA, APAC, Europe", "Join us.")).toBe("unknown");
+    expect(infer("India, Hyderabad, DVS, SEZ-1, Divyasree Orion, Block B", "Join us.", nlOnly)).toBe("other");
+  });
+
+  it("locationGate raises no flag when a country is inferred, and keeps flagging Remote", () => {
+    expect(locationGate(infer("India, Hyderabad, DVS, SEZ-1"), "unclear")).toBeNull();
+    expect(locationGate(infer("India, Hyderabad, DVS, SEZ-1, Divyasree Orion, Block B"), "unclear")).toBeNull();
+    expect(locationGate(infer("Amsterdam, Netherlands"), "unclear")).toBeNull();
+    const remoteGate = locationGate(infer("Remote"), "unclear");
+    expect(remoteGate?.status).toBe("flag");
+    expect(remoteGate?.evidence).toContain("never says where the work is based");
   });
 });
