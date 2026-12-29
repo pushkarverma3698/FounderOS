@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { probeSponsorBoard, sponsorSlugs, employerMatchesSponsor, probeStats } from "../../../src/tools/jobhunt/sponsor-board-probe.js";
+import {
+  PROBE_PLATFORMS,
+  buildSponsorProbeJobs,
+  probeSponsorBoard,
+  runSponsorProbe,
+  sponsorSlugs,
+  employerMatchesSponsor,
+  keepNlHits,
+  probeStats,
+} from "../../../src/tools/jobhunt/sponsor-board-probe.js";
 
 const json = (body: unknown, status = 200): typeof fetch =>
   (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -142,5 +151,263 @@ describe("probeSponsorBoard against a real feed and throttling (T-108)", () => {
     const f = (async () => new Response(xml, { status: 200 })) as unknown as typeof fetch;
     expect((await probeSponsorBoard("Aryza UK Services B.V.", "aryza", "personio", f, noSleep))?.name).toBe("Aryza UK Services Ltd");
     expect(await probeSponsorBoard("Aryza B.V.", "aryza", "personio", f, noSleep)).toBeNull();
+  });
+});
+
+describe("probeSponsorBoard BambooHR (T-100)", () => {
+  const noSleep = async (): Promise<void> => {};
+  const listPayload = {
+    meta: { totalCount: 1 },
+    result: [
+      {
+        id: "146",
+        jobOpeningName: "Project Manager",
+        departmentLabel: "Operations",
+        employmentStatusLabel: "Full-Time",
+        location: { city: "Amsterdam", state: null },
+        atsLocation: { country: "Netherlands", state: null, city: "Amsterdam" },
+        isRemote: null,
+      },
+    ],
+  };
+
+  const route = (
+    listResponse: () => Response,
+    pageResponse: () => Response,
+    calls: string[] = [],
+  ): typeof fetch =>
+    (async (url: string) => {
+      const s = String(url);
+      calls.push(s);
+      return s.endsWith("/careers/list") ? listResponse() : pageResponse();
+    }) as unknown as typeof fetch;
+
+  it("keeps bamboohr out of PROBE_PLATFORMS so probe-sponsor-boards.ts does not probe it at concurrency 10", () => {
+    expect(PROBE_PLATFORMS).not.toContain("bamboohr");
+  });
+
+  it("returns a BambooHR board when /careers/list has jobs and /careers/ og:site_name matches the sponsor", async () => {
+    const calls: string[] = [];
+    const f = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response('<head><meta property="og:site_name" content="Acme"><title>Careers</title></head>', { status: 200 }),
+      calls,
+    );
+    const hit = await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", f, noSleep);
+    expect(hit).toEqual({ name: "Acme", ats: "bamboohr", token: "acme" });
+    expect(calls).toEqual([
+      "https://acme.bamboohr.com/careers/list",
+      "https://acme.bamboohr.com/careers/",
+    ]);
+  });
+
+  it("strips a trailing BambooHR brand suffix from the careers page title", async () => {
+    const f = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response("<title>Acme - BambooHR</title>", { status: 200 }),
+    );
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", f, noSleep)).toEqual({
+      name: "Acme",
+      ats: "bamboohr",
+      token: "acme",
+    });
+  });
+
+  it("falls back to <title> when og:site_name is just BambooHR", async () => {
+    const good = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response('<head><meta property="og:site_name" content="BambooHR"><title>Acme Careers</title></head>', { status: 200 }),
+    );
+    const suffixed = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response('<head><meta property="og:site_name" content="BambooHR"><title>Acme - BambooHR</title></head>', { status: 200 }),
+    );
+    const other = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response('<head><meta property="og:site_name" content="BambooHR"><title>Other Co Jobs</title></head>', { status: 200 }),
+    );
+    const bothGeneric = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response('<head><meta property="og:site_name" content="BambooHR"><title>BambooHR</title></head>', { status: 200 }),
+    );
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", good, noSleep)).toEqual({
+      name: "Acme",
+      ats: "bamboohr",
+      token: "acme",
+    });
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", suffixed, noSleep)).toEqual({
+      name: "Acme",
+      ats: "bamboohr",
+      token: "acme",
+    });
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", other, noSleep)).toBeNull();
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", bothGeneric, noSleep)).toBeNull();
+  });
+
+  it("rejects a mismatched company, a first-word-only title, and a bare BambooHR title", async () => {
+    const other = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response("<title>Other Co Jobs</title>", { status: 200 }),
+    );
+    const firstWord = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response("<title>Blue Careers</title>", { status: 200 }),
+    );
+    const platformOnly = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response("<title>BambooHR</title>", { status: 200 }),
+    );
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", other, noSleep)).toBeNull();
+    expect(await probeSponsorBoard("Blue Ocean Engineering B.V.", "blue", "bamboohr", firstWord, noSleep)).toBeNull();
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", platformOnly, noSleep)).toBeNull();
+  });
+
+  it("does NOT fetch /careers/ when /careers/list returns 404 or zero jobs", async () => {
+    const calls404: string[] = [];
+    const f404 = route(
+      () => new Response("", { status: 404 }),
+      () => new Response('<meta property="og:site_name" content="Acme">', { status: 200 }),
+      calls404,
+    );
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", f404, noSleep)).toBeNull();
+    expect(calls404).toEqual(["https://acme.bamboohr.com/careers/list"]);
+
+    const callsEmpty: string[] = [];
+    const fEmpty = route(
+      () => new Response(JSON.stringify({ meta: { totalCount: 0 }, result: [] }), { status: 200 }),
+      () => new Response('<meta property="og:site_name" content="Acme">', { status: 200 }),
+      callsEmpty,
+    );
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", fEmpty, noSleep)).toBeNull();
+    expect(callsEmpty).toEqual(["https://acme.bamboohr.com/careers/list"]);
+  });
+
+  it("returns null on non-JSON /careers/list HTML or a 404 careers page", async () => {
+    const htmlList = route(
+      () => new Response("<html>login</html>", { status: 200, headers: { "content-type": "text/html" } }),
+      () => new Response('<meta property="og:site_name" content="Acme">', { status: 200 }),
+    );
+    const deadPage = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response("", { status: 404 }),
+    );
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", htmlList, noSleep)).toBeNull();
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", deadPage, noSleep)).toBeNull();
+  });
+
+  it("retries 429 responses on BambooHR careers list and careers page", async () => {
+    let listTries = 0;
+    let pageTries = 0;
+    const waits: number[] = [];
+    const f = route(
+      () => (++listTries < 2 ? new Response("", { status: 429, headers: { "retry-after": "1" } }) : new Response(JSON.stringify(listPayload), { status: 200 })),
+      () => (++pageTries < 2 ? new Response("", { status: 429 }) : new Response('<meta property="og:site_name" content="Acme">', { status: 200 })),
+    );
+    const hit = await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", f, async (ms) => void waits.push(ms));
+    expect(hit).toEqual({ name: "Acme", ats: "bamboohr", token: "acme" });
+    expect(listTries).toBe(2);
+    expect(pageTries).toBe(2);
+    expect(waits).toEqual([1000, 1000]);
+  });
+
+  it("decodes HTML entities in BambooHR og:site_name before matching and storing", async () => {
+    const f = route(
+      () => new Response(JSON.stringify(listPayload), { status: 200 }),
+      () => new Response('<meta property="og:site_name" content="M&amp;S Logistics"/>', { status: 200 }),
+    );
+    expect(await probeSponsorBoard("M & S Logistics B.V.", "mslogistics", "bamboohr", f, noSleep)).toEqual({
+      name: "M&S Logistics",
+      ats: "bamboohr",
+      token: "mslogistics",
+    });
+  });
+
+  it("uses manual redirect on BambooHR /careers/list and drops 302 misses without fetching /careers/", async () => {
+    const seen: Array<{ url: string; redirect?: RequestInit["redirect"] }> = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      seen.push({ url: String(url), redirect: init?.redirect });
+      return new Response("", { status: 302, headers: { location: "https://www.bamboohr.com" } });
+    }) as unknown as typeof fetch;
+    expect(await probeSponsorBoard("Acme B.V.", "acme", "bamboohr", f, noSleep)).toBeNull();
+    expect(seen).toEqual([{ url: "https://acme.bamboohr.com/careers/list", redirect: "manual" }]);
+  });
+});
+
+describe("buildSponsorProbeJobs (T-100)", () => {
+  it("skips already-known boards (case-insensitive) and restricts to the requested platforms", () => {
+    const existing = [{ name: "Other Co", ats: "bamboohr" as const, token: "Acme", markets: ["NL" as const] }];
+    const jobs = buildSponsorProbeJobs(["Acme B.V.", "Beta Labs B.V."], existing, ["bamboohr"]);
+    expect(jobs.length).toBeGreaterThan(0);
+    expect(jobs.every((j) => j.ats === "bamboohr")).toBe(true);
+    expect(jobs.some((j) => j.slug === "acme")).toBe(false);
+    expect(jobs.some((j) => j.name === "Beta Labs B.V." && j.slug === "betalabs")).toBe(true);
+  });
+
+  it("skips sponsors already covered by a board on another ATS or slug without over-skipping partial names", () => {
+    const existing = [
+      { name: "Acme", ats: "recruitee" as const, token: "acme-nl", markets: ["NL" as const] },
+      { name: "Blue", ats: "recruitee" as const, token: "blue", markets: ["NL" as const] },
+    ];
+    const jobs = buildSponsorProbeJobs(
+      ["Acme B.V.", "Acme Netherlands B.V.", "Blue Ocean Engineering B.V."],
+      existing,
+      ["bamboohr"],
+    );
+    expect(jobs.some((j) => j.name.startsWith("Acme"))).toBe(false);
+    expect(jobs.some((j) => j.name === "Blue Ocean Engineering B.V." && j.slug === "blueoceanengineering")).toBe(true);
+  });
+
+  it("derives squashed alphanumeric slugs for BambooHR and keeps dashed slugs for other platforms", () => {
+    const bambooJobs = buildSponsorProbeJobs(["Blue Ocean Netherlands B.V."], [], ["bamboohr"]);
+    expect(bambooJobs.map((j) => j.slug)).toEqual(["blueocean", "blueoceannetherlands"]);
+    const recruiteeJobs = buildSponsorProbeJobs(["Beta Labs B.V."], [], ["recruitee"]);
+    expect(recruiteeJobs.some((j) => j.slug === "beta-labs")).toBe(true);
+  });
+
+  it("deduplicates repeated sponsor names and slug guesses", () => {
+    const jobs = buildSponsorProbeJobs(["Beta Labs B.V.", "Beta Labs B.V."], [], ["bamboohr"]);
+    const keys = jobs.map((j) => `${j.ats}:${j.slug}|${j.name}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("runSponsorProbe (T-100)", () => {
+  it("deduplicates hits across jobs and skips boards already in existing", async () => {
+    const jobs = [
+      { name: "Acme B.V.", slug: "acme", ats: "bamboohr" as const },
+      { name: "Acme NL B.V.", slug: "acme", ats: "bamboohr" as const },
+      { name: "Known B.V.", slug: "known", ats: "bamboohr" as const },
+    ];
+    const existing = [{ name: "Known", ats: "bamboohr" as const, token: "Known", markets: ["NL" as const] }];
+    const recorded: string[] = [];
+    const found = await runSponsorProbe(jobs, existing, {
+      concurrency: 2,
+      probeImpl: async (_sponsor, slug, ats) => ({ name: slug, ats, token: slug }),
+      onHit: (hit) => recorded.push(`${hit.ats}:${hit.token}`),
+    });
+    expect(found).toHaveLength(1);
+    expect(recorded).toEqual(["bamboohr:acme"]);
+  });
+});
+
+describe("keepNlHits (T-100)", () => {
+  const hit = (token: string, sponsor: string) => ({
+    hit: { name: sponsor, ats: "bamboohr" as const, token },
+    job: { name: sponsor, slug: token, ats: "bamboohr" as const },
+  });
+
+  it("keeps a name match only when the board lists a Dutch vacancy", async () => {
+    const found = [hit("nl", "Nl B.V."), hit("florida", "Itec B.V."), hit("dead", "Dead B.V.")];
+    const { kept, dropped } = await keepNlHits(found, async (cands) =>
+      cands.map((board) => ({
+        board,
+        live: board.token !== "dead",
+        error: board.token === "dead" ? "HTTP 404" : null,
+        postings: 3,
+        nlPostings: board.token === "nl" ? 2 : 0,
+      })),
+    );
+    expect(kept.map((v) => v.board.token)).toEqual(["nl"]);
+    expect(dropped.map((v) => v.board.token)).toEqual(["florida", "dead"]);
   });
 });

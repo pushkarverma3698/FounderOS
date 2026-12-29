@@ -12,10 +12,10 @@
  *   Recruitee                  → the dominant hit rate in that set — Dutch
  *                                 SMEs overwhelmingly do not run US-centric
  *                                 ATS platforms
- * T-100 (2026-12-14): now probes the bot-check-free platforms (Recruitee, Personio,
- * Teamtailor) and keeps a board only when the board's own employer name matches the
- * sponsor (T-79), appending to docs/strategy/data/free-ats-boards.csv as it goes.
- * BambooHR names no employer in its public JSON, so it is not probed.
+ * T-100 (2026-12-14/2026-12-29): probes Recruitee, Personio and Teamtailor and keeps a board
+ * only when the board's own employer name matches the sponsor (T-79), appending to
+ * docs/strategy/data/free-ats-boards.csv as it goes. BambooHR is probed separately via
+ * `scripts/jobhunt-import-sponsor-boards.ts --probe-sponsors` (concurrency 2, 1 s stagger).
  * Flags: --limit N, --offset N, --dry-run.
  *
  * STRICT SLUGS ONLY, no first-word fallback. An early version's fallback
@@ -38,13 +38,11 @@ import { boardsPathFrom, getFreeBoards, parseBoardRegistry, type FreeAts } from 
 import { toBoardCsvRows } from "../src/tools/jobhunt/board-import.js";
 import {
   PROBE_PLATFORMS,
-  probeSponsorBoard,
+  buildSponsorProbeJobs,
   probeStats,
-  sponsorSlugs,
+  runSponsorProbe,
   strictSlug,
-  type ProbeHit,
 } from "../src/tools/jobhunt/sponsor-board-probe.js";
-import { mapWithConcurrencyLimit } from "../src/core/concurrency.js";
 
 export { strictSlug };
 
@@ -71,45 +69,29 @@ async function main(): Promise<void> {
   }
   const names = allNames.slice(offset, limit ? offset + limit : undefined);
 
-  const known = new Set(getFreeBoards().map((b) => `${b.ats}:${b.token}`));
-  const jobs: Array<{ name: string; slug: string; ats: FreeAts }> = [];
-  const seen = new Set<string>();
-  for (const name of names) {
-    for (const slug of sponsorSlugs(name)) {
-      for (const ats of platforms) {
-        const key = `${ats}:${slug}`;
-        if (known.has(key) || seen.has(`${key}|${name}`)) continue;
-        seen.add(`${key}|${name}`);
-        jobs.push({ name, slug, ats });
-      }
-    }
-  }
+  const existing = getFreeBoards();
+  const jobs = buildSponsorProbeJobs(names, existing, platforms);
   console.log(`Probing ${names.length} sponsors (offset ${offset}) on ${platforms.join("+")}: ${jobs.length} requests…`);
 
   const registryPath = boardsPathFrom();
-  const hits: ProbeHit[] = [];
-  let done = 0;
   const started = Date.now();
-  await mapWithConcurrencyLimit(jobs, DEFAULT_CONCURRENCY, async (job) => {
-    const hit = await probeSponsorBoard(job.name, job.slug, job.ats);
-    done++;
-    const key = hit ? `${hit.ats}:${hit.token}` : "";
-    if (hit && !known.has(key)) {
-      known.add(key);
-      hits.push(hit);
+  const found = await runSponsorProbe(jobs, existing, {
+    concurrency: DEFAULT_CONCURRENCY,
+    onHit: (hit, job) => {
       console.log(`  + ${hit.ats}/${hit.token} | ${hit.name} <- ${job.name}`);
       // Appended as found, so an interrupted run keeps what it has.
       if (!dryRun) appendFileSync(registryPath, `${toBoardCsvRows([{ ...hit, matchedSponsor: job.name }], "NL").join("\n")}\n`, "utf8");
-    }
-    if (done % PROGRESS_EVERY === 0) {
-      const rate = done / Math.max((Date.now() - started) / 1000, 1);
-      console.log(`  ... ${done}/${jobs.length}, ${hits.length} hits, ~${Math.round((jobs.length - done) / rate / 60)}min left`);
-    }
-    return null;
+    },
+    onProgress: (done, total, hitCount) => {
+      if (done % PROGRESS_EVERY === 0) {
+        const rate = done / Math.max((Date.now() - started) / 1000, 1);
+        console.log(`  ... ${done}/${total}, ${hitCount} hits, ~${Math.round((total - done) / rate / 60)}min left`);
+      }
+    },
   });
 
-  console.log(`\n${hits.length} board(s) found${dryRun ? " (--dry-run: nothing written)" : ""}`);
-  for (const ats of platforms) console.log(`  ${ats}: ${hits.filter((h) => h.ats === ats).length}`);
+  console.log(`\n${found.length} board(s) found${dryRun ? " (--dry-run: nothing written)" : ""}`);
+  for (const ats of platforms) console.log(`  ${ats}: ${found.filter((f) => f.hit.ats === ats).length}`);
   if (probeStats.throttled > 0) console.log(`  THROTTLED: ${probeStats.throttled} request(s) still got 429/503 after retries; the hit count is a floor`);
   if (!dryRun) console.log(`Registry now ${parseBoardRegistry(readFileSync(registryPath, "utf8")).length} boards`);
 }
