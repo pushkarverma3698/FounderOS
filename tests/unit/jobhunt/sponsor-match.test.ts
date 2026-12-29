@@ -236,3 +236,35 @@ describe("matchSponsor — run-together and country-suffixed names", () => {
     }
   });
 });
+
+/** T-101 (2026-12-28): agencies/aggregators hide the real employer, so they are uncertain, not not-sponsor. */
+describe("matchSponsor — agency and aggregator listings", () => {
+  it.each([
+    "Jobgether",
+    "Jobgether B.V.",
+    "Jobgether Netherlands",
+    "  JOBGETHER  ",
+    "Friday Recruitment",
+    "Friday Recruitment B.V.",
+    "Friday Recruitment Nederland",
+  ])("returns 'uncertain' with 'agency: employer unknown' for %s", (name) => {
+    const r = matchSponsor(name, index);
+    expect(r.verdict).toBe("uncertain");
+    expect(r.candidates).toEqual([]);
+    expect(r.evidence).toBe("agency: employer unknown");
+  });
+
+  it("still marks an agency as 'uncertain' even if its name were present in the index", () => {
+    const withAgency: SponsorIndex = new Map([...index, ["jobgether", "Jobgether B.V."]]);
+    const r = matchSponsor("Jobgether", withAgency);
+    expect(r.verdict).toBe("uncertain");
+    expect(r.registered_name).toBeUndefined();
+    expect(r.evidence).toBe("agency: employer unknown");
+  });
+
+  it("does not over-match partial or extended names containing an agency token", () => {
+    expect(matchSponsor("Friday", index).verdict).toBe("not-sponsor");
+    expect(matchSponsor("Jobgether Labs", index).verdict).toBe("not-sponsor");
+    expect(matchSponsor("Friday Recruitment Partners", index).verdict).toBe("not-sponsor");
+  });
+});
