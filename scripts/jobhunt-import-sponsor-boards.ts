@@ -85,6 +85,16 @@ import {
   registerPathFrom,
   REPO_ROOT,
 } from "../src/tools/jobhunt/sponsor-registry.js";
+import {
+  SPONSOR_PROBE_CONCURRENCY,
+  SPONSOR_PROBE_STAGGER_MS,
+  buildSponsorProbeJobs,
+  keepNlHits,
+  probeStats,
+  runSponsorProbe,
+} from "../src/tools/jobhunt/sponsor-board-probe.js";
+
+const PROBE_PROGRESS_EVERY = 250;
 
 const IN_TECH_EMPLOYERS_PATH = resolve(
   REPO_ROOT,
@@ -268,9 +278,54 @@ function reportBrandCoverage(
   for (const name of covered) console.log(`    ${name}`);
 }
 
+async function runProbeSponsors(args: readonly string[], dryRun: boolean): Promise<void> {
+  const numArg = (flag: string): number | undefined => {
+    const i = args.indexOf(flag);
+    const v = i >= 0 ? Number(args[i + 1]) : undefined;
+    return v !== undefined && Number.isFinite(v) ? v : undefined;
+  };
+  const offset = numArg("--offset") ?? 0;
+  const limit = numArg("--limit");
+  const concurrency = numArg("--concurrency") ?? SPONSOR_PROBE_CONCURRENCY;
+  const staggerMs = numArg("--stagger-ms") ?? SPONSOR_PROBE_STAGGER_MS;
+  const allSponsors = parseSponsorCsv(readFileSync(registerPathFrom(), "utf8"));
+  if (allSponsors.length === 0) throw new Error("The IND sponsor register parsed to zero entries.");
+  const sponsors = allSponsors.slice(offset, limit ? offset + limit : undefined);
+  const registryPath = boardsPathFrom();
+  const existing = parseBoardRegistry(readFileSync(registryPath, "utf8"));
+  const beforeNl = existing.filter((b) => b.ats === "bamboohr" && b.markets.includes("NL")).length;
+  // T-100 rebuild (2026-12-29): BambooHR only; Personio and Teamtailor belong to T-108.
+  const jobs = buildSponsorProbeJobs(sponsors, existing, ["bamboohr"]);
+  console.log(`Probing ${sponsors.length} sponsors (offset ${offset}) on bamboohr: ${jobs.length} requests (concurrency ${concurrency}, stagger ${staggerMs}ms)…`);
+  const started = Date.now();
+  const found = await runSponsorProbe(jobs, existing, {
+    concurrency,
+    staggerMs,
+    onHit: (hit, job) => {
+      console.log(`  ? ${hit.ats}/${hit.token} | ${hit.name} <- ${job.name} (name match; Dutch vacancy not yet checked)`);
+    },
+    onProgress: (done, total, hitCount) => {
+      if (done % PROBE_PROGRESS_EVERY === 0) {
+        const rate = done / Math.max((Date.now() - started) / 1000, 1);
+        console.log(`  ... ${done}/${total}, ${hitCount} hits, ~${Math.round((total - done) / rate / 60)}min left`);
+      }
+    },
+  });
+  // A name match is not a country (ITEC B.V. is Nijmegen, itec.bamboohr.com is Florida): keep only boards with a Dutch vacancy now.
+  const { kept, dropped } = await keepNlHits(found, (c) => verifyLive(c, "NL"));
+  for (const v of dropped) console.log(`  skip ${v.board.ats}/${v.board.token} (${v.board.name}) — ${v.live ? `0 of ${v.postings} in NL` : v.error}`);
+  for (const v of kept) console.log(`  keep ${v.board.ats}/${v.board.token} (${v.board.name}) — ${v.nlPostings} of ${v.postings} in NL`);
+  if (!dryRun && kept.length > 0) {
+    appendFileSync(registryPath, `${toBoardCsvRows(kept.map((v) => v.board), "NL").join("\n")}\n`, "utf8");
+  }
+  console.log(`\n${found.length} name match(es), ${kept.length} with a Dutch vacancy${dryRun ? " (--dry-run: nothing written)" : ""}; bamboohr NL boards: ${beforeNl} -> ${beforeNl + (dryRun ? 0 : kept.length)}`);
+  if (probeStats.throttled > 0) console.log(`  THROTTLED: ${probeStats.throttled} request(s) still got 429/503 after retries; the hit count is a floor`);
+}
+
 async function main(): Promise<void> {
   const dryRun = process.argv.includes("--dry-run");
   const args = process.argv.slice(2);
+  if (args.includes("--probe-sponsors")) return runProbeSponsors(args, dryRun);
 
   const source = loadJoin(args);
   console.log(source.describe);
