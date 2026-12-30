@@ -22,7 +22,7 @@ export const POST_CLICK_CHALLENGE_HOST_THRESHOLD = 2;
 /** Window (days) over which post-click bot-check challenges per host are counted (T-153). */
 export const POST_CLICK_CHALLENGE_WINDOW_DAYS = 7;
 /** Normalised company names that are an aggregator's own ATS account, not an employer. */
-const AGGREGATOR_ACCOUNTS: ReadonlySet<string> = new Set(["jobgether"]);
+export const AGGREGATOR_ACCOUNTS: ReadonlySet<string> = new Set(["jobgether"]);
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Matches apply-lane.ts: a cover-letter question is the one required field auto-send fills itself. */
 const LETTER_QUESTION = /cover letter|motivation|motivatie|sollicitatiebrief/i;

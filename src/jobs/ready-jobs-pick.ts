@@ -8,6 +8,7 @@
 
 import type { JobApplication } from "../db/schema.js";
 import { hasNoEmployerLink } from "../tools/jobhunt/aggregator-apply-url.js";
+import { AGGREGATOR_ACCOUNTS } from "../tools/jobhunt/auto-send-rules.js";
 import { parseAts } from "../tools/jobhunt/ats-record.js";
 import { marketOf, type Market } from "../tools/jobhunt/brief-sections.js";
 import { toPostingCountry } from "../tools/jobhunt/country.js";
@@ -25,7 +26,6 @@ const SPONSOR_BONUS = 0.1;
 /** A form without a bot check is one he can finish from the card; a middleman's listing rarely reaches the employer. */
 const EASY_FORM_BONUS = 0.1;
 const MIDDLEMAN_PENALTY = 0.15;
-const MIDDLEMEN = new Set(["jobgether"]);
 
 /** Every role already shown, by row id. */
 export type ShownJobs = Readonly<Record<string, { readonly at: string; readonly company: string; /** Sent right after a sweep (T-155), which has its own daily cap. */ readonly via?: "fresh" }>>;
@@ -43,7 +43,7 @@ export function readyScore(row: JobApplication): number {
 
 /** Order only: how good a match is decides whether it is shown, how easy it is to send decides when. */
 const rankScore = (row: JobApplication, score: number): number =>
-  score + (row.apply_lane === "auto" || row.apply_lane === "needs_you" ? EASY_FORM_BONUS : 0) - (MIDDLEMEN.has(companyKey(row.company)) ? MIDDLEMAN_PENALTY : 0);
+  score + (row.apply_lane === "auto" || row.apply_lane === "needs_you" ? EASY_FORM_BONUS : 0) - (AGGREGATOR_ACCOUNTS.has(companyKey(row.company)) ? MIDDLEMAN_PENALTY : 0);
 
 function canSubmitToday(row: JobApplication, now: Date): boolean {
   const checked = row.liveness_checked_at?.getTime() ?? 0;

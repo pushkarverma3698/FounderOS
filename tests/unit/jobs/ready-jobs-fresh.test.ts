@@ -99,6 +99,30 @@ describe("failures stay quiet and small", () => {
     expect(await runFreshJobs(deps)).toBe(0);
   });
 
+  it("files that arrived without their card are not sent again every sweep", async () => {
+    const { deps, log } = setup([row(1)], { send: async () => { throw new Error("400"); } });
+    expect(await runFreshJobs(deps)).toBe(0);
+    await runFreshJobs(deps);
+    expect(log).toHaveLength(1);
+  });
+
+  it("a job of which nothing arrived is tried again on the next sweep", async () => {
+    const down = async (): Promise<void> => { throw new Error("offline"); };
+    expect(await runFreshJobs(setup([row(1)], { send: down, sendFiles: down }).deps)).toBe(0);
+    expect(await runFreshJobs(setup([row(1)]).deps)).toBe(1);
+  });
+
+  it("/ready during a push runs right after it instead of being lost", async () => {
+    let release = (): void => undefined;
+    const order: string[] = [];
+    const push = runFreshJobsAfterSweep(() => new Promise<void>((r) => { release = () => { order.push("push"); r(); }; }));
+    const ready = runReadyJobsCron(async () => void order.push("ready"));
+    expect(order).toEqual([]);
+    release();
+    await Promise.all([push, ready]);
+    expect(order).toEqual(["push", "ready"]);
+  });
+
   it("a crash never reaches the sweep, and a running /ready is not doubled", async () => {
     await expect(runFreshJobsAfterSweep(async () => { throw new Error("db down"); })).resolves.toBeUndefined();
     let release = (): void => undefined;

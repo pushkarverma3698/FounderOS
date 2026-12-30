@@ -57,10 +57,15 @@ export async function runFreshJobs(d: FreshDeps): Promise<number> {
   let sent = 0;
   for (const row of ranked) {
     if (sent >= room) break;
+    const before = shown;
+    let filesSent = false;
     try {
       const pack = await preparePack(row, now, d);
       if (!pack) continue;
-      const filesSent = await d.sendFiles(readyFiles(d.candidate, pack)).then(
+      // Recorded before the first message, so a restart or a failed card cannot repeat it every 30 minutes.
+      shown = { ...shown, [row.id]: { at: d.now().toISOString(), company: row.company, via: "fresh" } };
+      d.writeShown(shown);
+      filesSent = await d.sendFiles(readyFiles(d.candidate, pack)).then(
         () => true,
         (err: unknown) => {
           log.error({ row: row.id, err: reasonOf(err) }, "Fresh job files not sent"); // allow-failopen: the card says the files did not arrive
@@ -70,12 +75,14 @@ export async function runFreshJobs(d: FreshDeps): Promise<number> {
       const card = freshCard(pack, d.now(), filesSent);
       await d.send(card.text, card.keyboard);
       sent += 1;
-      // Recorded even without its files: a job that repeats every 30 minutes is worse than one without its PDF.
-      shown = { ...shown, [row.id]: { at: d.now().toISOString(), company: row.company, via: "fresh" } };
-      d.writeShown(shown);
       log.info({ row: row.id, company: row.company, lane: row.apply_lane, filesSent, caughtMinutes: Math.round((d.now().getTime() - (row.created_at ?? now).getTime()) / 60_000) }, "Fresh job sent");
     } catch (err) {
-      log.error({ row: row.id, err: reasonOf(err) }, "Fresh job failed"); // allow-failopen: the next role, or the next sweep, takes its place
+      log.error({ row: row.id, filesSent, err: reasonOf(err) }, "Fresh job failed"); // allow-failopen: the next role, or the next sweep, takes its place
+      if (!filesSent && shown !== before) {
+        // Nothing of it reached him: the next sweep may try again.
+        shown = before;
+        d.writeShown(shown);
+      }
     }
   }
   return sent;
@@ -95,7 +102,7 @@ async function realFreshJob(): Promise<number> {
 /** The scheduler's step after each sweep. Never throws, and gives way when /ready is running: the next sweep catches up. */
 export async function runFreshJobsAfterSweep(job: () => Promise<unknown> = realFreshJob): Promise<void> {
   try {
-    await runExclusive(job);
+    await runExclusive(job, true);
   } catch (err) {
     log.error({ err: reasonOf(err) }, "Fresh jobs after the sweep failed"); // allow-failopen: the sweep's own work is done; the jobs wait for the next one
   }

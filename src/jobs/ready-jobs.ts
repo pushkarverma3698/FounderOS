@@ -196,15 +196,19 @@ export async function realReadyDeps(chat: FundedChat): Promise<ReadyDeps> {
 
 type Job = (chat: FundedChat, daily: boolean) => Promise<unknown>;
 const realJob: Job = async (chat, daily) => runReadyJobs(await realReadyDeps(chat), daily);
-let running: Promise<unknown> | null = null;
+let running: { readonly isPush: boolean; readonly done: Promise<unknown> } | null = null;
 
-/** One run at a time, shared by the cron, /ready and the after-sweep push: two at once would pick the same jobs. Null when one is running. */
-export function runExclusive(job: () => Promise<unknown>): Promise<unknown> | null {
-  if (running) return null;
-  running = job().finally(() => {
-    running = null;
-  });
-  return running;
+/**
+ * One run at a time, shared by the cron, /ready and the after-sweep push: two at once would pick the same jobs. Null when
+ * a run he waits for is already going. The push gives way: it is skipped while one runs, and one he asks for during a
+ * push starts right after it.
+ */
+export function runExclusive(job: () => Promise<unknown>, isPush = false): Promise<unknown> | null {
+  if (running && (isPush || !running.isPush)) return null;
+  const work = running ? running.done.then(job, job) : job();
+  const mine = { isPush, done: work.finally(() => { if (running === mine) running = null; }) };
+  running = mine;
+  return mine.done;
 }
 const start = (chat: FundedChat, daily: boolean, job: Job): Promise<unknown> | null => runExclusive(() => job(chat, daily));
 
