@@ -320,6 +320,13 @@ describe("Workable 429 handling (T-124)", () => {
     expect(waits[0]).toBeGreaterThanOrEqual(7000);
   });
 
+  it("defers a board whose Retry-After is longer than a sweep can wait, instead of failing it", async () => {
+    mockFetch.mockResolvedValue({ ...errorResponse(429), headers: { get: (h: string) => (h.toLowerCase() === "retry-after" ? "120" : null) } });
+    const sweep = await sweepBoards([board({ ats: "workable", token: "w1" })]);
+    expect(sweep.failures).toEqual([]);
+    expect(sweep.platformHealth).toEqual([expect.objectContaining({ ats: "workable", failed: 0, deferred: 1 })]);
+  });
+
   it("asks the boards that 429'd on the last sweep first", async () => {
     const order: string[] = [];
     mockFetch.mockImplementation(async (url: string) => {

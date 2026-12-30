@@ -33,6 +33,8 @@ export interface PlatformHealth {
   /** Boards a pause kept from being asked this sweep: neither fetched nor failed. */
   readonly deferred: number;
   readonly postings: number;
+  /** Different boards that answered in the last 24 h, for a platform that rotates its boards (T-124). */
+  readonly answered24h?: number;
 }
 
 interface Outcome {
@@ -49,6 +51,7 @@ export function buildPlatformHealth(
   deadSkipped: readonly { readonly ats: string }[],
   results: readonly Outcome[],
   deferred: readonly { readonly board: { readonly ats: string } }[],
+  answered24h: Readonly<Record<string, number | undefined>> = {},
 ): PlatformHealth[] {
   const by = new Map<string, { -readonly [K in keyof PlatformHealth]: PlatformHealth[K] }>();
   const get = (ats: string) => {
@@ -71,6 +74,7 @@ export function buildPlatformHealth(
       p.failedByStatus = { ...p.failedByStatus, [k]: (p.failedByStatus[k] ?? 0) + 1 };
     }
   }
+  for (const p of by.values()) if (p.deferred > 0 && answered24h[p.ats] !== undefined) p.answered24h = answered24h[p.ats]!;
   return [...by.values()].sort((a, b) => a.ats.localeCompare(b.ats));
 }
 
@@ -81,6 +85,7 @@ export function describePlatformError(p: PlatformHealth): string | null {
   if (p.empty) parts.push(`empty ${p.empty}`);
   if (p.deadSkipped) parts.push(`dead skipped ${p.deadSkipped}`);
   if (p.deferred) parts.push(`deferred ${p.deferred}`);
+  if (p.answered24h !== undefined) parts.push(`answered 24h ${p.answered24h}`);
   return parts.length ? parts.join("; ") : null;
 }
 
@@ -122,16 +127,21 @@ export interface PlatformRow {
 /**
  * Scoreboard lines, plain words: one per platform whose latest sweep fetched under 80% of its live boards.
  * Workday is left out: it rotates a slice of its boards per sweep by design, so one sweep is never 80%;
- * its 24-hour coverage line (workday-coverage.ts) already reports it.
+ * its 24-hour coverage line (workday-coverage.ts) already reports it. A row that carries "answered 24h N"
+ * (Workable, T-124) rotates too and is judged on that day's boards;
+ * without the count (just restarted) a sweep is judged on the boards it asked.
  */
 export function platformHealthLines(latest: readonly PlatformRow[]): string[] {
   const out: string[] = [];
   for (const r of latest) {
     if (r.ats === "workday") continue;
     const dead = /dead skipped (\d+)/.exec(r.error ?? "");
-    const live = r.requested - (dead ? Number(dead[1]) : 0);
+    const day = /answered 24h (\d+)/.exec(r.error ?? "");
+    const deferred = day ? null : /deferred (\d+)/.exec(r.error ?? "");
+    const live = r.requested - (dead ? Number(dead[1]) : 0) - (deferred ? Number(deferred[1]) : 0);
     if (live <= 0) continue;
-    const ratio = r.returned / live;
+    const got = day ? Number(day[1]) : r.returned;
+    const ratio = got / live;
     if (ratio >= PLATFORM_FETCH_TARGET) continue;
     const failed = /failed ([^;]+)/.exec(r.error ?? "");
     const failedN = failed ? [...failed[1]!.matchAll(/x(\d+)/g)].reduce((n, m) => n + Number(m[1]), 0) : 0;
@@ -140,7 +150,7 @@ export function platformHealthLines(latest: readonly PlatformRow[]): string[] {
       ...(failed ? [`${failedN} failed (${failed[1]!.trim()})`] : []),
       ...(empty ? [`${empty[1]} of the fetched answered with 0 jobs`] : []),
     ];
-    out.push(`${r.ats}: only ${r.returned} of ${live} boards fetched on the last sweep (${Math.round(ratio * 100)}%), below the 80% target.${notes.length ? ` ${notes.join("; ")}.` : ""}`);
+    out.push(`${r.ats}: only ${got} of ${live} boards fetched ${day ? "in the last 24 hours" : "on the last sweep"} (${Math.round(ratio * 100)}%), below the 80% target.${notes.length ? ` ${notes.join("; ")}.` : ""}`);
   }
   return out;
 }
