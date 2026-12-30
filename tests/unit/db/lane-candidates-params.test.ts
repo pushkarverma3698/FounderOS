@@ -50,6 +50,16 @@ describe("listLaneCandidates bound parameters", () => {
     expect(params).toContain("2026-11-28T06:00:00.000Z");
     expect(sql).toContain("::timestamptz");
   });
+
+  it("T-158: a live row may be up to 30 days old, any other liveness 7", async () => {
+    await listLaneCandidates("profile-1", new Date("2026-12-30T06:00:00.000Z"));
+    const { sql, params } = new PgDialect().sqlToQuery(captured.where as SQL);
+    expect(params.some((p) => p instanceof Date)).toBe(false);
+    expect(params).toContain("2026-12-23T06:00:00.000Z");
+    expect(params).toContain("2026-11-30T06:00:00.000Z");
+    expect(params).toContain("live");
+    expect(sql).toMatch(/"liveness" = \$\d+ and coalesce/);
+  });
 });
 
 describe("listUntailoredLaneRows (T-128)", () => {

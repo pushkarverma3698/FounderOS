@@ -14,6 +14,11 @@ const row = (over: Partial<LaneCandidateRow> = {}): LaneCandidateRow => ({
 });
 
 describe("isShadowCandidate", () => {
+  it("T-158: live rows stay candidates for 30 days of posting age, others for 7", () => {
+    expect(isShadowCandidate(row({ liveness: "live", posted_at: hoursAgo(24 * 20) }), NOW)).toBe(true);
+    expect(isShadowCandidate(row({ liveness: "unverifiable", posted_at: hoursAgo(24 * 20) }), NOW)).toBe(false);
+    expect(isShadowCandidate(row({ liveness: "live", posted_at: hoursAgo(24 * 40) }), NOW)).toBe(false);
+  });
   it("accepts a fresh all-pass row with no lane, whatever its liveness besides expired", () => {
     expect(isShadowCandidate(row(), NOW)).toBe(true);
     expect(isShadowCandidate(row({ liveness: "live" }), NOW)).toBe(true);

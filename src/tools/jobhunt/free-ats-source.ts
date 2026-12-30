@@ -36,6 +36,7 @@ import { noteWorkableAnswers, pickWorkableBoards } from "./workable-rotation.js"
 import { fetchBoardPages, uniquePostings } from "./board-pages.js";
 import { pendingBodies } from "./pending-bodies.js";
 import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, requeueWorkdayBoards, workdayTenant } from "./workday-pacing.js";
+import { GreenhouseDeferredError, greenhouseGate } from "./greenhouse-pause.js";
 import { carriedFirst, recordRateLimited } from "./rate-limit-carry.js";
 import { buildPlatformHealth, type PlatformHealth } from "./platform-health.js";
 import { DEAD_BOARD_STREAK, planBoardPolls, recordBoardOutcomes, type BoardHealthDeps } from "./board-health.js";
@@ -204,7 +205,7 @@ export type BoardFetch =
  * is taken as final.
  */
 function isRetryable(err: unknown): boolean {
-  if (err instanceof PacingBudgetError || err instanceof WorkdayPausedError) return false;
+  if (err instanceof PacingBudgetError || err instanceof WorkdayPausedError || err instanceof GreenhouseDeferredError) return false;
   if (err instanceof NotJsonError) return false; // the same page comes back; three asks is three times the traffic
   return err instanceof HttpStatusError ? RETRYABLE_STATUSES.has(err.status) : true;
 }
@@ -232,7 +233,8 @@ export async function fetchBoard(
   const ask = async (url: string, request?: BoardRequest): Promise<unknown> => {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, deps.cache === null ? null : boardCache, request), undefined, workdayTenant(board.token));
+        const get = () => paced(board.ats, () => fetchPayload(url, BOARD_TIMEOUT_MS, format, deps.cache === null ? null : boardCache, request), undefined, workdayTenant(board.token));
+        return await (board.ats === "greenhouse" ? greenhouseGate.run(get) : get()); // T-157: pause on the first 429, sweep only
       } catch (err) {
         if (attempt >= attemptsFor(board.ats, BOARD_ATTEMPTS) || !isRetryable(err)) throw err;
         if (board.ats === "workday" && err instanceof HttpStatusError && err.status === 429) throw err; // #1387: no in-sweep retry
@@ -250,8 +252,8 @@ export async function fetchBoard(
   try {
     payloads = await fetchBoardPages(adapter, board, ask);
   } catch (err) {
-    const status = err instanceof HttpStatusError ? err.status : undefined;
-    const long = board.ats === "workable" && err instanceof HttpStatusError && err.status === 429 && (err.retryAfterMs ?? 0) > 60_000;
+    const status = err instanceof HttpStatusError || err instanceof GreenhouseDeferredError ? err.status : undefined;
+    const long = err instanceof GreenhouseDeferredError || (board.ats === "workable" && err instanceof HttpStatusError && err.status === 429 && (err.retryAfterMs ?? 0) > 60_000);
     const kind = err instanceof NotJsonError ? ({ kind: "not-json" } as const) : long ? ({ wait: true } as const) : {};
     return { ok: false, board, error: (err as Error).message, ...(status === undefined ? {} : { status }), ...kind };
   }
@@ -295,7 +297,7 @@ export async function sweepBoards(
   boards: readonly FreeBoard[],
   health?: BoardHealthDeps,
 ): Promise<BoardSweep> {
-  workdayGate.reset();
+  workdayGate.reset(); greenhouseGate.reset();
   const plan = health ? await planBoardPolls(boards, health) : { poll: boards, skipped: [] };
   const workable = pickWorkableBoards(plan.poll); // T-124: its budget covers ~160 boards a sweep
   const poll = selectWorkdayBoards(workable.poll, Date.now(), health ? await workdayFetchedToday() : undefined);
@@ -323,7 +325,7 @@ export async function sweepBoards(
   )
     .flat();
   // Boards a 429 kept Workday from asking are deferred to a later sweep, not failures (#1387).
-  recordRateLimited(results); const wdKeys = fetchedKeys(results, "workday"); // T-124
+  greenhouseGate.end(); recordRateLimited(results); const wdKeys = fetchedKeys(results, "workday"); // T-124
   const workday = { total: plan.poll.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
   const isDeferred = (r: BoardFetch): boolean => !r.ok && (r.error === WORKDAY_PAUSED_MSG || r.wait === true); // T-124
   const deferredResults = results.filter(isDeferred);
@@ -365,7 +367,7 @@ export async function sweepBoards(
   log.info(
     {
       boards: poll.length - deferred,
-      workdayDeferred: deferredResults.filter((r) => r.board.ats === "workday").length,
+      workdayDeferred: deferredResults.filter((r) => r.board.ats === "workday").length, greenhouseDeferred: deferredResults.filter((r) => r.board.ats === "greenhouse").length,
       workableDeferred: workable.deferred.length + deferredResults.filter((r) => r.board.ats === "workable").length,
       failed: failures.length,
       failedBoards: describeFailedBoards(results),
