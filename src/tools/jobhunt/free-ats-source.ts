@@ -32,6 +32,7 @@ import { describeSkips, getLastRegistrySkips, type FreeAts, type FreeBoard } fro
 import { createEtagCache, type EtagCache } from "./free-ats-cache.js";
 import { HttpStatusError, NotJsonError, fetchPayload, wireFormatFor } from "./free-ats-transport.js";
 import { fetchedKeys, workdayFetchedToday } from "./workday-coverage.js";
+import { noteWorkableAnswers, pickWorkableBoards } from "./workable-rotation.js";
 import { fetchBoardPages, uniquePostings } from "./board-pages.js";
 import { pendingBodies } from "./pending-bodies.js";
 import { paced, attemptsFor, workdayGate, PacingBudgetError, WorkdayPausedError, WORKDAY_PAUSED_MSG, selectWorkdayBoards, finishWorkdaySweep, requeueWorkdayBoards, workdayTenant } from "./workday-pacing.js";
@@ -103,7 +104,7 @@ export const PLATFORM_CONCURRENCY: Readonly<Record<FreeAts, number>> = {
   ashby: BOARD_CONCURRENCY,
   recruitee: 2,
   smartrecruiters: BOARD_CONCURRENCY,
-  workable: 2, // T-124: eight in flight drew 429 on 295 of 464 boards
+  workable: 2, // T-124: pacing alone cannot fix its 429s; workable-rotation.ts picks what the budget covers
   personio: 3,
   // hosts that all sit behind a handful of Workday datacenters. Four keeps the
   // per-origin burst in the same range as every other platform's single GET.
@@ -293,7 +294,8 @@ export async function sweepBoards(
 ): Promise<BoardSweep> {
   workdayGate.reset();
   const plan = health ? await planBoardPolls(boards, health) : { poll: boards, skipped: [] };
-  const poll = selectWorkdayBoards(plan.poll, Date.now(), health ? await workdayFetchedToday() : undefined);
+  const workable = pickWorkableBoards(plan.poll); // T-124: its budget covers ~160 boards a sweep
+  const poll = selectWorkdayBoards(workable.poll, Date.now(), health ? await workdayFetchedToday() : undefined);
 
   // Grouped by platform so each is bounded at its own rate (PLATFORM_CONCURRENCY).
   // Groups run concurrently, so a slow platform never serialises behind another.
@@ -325,7 +327,8 @@ export async function sweepBoards(
   if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
   finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-80: Workday 429s ~95% of VPS requests at any pace, so no tenant backoff
   requeueWorkdayBoards(deferredResults.map((r) => r.board.token)); // boards the 429 kept from asking lead the next sweep
-  const platformHealth = buildPlatformHealth(boards, plan.skipped, results, deferredResults);
+  const platformHealth = buildPlatformHealth(boards, plan.skipped, results, [...deferredResults, ...workable.deferred.map((board) => ({ board }))],
+    { workable: noteWorkableAnswers(fetchedKeys(results, "workable")) });
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
 
@@ -359,6 +362,7 @@ export async function sweepBoards(
     {
       boards: poll.length - deferred,
       workdayDeferred: deferred,
+      workableDeferred: workable.deferred.length,
       failed: failures.length,
       failedBoards: describeFailedBoards(results),
       skippedDead: plan.skipped.length,
