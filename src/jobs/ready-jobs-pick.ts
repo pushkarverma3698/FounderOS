@@ -8,6 +8,7 @@
 
 import type { JobApplication } from "../db/schema.js";
 import { hasNoEmployerLink } from "../tools/jobhunt/aggregator-apply-url.js";
+import { AGGREGATOR_ACCOUNTS } from "../tools/jobhunt/auto-send-rules.js";
 import { parseAts } from "../tools/jobhunt/ats-record.js";
 import { marketOf, type Market } from "../tools/jobhunt/brief-sections.js";
 import { toPostingCountry } from "../tools/jobhunt/country.js";
@@ -22,9 +23,12 @@ const MIN_SCORE = 0.35;
 /** Two imaginary misses, so 1 skill of 1 does not beat 9 of 11. */
 const SCORE_SMOOTHING = 2;
 const SPONSOR_BONUS = 0.1;
+/** A form without a bot check is one he can finish from the card; a middleman's listing rarely reaches the employer. */
+const EASY_FORM_BONUS = 0.1;
+const MIDDLEMAN_PENALTY = 0.15;
 
 /** Every role already shown, by row id. */
-export type ShownJobs = Readonly<Record<string, { readonly at: string; readonly company: string }>>;
+export type ShownJobs = Readonly<Record<string, { readonly at: string; readonly company: string; /** Sent right after a sweep (T-155), which has its own daily cap. */ readonly via?: "fresh" }>>;
 
 const companyKey = (name: string): string => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 export const readyMarket = (row: Pick<JobApplication, "country">): Market => marketOf(toPostingCountry(row.country));
@@ -36,6 +40,10 @@ export function readyScore(row: JobApplication): number {
   const share = ats.matchedSkills.length / (ats.matchedSkills.length + ats.missingSkills.length + SCORE_SMOOTHING);
   return share + (readyMarket(row) === "netherlands" && row.sponsor_verdict === "sponsor" ? SPONSOR_BONUS : 0);
 }
+
+/** Order only: how good a match is decides whether it is shown, how easy it is to send decides when. */
+const rankScore = (row: JobApplication, score: number): number =>
+  score + (row.apply_lane === "auto" || row.apply_lane === "needs_you" ? EASY_FORM_BONUS : 0) - (AGGREGATOR_ACCOUNTS.has(companyKey(row.company)) ? MIDDLEMAN_PENALTY : 0);
 
 function canSubmitToday(row: JobApplication, now: Date): boolean {
   const checked = row.liveness_checked_at?.getTime() ?? 0;
@@ -57,6 +65,7 @@ export function rankReadyJobs(rows: readonly JobApplication[], shown: ShownJobs,
     .filter((row) => !(row.id in shown) && canSubmitToday(row, now))
     .map((row) => ({ row, score: readyScore(row) }))
     .filter(({ score }) => score >= MIN_SCORE)
+    .map(({ row, score }) => ({ row, score: rankScore(row, score) }))
     .sort((a, b) => b.score - a.score || (a.row.brief_rank ?? Infinity) - (b.row.brief_rank ?? Infinity) || a.row.id.localeCompare(b.row.id))
     .filter(({ row }) => {
       const key = companyKey(row.company);

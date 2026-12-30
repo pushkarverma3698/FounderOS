@@ -24,6 +24,7 @@ import { runFundedDigestCron } from "./funded-command.js";
 import { runFundedWeeklySummaryJob } from "./funded-digest.js";
 import { runBoardExport } from "./funded-board.js";
 import { READY_CRON, runReadyJobsCron } from "./ready-jobs.js";
+import { runFreshJobsAfterSweep } from "./ready-jobs-fresh.js";
 import { runJobhuntFindingsCheck } from "../evolution/jobhunt-check.js";
 
 const log = childLogger({ module: "jobs-scheduler" });
@@ -43,7 +44,8 @@ async function runFollowups(): Promise<void> {
 
 /**
  * The free sweep, then (AUTO_APPLY_SHADOW=on) the shadow apply pass over what it caught. The pass has its own
- * guard: a failure there is logged and never turns the sweep tick into a rejection.
+ * guard: a failure there is logged and never turns the sweep tick into a rejection. Last, the best new jobs go to the
+ * jobs group (T-155): only now do they have a lane and a tailored CV.
  */
 export async function runFreeSweepAndShadowApply(): Promise<void> {
   await runFreeSweep();
@@ -53,6 +55,7 @@ export async function runFreeSweepAndShadowApply(): Promise<void> {
   } catch (err) {
     log.error({ err: (err as Error).message }, "Shadow apply pass failed after the free sweep");
   }
+  await runFreshJobsAfterSweep();
 }
 
 /** Hourly (T-53): tailor a CV for every hand_off / needs_you row the shadow pass did not reach. Never throws into the cron. */

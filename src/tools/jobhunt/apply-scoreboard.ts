@@ -2,7 +2,7 @@
  * Daily apply scoreboard (pure)
  * =============================
  * Rows in, one struct out, then one formatter. The DB reads live in src/db/apply-scoreboard-queries.ts.
- * Funnel for one profile and one day: caught -> routed within 2h -> filled -> sent -> confirmed, plus founder
+ * Funnel for one profile and one day: caught -> routed within 2h -> filled -> tried -> confirmed, plus founder
  * clicks, failures with their reasons, and what still waits by lane. Senders that write no data yet (Mac worker,
  * Claude-filled) are left out rather than shown as a made-up 0.
  */
@@ -13,7 +13,7 @@ import { offTrackScoreboardLine, type OffTrackSummary } from "./off-track-sample
 import { AUTO_SEND_FAILED_MARK } from "./shadow-apply-report.js";
 
 export const APIFY_OFF_SCOREBOARD_LINE = "Apify sources: off (token rejected)";
-export const TARGET_LINE = "target 35–40 sent/day";
+export const TARGET_LINE = "target 35–40 confirmed/day";
 export const ROUTE_WITHIN_MS = 2 * 60 * 60 * 1000;
 export const SCOREBOARD_MESSAGE_MAX_CHARS = 3500;
 /** Marker shadow-apply.ts writes into `apply_lane_reason` when an `auto` row is refused before send. */
@@ -190,11 +190,13 @@ export const isEmptyScoreboard = (s: Scoreboard): boolean => s.sent + s.confirme
 
 function lines(name: string, s: Scoreboard): string[] {
   const by = [`VPS ${s.sentBy.vps}`, `after your click ${s.sentBy.afterClick}`, ...(s.sentBy.byHand > 0 ? [`by hand ${s.sentBy.byHand}`] : [])].join(", ");
+  const notConfirmed = Math.max(0, s.sent - s.confirmed);
   const out = [
-    `<b>Scoreboard${name ? ` (${esc(name)})` : ""}: ${s.sent} sent, ${TARGET_LINE}</b>`,
-    `Caught ${s.caught} → routed within 2h ${s.routedWithin2h} → filled ${s.filled} → sent ${s.sent} → confirmed ${s.confirmed}`,
+    `<b>Scoreboard${name ? ` (${esc(name)})` : ""}: ${s.confirmed} confirmed, ${TARGET_LINE}</b>`,
+    `Caught ${s.caught} → routed within 2h ${s.routedWithin2h} → filled ${s.filled} → tried ${s.sent} → confirmed ${s.confirmed}`,
+    ...(notConfirmed > 0 ? [`Tried, not confirmed: ${notConfirmed}`] : []),
     ...(s.filled > 0 ? [`Filled: ${s.filledBy.auto} auto, ${s.filledBy.needsYou} needs you`] : []),
-    `Sent by: ${by}`,
+    `Tried by: ${by}`,
     `Your clicks: ${s.clicks}`,
     ...(s.notAutoSent.length > 0
       ? [`Not auto-sent: ${s.notAutoSent.reduce((n, f) => n + f.count, 0)}`, ...s.notAutoSent.map((f) => `• ${f.count} × ${esc(f.reason)}`)]

@@ -107,8 +107,8 @@ export async function recordLane(id: string, lane: string, reason: string, now: 
 export const AGGREGATOR_RESOLVED_ACTION = "job_aggregator_resolved";
 
 /** Replace an aggregator URL with the employer's own apply URL (T-17). */
-export async function recordRowUrl(id: string, url: string, outcome?: string): Promise<void> {
-  await getDb().update(jobApplications).set({ url }).where(eq(jobApplications.id, id));
+export async function recordRowUrl(id: string, url: string, outcome?: string, postedAt?: Date): Promise<void> {
+  await getDb().update(jobApplications).set({ url, ...(postedAt ? { posted_at: postedAt } : {}) }).where(eq(jobApplications.id, id));
   // One audit row per resolved row: the nightly scoreboard counts these (T-35). The stored URL no longer shows where the row came from.
   await writeAuditEntry({ action: AGGREGATOR_RESOLVED_ACTION, idempotency_key: `aggregator-resolved:${id}`, payload: { rowId: id, ...(outcome ? { outcome } : {}) }, tenant_id: TENANT });
 }
