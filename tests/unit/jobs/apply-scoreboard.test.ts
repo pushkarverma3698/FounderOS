@@ -88,12 +88,23 @@ describe("formatScoreboard", () => {
   const s = countScoreboard(input);
   it("shows the target, every count and each failure reason", () => {
     const text = formatScoreboard("Pushkar", s).join("\n");
-    expect(text).toContain("target 35–40 sent/day");
-    expect(text).toContain("Caught 4 → routed within 2h 1 → filled 2 → sent 6 → confirmed 5");
-    expect(text).toContain("VPS 3, after your click 2, by hand 1");
+    expect(text).toContain("target 35–40 confirmed/day");
+    expect(text).toContain("Caught 4 → routed within 2h 1 → filled 2 → tried 6 → confirmed 5");
+    expect(text).toContain("Tried by: VPS 3, after your click 2, by hand 1");
+    expect(text).toContain("Tried, not confirmed: 1");
     expect(text).toContain("Codes: 1 auto-read, 1 typed by you");
     expect(text).toContain("2 × failed: captcha");
     expect(text).toContain("Waiting: needs you 2, hand-off 1");
+  });
+  it("leads with the confirmed number and never calls an unconfirmed click sent (T-156)", () => {
+    const zero = countScoreboard({ ...input, submitted: [], results: [] });
+    const head = formatScoreboard("Pushkar", zero)[0]!.split("\n")[0]!;
+    expect(head).toBe("<b>Scoreboard (Pushkar): 0 confirmed, target 35–40 confirmed/day</b>");
+    const text = formatScoreboard("Pushkar", zero).join("\n");
+    expect(text).toContain("Tried, not confirmed: 3");
+    expect(text).not.toMatch(/\bsent\b/);
+    expect(text).not.toContain("6 sent");
+    expect(formatScoreboard("", countScoreboard({ ...input, attempts: 0, submitted: [{ via: "auto" }], results: [] })).join("\n")).not.toContain("Tried, not confirmed");
   });
   it("splits rather than drops a row when too long", () => {
     const many = { ...s, failed: Array.from({ length: 60 }, (_, n) => ({ reason: `reason number ${n}`, count: 1 })) };
