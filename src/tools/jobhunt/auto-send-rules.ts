@@ -12,10 +12,15 @@
 import type { FormPlanSummary } from "./form-filled.js";
 import { isTrustedAnswer } from "./answer-source.js";
 import type { LaneVerdict } from "./apply-lane.js";
+import { hasPostClickChallenge } from "./held-submit.js";
 import { normaliseCompanyName } from "./sponsor-match.js";
 
 export const DEFAULT_DAILY_CAP = 10;
 export const COMPANY_COOLDOWN_DAYS = 30;
+/** Post-click bot-check challenges per host inside the window that stop auto-send (T-153). */
+export const POST_CLICK_CHALLENGE_HOST_THRESHOLD = 2;
+/** Window (days) over which post-click bot-check challenges per host are counted (T-153). */
+export const POST_CLICK_CHALLENGE_WINDOW_DAYS = 7;
 /** Normalised company names that are an aggregator's own ATS account, not an employer. */
 const AGGREGATOR_ACCOUNTS: ReadonlySet<string> = new Set(["jobgether"]);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +46,8 @@ export interface AutoSendHistory {
   readonly sentToday: number;
   /** Every application this profile applied to or auto-sent in the cooldown window. */
   readonly recent: readonly { readonly company: string; readonly at: Date; readonly url?: string | null }[];
+  /** Post-click bot-check challenge counts per lowercased hostname inside the last 7 days (T-153). */
+  readonly challengedHosts?: Readonly<Record<string, number>>;
 }
 
 /** What the send path reports back to the shadow pass (the gateway's richer outcome satisfies it). */
@@ -84,6 +91,51 @@ export function postingKey(url: string | null | undefined): string | null {
   }
 }
 
+/** Lowercased hostname (without trailing dot) for an http(s) URL, or null when missing or invalid (T-153). */
+export function urlHost(url: string | null | undefined): string | null {
+  try {
+    const u = new URL((url ?? "").trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    return host || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Count post-click bot-check challenges per host inside `[now - windowDays, now]` (T-153). */
+export function countChallengedHosts(
+  entries: readonly { readonly url?: string | null; readonly detail?: string | null; readonly at: Date }[],
+  now: Date,
+  windowDays: number = POST_CLICK_CHALLENGE_WINDOW_DAYS,
+): Record<string, number> {
+  const since = now.getTime() - windowDays * DAY_MS;
+  const counts: Record<string, number> = {};
+  for (const e of entries) {
+    if (e.at.getTime() < since || !hasPostClickChallenge(e.detail ?? undefined)) continue;
+    const host = urlHost(e.url);
+    if (!host) continue;
+    counts[host] = (counts[host] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Lane reason recorded when a host reached the post-click challenge threshold (T-153). */
+export function challengedHostReason(host: string, count: number): string {
+  return `Bot check appeared after Submit ${count} time(s) on ${host} in the last ${POST_CLICK_CHALLENGE_WINDOW_DAYS} days; submit it yourself`;
+}
+
+/** Returns `{ host, count }` when `url`'s host hit the post-click challenge threshold in `history`, else null (T-153). */
+export function challengedHostCount(
+  url: string | null | undefined,
+  history: Pick<AutoSendHistory, "challengedHosts">,
+): { readonly host: string; readonly count: number } | null {
+  const host = urlHost(url);
+  if (!host || !history.challengedHosts) return null;
+  const count = history.challengedHosts[host] ?? 0;
+  return count >= POST_CLICK_CHALLENGE_HOST_THRESHOLD ? { host, count } : null;
+}
+
 const no = (reason: string): AutoSendDecision => ({ ok: false, reason });
 
 export function canAutoSend(
@@ -98,6 +150,8 @@ export function canAutoSend(
   const summary = verdict.summary;
   if (!summary) return no("no prepared form to send");
   if (summary.hasCaptcha) return no("the form has a bot check");
+  const hostHit = challengedHostCount(row.url, history);
+  if (hostHit) return no(challengedHostReason(hostHit.host, hostHit.count));
   const open = summary.requiredUnanswered.filter((q) => !LETTER_QUESTION.test(q.label));
   if (open.length > 0) return no(`${open.length} required question(s) unanswered`);
   const untrusted = summary.filledAnswers.filter((a) => !isTrustedAnswer(a));

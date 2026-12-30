@@ -29,6 +29,17 @@ export const BOT_CHECK_EVIDENCE =
 export const CHALLENGE_EVIDENCE =
   "A bot check challenge appeared after the click, so it most likely was not sent: submit it yourself from the job link.";
 
+/** Substring carried by CHALLENGE_EVIDENCE and matched in action_log queries for post-click challenges (T-153). */
+export const POST_CLICK_CHALLENGE_NEEDLE = "challenge appeared after the click";
+
+/** Lane reason stored when a post-click bot-check challenge moves an auto row to hand_off (T-153). */
+export const POST_CLICK_CHALLENGE_REASON = "Bot check appeared after Submit; submit it yourself";
+
+/** True when unconfirmed evidence reports a bot check challenge that appeared after clicking Submit (T-153). */
+export function hasPostClickChallenge(evidence: string | undefined): boolean {
+  return evidence !== undefined && evidence.toLowerCase().includes(POST_CLICK_CHALLENGE_NEEDLE);
+}
+
 /** True when unconfirmed evidence says a hidden bot check most likely refused the bot's click. */
 export function namesHiddenBotCheck(evidence: string | undefined): boolean {
   return evidence !== undefined && /hidden bot check|bot check challenge appeared/i.test(evidence);
