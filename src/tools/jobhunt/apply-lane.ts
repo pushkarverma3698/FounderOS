@@ -164,6 +164,9 @@ export const LANE_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** A row stays in the lane while its posting is at most this old (T-51; was 24h of created_at). */
 export const POSTING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** T-158: a row verified `live` stays in the lane this long (most NL roles stay open 4-8 weeks); any other liveness keeps the 7 days. */
+export const LIVE_POSTING_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** Posting age anchor: the employer's date when known, else when we first saw it. */
 export function postingAnchor(row: Pick<LaneCandidateRow, "posted_at" | "created_at">): Date | null {
   return row.posted_at ?? row.created_at;
@@ -171,14 +174,15 @@ export function postingAnchor(row: Pick<LaneCandidateRow, "posted_at" | "created
 
 /**
  * Should this row be opened and routed now? Every gate is a recorded pass (a row with no `gate_json` is
- * legacy: its statuses were never stored, so it is not a yes), posted in the last 7 days, not applied or
+ * legacy: its statuses were never stored, so it is not a yes), posted in the last 7 days (30 when liveness is live, T-158), not applied or
  * skipped, not known expired, with no lane yet, and not claimed in the last 24h. Not gated on brief_section.
  */
 export function isShadowCandidate(row: LaneCandidateRow, now: Date, reopenHeld = false, reopenBotChecks: BotCheckReopen | false = false): boolean {
   const { gates, legacy } = parseGates({ gate_json: row.gate_json });
   if (legacy || gates.length === 0 || gates.some((g) => g.status !== "pass")) return false;
   const anchor = postingAnchor(row);
-  if (!anchor || now.getTime() - anchor.getTime() > POSTING_WINDOW_MS) return false;
+  const window = row.liveness === "live" ? LIVE_POSTING_WINDOW_MS : POSTING_WINDOW_MS;
+  if (!anchor || now.getTime() - anchor.getTime() > window) return false;
   // T-87: an auto row held for the resolved-send flag is re-opened once that flag is on; any other laned row never is.
   const heldAuto = reopenHeld && row.apply_lane === "auto" && (row.apply_lane_reason ?? "").endsWith(`; ${HELD_RESOLVED_MARK}`);
   const recheck = !!reopenBotChecks && isRecheckableBotCheck(row, now, reopenBotChecks);
