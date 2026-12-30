@@ -8,7 +8,8 @@
 import type { JobApplication } from "../db/schema.js";
 import type { JobsChatButton } from "../infra/telegram-send.js";
 import { parseAts } from "../tools/jobhunt/ats-record.js";
-import { esc, link, truncateAtWord } from "../tools/jobhunt/telegram-format.js";
+import { esc, link, sanitizeTelegramUrl, truncateAtWord } from "../tools/jobhunt/telegram-format.js";
+import { JOB_CALLBACK_PREFIX, jobCallbackData } from "../tools/jobhunt/job-ref.js";
 import { roleButtons } from "./apply-evening-format.js";
 import { readyMarket } from "./ready-jobs-pick.js";
 
@@ -53,31 +54,62 @@ function howToApply({ row, answerUrl }: ReadyPack): string {
   return reason ? `The form: ${esc(truncateAtWord(reason, MAX_REASON_CHARS))}` : "";
 }
 
-/** `filesSent` false: the CV and letter did not arrive, and the card has to say so. */
-export function readyCard(n: number, total: number, pack: ReadyPack, filesSent: boolean): { text: string; keyboard: JobsChatButton[][] } {
+/** What the role is, why it fits, how its form behaves and the letter: the body both cards share. */
+function cardBody(pack: ReadyPack, posted: string, filesNote: string): string[] {
   const { row, letter } = pack;
   const market = readyMarket(row);
   const ats = parseAts(row.ats_json);
   const overlap = ats?.finalOverlapRatio ?? ats?.initialOverlapRatio;
-  const facts = [
-    PLACE[market],
-    market === "netherlands" ? (SPONSOR[row.sponsor_verdict] ?? "sponsor licence not confirmed") : "",
-    row.posted_at ? `posted ${row.posted_at.toISOString().slice(0, 10)}` : "",
-  ].filter(Boolean);
-  const text = [
-    `<b>${n} of ${total}: ${esc(row.company)}</b>`,
+  const facts = [PLACE[market], market === "netherlands" ? (SPONSOR[row.sponsor_verdict] ?? "sponsor licence not confirmed") : "", posted].filter(Boolean);
+  return [
     link(row.title, row.url),
     facts.join(" · "),
     "",
     ats?.matchedSkills.length ? `Why it fits: ${esc(ats.matchedSkills.join(", "))}${overlap === undefined ? "" : ` (CV match ${Math.round(overlap * 100)}%)`}` : "",
     ats?.missingSkills.length ? `Not in your CV: ${esc(ats.missingSkills.join(", "))}` : "",
     howToApply(pack),
-    filesSent ? "" : "⚠ The CV and letter files could not be sent. Send /ready to get this job again.",
+    filesNote,
     letter.ok ? `\nCover letter:\n<blockquote expandable>${esc(truncateAtWord(letter.text, MAX_LETTER_CHARS))}</blockquote>` : `⚠ No cover letter: ${esc(truncateAtWord(letter.reason, MAX_REASON_CHARS))}`,
-  ].filter((line, i) => line !== "" || i === 3).join("\n");
+  ].filter((line, i) => line !== "" || i === 2);
+}
+
+/** `filesSent` false: the CV and letter did not arrive, and the card has to say so. */
+export function readyCard(n: number, total: number, pack: ReadyPack, filesSent: boolean): { text: string; keyboard: JobsChatButton[][] } {
+  const { row } = pack;
+  const posted = row.posted_at ? `posted ${row.posted_at.toISOString().slice(0, 10)}` : "";
+  const filesNote = filesSent ? "" : "⚠ The CV and letter files could not be sent. Send /ready to get this job again.";
+  const text = [`<b>${n} of ${total}: ${esc(row.company)}</b>`, ...cardBody(pack, posted, filesNote)].join("\n");
   const keyboard = roleButtons(n, {
     id: row.id, company: row.company, title: row.title, url: row.url ?? null, answerUrl: pack.answerUrl,
     lane: row.apply_lane === "hand_off" ? "hand_off" : "needs_you", reason: row.apply_lane_reason ?? "",
   });
   return { text, keyboard };
+}
+
+const age = (from: Date, now: Date): string => {
+  const min = Math.max(0, Math.round((now.getTime() - from.getTime()) / 60_000));
+  return min < 90 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
+};
+
+/** One main button on its own row: the page that sends it, or the form itself when only a person can pass its bot check. */
+function freshButtons({ row, answerUrl }: ReadyPack): JobsChatButton[][] {
+  const prepare = `${JOB_CALLBACK_PREFIX}f:${row.id}`;
+  const posting = sanitizeTelegramUrl(row.url);
+  const open: JobsChatButton[] = posting ? [{ text: "🔗 Open the form", url: posting }] : [];
+  const copy: JobsChatButton = answerUrl ? { text: "📋 Copy answers", url: `${answerUrl.replace(/\/+$/, "")}/handoff` } : { text: "📋 Copy answers", callback_data: prepare };
+  const page: JobsChatButton = answerUrl ? { text: row.apply_lane === "auto" ? "🚀 Review and send" : "✍ Answer and send", url: answerUrl } : { text: "🚀 Prepare", callback_data: prepare };
+  const [main, second] = row.apply_lane === "hand_off" ? [open, [copy]] : [[page], open];
+  return [main, second, [
+    { text: "✅ Applied", callback_data: jobCallbackData("applied", row.id) },
+    { text: "⏭ Skip", callback_data: jobCallbackData("skipped", row.id) },
+  ]].filter((buttons) => buttons.length > 0);
+}
+
+/** A job sent right after the sweep that caught it (T-155). */
+export function freshCard(pack: ReadyPack, now: Date, filesSent: boolean): { text: string; keyboard: JobsChatButton[][] } {
+  const { row } = pack;
+  const posted = [row.posted_at ? `posted ${age(row.posted_at, now)}` : "", row.created_at ? `caught ${age(row.created_at, now)}` : ""].filter(Boolean).join(", ");
+  const filesNote = filesSent ? "" : "⚠ The CV and letter files could not be sent.";
+  const text = [`<b>New: ${esc(row.company)}</b>`, ...cardBody(pack, posted, filesNote), "Sent it yourself? Tap Applied, so it is not sent twice."].join("\n");
+  return { text, keyboard: freshButtons(pack) };
 }

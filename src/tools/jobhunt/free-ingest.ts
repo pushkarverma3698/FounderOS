@@ -78,7 +78,7 @@ import {
 } from "./free-ats-source.js";
 import { appendSkippedDead } from "./board-health.js";
 import { recordOffTrackCheck } from "./off-track-record.js";
-import { resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
+import { placeWithEmployer } from "./employer-posting-date.js";
 import { getAdapter } from "./adapters/index.js";
 import { screenBatch, type IngestLine } from "./ingest-batch.js";
 import { recordQueryCost } from "./ingest-ledger.js";
@@ -240,11 +240,10 @@ export async function runFreeIngest(
   // the detail payload we then fetched said "France".
   const marketed = applyDeferredMarket(deferred.kept, profile);
   // Arbeitnow rows are stored with the employer's form, not Arbeitnow's page (see aggregator-apply-url).
-  // Only here, after every filter: a handful of requests a sweep, not one per listing.
-  const placed = {
-    ...marketed,
-    kept: await mapWithConcurrencyLimit(marketed.kept, 2, async (c) => ({ ...c, url: await resolveEmployerApplyUrl(c.url) })),
-  };
+  // Only here, after every filter: a handful of requests a sweep, not one per listing. The employer's
+  // posting date comes with it, so a re-listed old role is dropped here (T-154).
+  const employer = await placeWithEmployer(marketed.kept, now, opts.maxAgeHours, profile);
+  const placed = { ...marketed, kept: employer.kept };
 
   const postings: RawPosting[] = [];
   // The dropped CANDIDATES, not a counter. A count cannot say which platform
@@ -280,6 +279,7 @@ export async function runFreeIngest(
       `${deferred.stale} postings older than ${describeAgeWindow(opts.maxAgeHours)} — not screened (date resolved after fetch)`,
     );
   }
+  if (employer.stale > 0) notes.push(`${employer.stale} aggregator listings were old roles re-listed as new — not screened`);
   if (deferred.undated > 0) {
     notes.push(`${deferred.undated} postings had no publication date even after fetch — skipped`);
   }
@@ -309,7 +309,7 @@ export async function runFreeIngest(
     // platforms resolve undated/stale before hydration, dateOnlyInDetail
     // platforms resolve it after. See applyDeferredFreshness.
     undated: filtered.counts.undated + deferred.undated,
-    stale: filtered.counts.stale + deferred.stale,
+    stale: filtered.counts.stale + deferred.stale + employer.stale,
     offTrack: filtered.counts.offTrack,
     // Both stages, one total — same rule as undated/stale above. A second
     // bucket for "dropped for the same reason, just later" is the ambiguity
