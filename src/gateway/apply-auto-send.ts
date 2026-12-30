@@ -14,11 +14,13 @@
 
 import type { InlineKeyboard } from "grammy";
 import { getApplicationById } from "../db/apply-queries.js";
+import { recordLane } from "../db/job-apply-lane-queries.js";
 import { recordAutoSendResult, reserveAutoSend } from "../db/job-auto-send-queries.js";
 import type { JobApplication } from "../db/schema.js";
 import { childLogger } from "../infra/logger.js";
 import { jobsChatId, sendMessageTo, sendPhoto } from "../infra/telegram-send.js";
 import { letterIsRequired } from "../tools/jobhunt/auto-send-rules.js";
+import { hasPostClickChallenge, POST_CLICK_CHALLENGE_REASON } from "../tools/jobhunt/held-submit.js";
 import { LOCK_BUSY_SKIP_DETAIL } from "../tools/jobhunt/shadow-apply-report.js";
 import type { FormPlanSummary } from "../tools/jobhunt/form-filled.js";
 import { getProfile } from "../tools/jobhunt/profile-config.js";
@@ -41,6 +43,8 @@ export interface AutoSendDeps {
   readonly reserve: (row: { id: string; company: string; title: string; url?: string | null }, profileId: string) => Promise<boolean>;
   readonly submit: typeof runSubmit;
   readonly record: (rowId: string, profileId: string, result: string, detail: string) => Promise<void>;
+  /** Re-lane a row whose Submit hit a post-click bot-check challenge (T-153). */
+  readonly reLane?: (rowId: string, lane: string, reason: string, now: Date) => Promise<void>;
   readonly text: (chatId: string, html: string, keyboard?: InlineKeyboard) => Promise<void>;
   readonly photo: (chatId: string, png: Buffer, caption: string, filename: string) => Promise<void>;
 }
@@ -56,6 +60,7 @@ export function realAutoSendDeps(): AutoSendDeps {
     reserve: reserveAutoSend,
     submit: runSubmit,
     record: recordAutoSendResult,
+    reLane: recordLane,
     text: (chatId, html, keyboard) => sendMessageTo(chatId, html, { parse_mode: "HTML", ...(keyboard ? { reply_markup: keyboard } : {}) }),
     photo: (chatId, png, caption, filename) => sendPhoto(png, { chatId, caption, filename }),
   };
@@ -112,6 +117,16 @@ export async function runAutoSend(
     }
     const detail = detailOf(result);
     await deps.record(row.id, profileId, result.kind, detail);
+    if (result.kind === "unconfirmed" && hasPostClickChallenge(detail)) {
+      try {
+        await deps.reLane?.(row.id, "hand_off", POST_CLICK_CHALLENGE_REASON, new Date());
+      } catch (err) {
+        // allow-failopen: result is already recorded in action_log; shadow-apply also re-lanes on return.
+        log.error({ rowId: row.id, err: (err as Error).message }, "Auto-send post-click challenge re-lane failed");
+      }
+      await deps.text(chatId, `🤖 <b>Auto-send hit a bot check</b> for ${safeHtml(full.company)}, ${safeHtml(full.title)}: moved to hand-off with your prepared answers. Not retried; submit it yourself from the job link.`);
+      return { kind: "sent", result: result.kind, detail };
+    }
     if (result.kind === "failed") {
       await deps.text(chatId, `🤖 <b>Auto-send failed</b> for ${safeHtml(full.company)}, ${safeHtml(full.title)}: ${safeHtml(detail)}. Nothing was sent; moved to hand-off for you to apply by hand.`);
       return { kind: "sent", result: result.kind, detail };

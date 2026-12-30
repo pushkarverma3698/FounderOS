@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { answerSourceOf, isTrustedAnswer } from "../../../src/tools/jobhunt/answer-source.js";
 import {
-  autoSendEnvOn, canAutoSend, dailyCapFrom, letterIsRequired, type AutoSendHistory, type AutoSendLimits, type AutoSendVerdict,
+  autoSendEnvOn, canAutoSend, challengedHostCount, countChallengedHosts, dailyCapFrom, letterIsRequired,
+  POST_CLICK_CHALLENGE_HOST_THRESHOLD, POST_CLICK_CHALLENGE_WINDOW_DAYS, urlHost,
+  type AutoSendHistory, type AutoSendLimits, type AutoSendVerdict,
 } from "../../../src/tools/jobhunt/auto-send-rules.js";
 import type { FilledAnswer, FormPlanSummary, UnansweredQuestion } from "../../../src/tools/jobhunt/form-filled.js";
 
@@ -179,5 +181,49 @@ describe("canAutoSend: same employer posting, different company spelling (T-85)"
   });
   it("the company cooldown still applies", () => {
     expect(canAutoSend(r, verdict(), limits(), history({ recent: prior({ url: "https://x.example/1" }) }))).toMatchObject({ ok: false, reason: expect.stringContaining("30 days") });
+  });
+});
+
+describe("T-153: post-click challenge host circuit breaker", () => {
+  const challenge = "Clicked submit; no confirmation. A bot check challenge appeared after the click, so it most likely was not sent.";
+
+  it("extracts lowercased http(s) hostname without trailing dot", () => {
+    expect(urlHost("https://JOBS.Lever.co./acme/1?x=1")).toBe("jobs.lever.co");
+    expect(urlHost("http://foo.recruitee.com/o/bar")).toBe("foo.recruitee.com");
+    expect(urlHost("javascript:alert(1)")).toBeNull();
+    expect(urlHost("")).toBeNull();
+    expect(urlHost(undefined)).toBeNull();
+  });
+
+  it("counts only post-click challenges inside the 7-day window per host", () => {
+    const counts = countChallengedHosts(
+      [
+        { url: "https://jobs.lever.co/a/1", detail: challenge, at: new Date(NOW.getTime() - DAY) },
+        { url: "https://JOBS.LEVER.CO/b/2", detail: challenge, at: new Date(NOW.getTime() - 6 * DAY) },
+        { url: "https://jobs.lever.co/c/3", detail: challenge, at: new Date(NOW.getTime() - 8 * DAY) },
+        { url: "https://acme.recruitee.com/o/1", detail: challenge, at: new Date(NOW.getTime() - DAY) },
+        { url: "https://acme.recruitee.com/o/2", detail: "no confirmation banner", at: new Date(NOW.getTime() - DAY) },
+        { url: null, detail: challenge, at: new Date(NOW.getTime() - DAY) },
+      ],
+      NOW,
+    );
+    expect(POST_CLICK_CHALLENGE_HOST_THRESHOLD).toBe(2);
+    expect(POST_CLICK_CHALLENGE_WINDOW_DAYS).toBe(7);
+    expect(counts).toEqual({ "jobs.lever.co": 2, "acme.recruitee.com": 1 });
+  });
+
+  it("allows a host with 1 post-click challenge and refuses a host with 2+", () => {
+    const h = history({ challengedHosts: { "jobs.lever.co": 2, "acme.recruitee.com": 1 } });
+    expect(challengedHostCount("https://jobs.lever.co/new/1", h)).toEqual({ host: "jobs.lever.co", count: 2 });
+    expect(challengedHostCount("https://acme.recruitee.com/o/new", h)).toBeNull();
+    expect(canAutoSend({ company: "New Co", url: "https://acme.recruitee.com/o/new" }, verdict(), limits(), h)).toEqual({ ok: true });
+    expect(canAutoSend({ company: "New Co", url: "https://jobs.lever.co/new/1" }, verdict(), limits(), h)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("jobs.lever.co"),
+    });
+    expect(canAutoSend({ company: "New Co", url: "https://jobs.lever.co/new/1" }, verdict(), limits(), h)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("Bot check appeared after Submit"),
+    });
   });
 });
