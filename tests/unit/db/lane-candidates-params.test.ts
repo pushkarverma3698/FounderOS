@@ -13,12 +13,17 @@ import { describe, it, expect, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
-const captured: { where?: SQL; orderBy?: SQL[] } = {};
+const captured: { where?: SQL; orderBy?: SQL[]; set?: Record<string, unknown> } = {};
 
 vi.mock("../../../src/db/client.js", () => {
   const chain = {
     select: () => chain,
     from: () => chain,
+    update: () => chain,
+    set: (v: Record<string, unknown>) => {
+      captured.set = v;
+      return chain;
+    },
     where: (w: SQL) => {
       captured.where = w;
       return chain;
@@ -27,12 +32,13 @@ vi.mock("../../../src/db/client.js", () => {
       captured.orderBy = cols;
       return chain;
     },
+    returning: async () => [{ id: "row-1" }],
     limit: async () => [],
   };
   return { getDb: () => chain };
 });
 
-const { listLaneCandidates, listUntailoredLaneRows } = await import("../../../src/db/job-apply-lane-queries.js");
+const { listLaneCandidates, listUntailoredLaneRows, clearStaleTailorNotes } = await import("../../../src/db/job-apply-lane-queries.js");
 
 describe("listLaneCandidates bound parameters", () => {
   it("binds every cutoff as a string or column-typed value, never a raw Date", async () => {
@@ -61,5 +67,22 @@ describe("listUntailoredLaneRows (T-128)", () => {
     expect(captured.orderBy).toHaveLength(2);
     const firstOrderSql = new PgDialect().sqlToQuery(captured.orderBy![0]!).sql;
     expect(firstOrderSql).toMatch(/case when .*ats_json.* is null then 0 else 1 end/i);
+  });
+});
+
+describe("clearStaleTailorNotes (T-128)", () => {
+  it("clears only stale chain-down notes on rows whose CV was actually tailored, without touching updated_at", async () => {
+    const count = await clearStaleTailorNotes();
+    expect(count).toBe(1);
+    expect(captured.set).toEqual({ tailor_note: null });
+    expect(captured.where).toBeDefined();
+    const { sql, params } = new PgDialect().sqlToQuery(captured.where as SQL);
+    expect(params.some((p) => p instanceof Date)).toBe(false);
+    expect(sql).toContain("tailor_status");
+    expect(sql).toContain("tailor_note");
+    expect(sql).toContain("ats_json");
+    expect(params).toContain("tailored");
+    expect(params).toContain("LLM invocation failed%");
+    expect(params).toContain('%"tailored":true%');
   });
 });
