@@ -239,9 +239,12 @@ describe("dead board pruning", () => {
   });
 
   it("does not count a 429 or a 5xx: rate-limited and broken hosts are not dead boards", async () => {
-    answers({ limited: () => errorResponse(429), down: () => errorResponse(503) });
+    // The 429 board is a Lever board: a Greenhouse 429 now pauses the platform and defers (T-157), it never fails a board.
+    answers({ down: () => errorResponse(503) });
+    const greenhouseAnswer = mockFetch.getMockImplementation() as (url: string) => Promise<unknown>;
+    mockFetch.mockImplementation(async (url: string) => (url.includes("lever.co") ? errorResponse(429) : greenhouseAnswer(url)));
 
-    const sweep = await sweepBoards([board("good"), board("limited"), board("down")], deps());
+    const sweep = await sweepBoards([board("good"), board("limited", { ats: "lever" }), board("down")], deps());
 
     expect(sweep.failures.map((f) => f.split(": ")[1]).sort()).toEqual(["HTTP 429", "HTTP 503"]);
     // Neither failure left a mark, so neither can ever add up to a skip.
