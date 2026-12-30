@@ -14,7 +14,7 @@
  * sweep tick cannot stall. Workday and other unsupported hosts are routed from the URL alone, with no browser.
  */
 
-import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordRowUrl, recordAggregatorDropped } from "../../db/job-apply-lane-queries.js";
+import { listLaneCandidates, claimLaneRow, releaseLaneRow, recordLane, recordAggregatorDropped } from "../../db/job-apply-lane-queries.js";
 import type { JobApplication } from "../../db/schema.js";
 import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
@@ -29,6 +29,7 @@ import { atsGate, type AtsRecord } from "./ats-record.js";
 import { realTailorDeps, tailorForRow, tailorPerRunCap, type TailorBudget } from "./ats-tailor.js";
 import { classifyFormUrl } from "./form-platform.js";
 import { resolveAggregatorRow } from "./aggregator-resolve.js";
+import { storeEmployerUrl } from "./employer-posting-date.js";
 import { rescreenForProfile } from "./location-rescreen.js";
 import { hasNoEmployerLink, isAdzunaUrl, isArbeitnowUrl, isJobicyUrl, resolveEmployerApplyUrl } from "./aggregator-apply-url.js";
 import { prepareApplicationForm } from "./form-runner.js";
@@ -114,7 +115,7 @@ export function realShadowDeps(): ShadowDeps {
     prepare: prepareApplicationForm,
     resolveUrl: (url) => resolveEmployerApplyUrl(url),
     resolveRow: (row) => resolveAggregatorRow(row),
-    setUrl: recordRowUrl,
+    setUrl: storeEmployerUrl,
     recordDropped: recordAggregatorDropped,
     rescreenLocation: rescreenForProfile,
     tailorRow: async (row, profile, budget) => {
