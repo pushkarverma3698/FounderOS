@@ -7,7 +7,7 @@ import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
 import { applyQueueFreshnessSql } from "./job-queries.js";
-import { HELD_RESOLVED_MARK, POSTING_WINDOW_MS, RECHECKED_MARK, type BotCheckReopen } from "../tools/jobhunt/apply-lane.js";
+import { HELD_RESOLVED_MARK, LIVE_POSTING_WINDOW_MS, POSTING_WINDOW_MS, RECHECKED_MARK, type BotCheckReopen } from "../tools/jobhunt/apply-lane.js";
 import { MAC_ROW_WINDOW_MS } from "../tools/jobhunt/mac-worker-rules.js";
 import { CHAIN_DOWN_TAILOR_NOTE_PREFIX, CHAIN_DOWN_TAILOR_PREFIX } from "../tools/jobhunt/ats-record.js";
 import { jobApplications, type JobApplication } from "./schema.js";
@@ -17,12 +17,21 @@ const WINDOW_MS = 24 * 60 * 60 * 1000;
 const CHAIN_DOWN_RETRY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const CANDIDATE_LIMIT = 200;
 
+/** T-158: posted within 7 days, or within 30 when the row is verified live. Cutoffs are bound as ISO strings (never a raw Date). */
+function laneFreshnessSql(now: Date) {
+  const liveCutoff = new Date(now.getTime() - LIVE_POSTING_WINDOW_MS);
+  const cutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
+  return or(
+    applyQueueFreshnessSql(cutoff),
+    and(eq(jobApplications.liveness, "live"), applyQueueFreshnessSql(liveCutoff)),
+  );
+}
+
 /**
- * Coarse SQL cut of the shadow-apply pool: posted within 7 days (T-51), no lane yet, best fit first then oldest. It drops rows with a flag or reject gate here, so rows
+ * Coarse SQL cut of the shadow-apply pool: posted within 7 days (30 if live, T-51/T-158), no lane yet, best fit first then oldest. It drops rows with a flag or reject gate here, so rows
  * that can never be routed do not fill the limit and starve the ones that can. `isShadowCandidate` is the exact rule applied on top. */
 export async function listLaneCandidates(profileId: string, now: Date, includeHeld = false, botChecks: BotCheckReopen | false = false): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
-  const postedCutoff = new Date(now.getTime() - POSTING_WINDOW_MS);
   // T-103: a pre-flag bot-check hand_off row is re-opened once; never one the Mac/Claude lane touched (result, attempt or live lease).
   const botCheckReopen = and(
     eq(jobApplications.apply_lane, "hand_off"),
@@ -45,7 +54,7 @@ export async function listLaneCandidates(profileId: string, now: Date, includeHe
       and(
         eq(jobApplications.profile_id, profileId),
         // Binds the cutoff as an ISO string: postgres.js throws on a raw Date in `sql` (T-66; same as 44c2fd7d).
-        applyQueueFreshnessSql(postedCutoff),
+        laneFreshnessSql(now),
         // T-87: with the resolved-send flag on, auto rows held for it are candidates again; nothing else that has a lane is.
         reopen.length > 0 ? or(isNull(jobApplications.apply_lane), ...reopen) : isNull(jobApplications.apply_lane),
         isNotNull(jobApplications.gate_json),
