@@ -38,7 +38,7 @@ import {
   removeSentences,
   type FactViolation,
 } from "./cover-letter-facts.js";
-import { findSlop } from "./slop-rules.js";
+import { findSlop, replaceEmDashes } from "./slop-rules.js";
 
 const log = childLogger({ module: "tool:cover_letter" });
 
@@ -200,6 +200,15 @@ function neutraliseSalutation(letter: string): string {
   );
 }
 
+/**
+ * Normalise a model draft in code before any voice check runs: strip markdown
+ * fences, replace guessed salutations, and swap em dashes for ", " so an em
+ * dash alone never burns a revision or drops a letter.
+ */
+function tidyLetter(raw: string): string {
+  return replaceEmDashes(neutraliseSalutation(unfence(raw)));
+}
+
 function failure(kind: NonNullable<CoverLetterResult["kind"]>, error: string, violations?: readonly string[]): CoverLetterResult {
   return { success: false, kind, error, ...(violations ? { violations } : {}) };
 }
@@ -207,11 +216,11 @@ function failure(kind: NonNullable<CoverLetterResult["kind"]>, error: string, vi
 /** One call, and one retry if what came back is too short to be a letter (the "0 characters" defect). */
 async function generate(model: CoverLetterModel, messages: ChatTurn[]): Promise<{ raw: string; letter: string }> {
   let raw = textOf((await model.invoke(messages)).content);
-  let letter = neutraliseSalutation(unfence(raw));
+  let letter = tidyLetter(raw);
   if (letter.length < MIN_LETTER_CHARS) {
     log.warn({ chars: letter.length }, "Cover letter too short — retrying once");
     raw = textOf((await model.invoke(messages)).content);
-    letter = neutraliseSalutation(unfence(raw));
+    letter = tidyLetter(raw);
   }
   return { raw, letter };
 }
@@ -273,7 +282,7 @@ export async function buildCoverLetter(
         },
       ]);
       raw = textOf(revision.content);
-      letter = neutraliseSalutation(unfence(raw));
+      letter = tidyLetter(raw);
       violations = findSlop(letter, { prose: true });
     }
 
@@ -316,7 +325,7 @@ export async function buildCoverLetter(
               "\n\nOutput the corrected letter only.",
           },
         ]);
-        letter = neutraliseSalutation(unfence(textOf(again.content)));
+        letter = tidyLetter(textOf(again.content));
         const left = letter.length < MIN_LETTER_CHARS ? facts : checkLetterFacts(letter, factCtx);
         const slopLeft = findSlop(letter, { prose: true });
         if (left.length > 0 || slopLeft.length > 0) {
