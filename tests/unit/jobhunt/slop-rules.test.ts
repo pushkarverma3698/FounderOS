@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { findSlop } from "../../../src/tools/jobhunt/slop-rules.js";
+import { findSlop, replaceEmDashes } from "../../../src/tools/jobhunt/slop-rules.js";
 
 describe("findSlop — colon reveal", () => {
   it("does not flag markdown skills/label bullets", () => {
@@ -69,5 +69,44 @@ describe("findSlop — banned words", () => {
       .filter((v) => v.rule === "Banned word")
       .map((v) => v.matchedText.toLowerCase());
     expect(words).toEqual(expect.arrayContaining(["leverage", "robust", "cutting-edge"]));
+  });
+});
+
+describe("replaceEmDashes", () => {
+  it("replaces an unspaced mid-sentence em dash with a comma and space", () => {
+    expect(replaceEmDashes("corrupt persistent state—a concern that mirrors the work")).toBe(
+      "corrupt persistent state, a concern that mirrors the work",
+    );
+  });
+
+  it("collapses surrounding spaces around a spaced em dash", () => {
+    expect(replaceEmDashes("I build agent systems — and I ship them.")).toBe(
+      "I build agent systems, and I ship them.",
+    );
+  });
+
+  it("replaces paired parenthetical em dashes cleanly", () => {
+    expect(replaceEmDashes("The pipeline—built in Node—screens postings.")).toBe(
+      "The pipeline, built in Node, screens postings.",
+    );
+  });
+
+  it("collapses consecutive em dashes into one separator", () => {
+    expect(replaceEmDashes("State——verified.")).toBe("State, verified.");
+  });
+
+  it("avoids orphan commas when touching punctuation or line edges", () => {
+    expect(replaceEmDashes("Done—.")).toBe("Done.");
+    expect(replaceEmDashes("First.— Second.")).toBe("First. Second.");
+    expect(replaceEmDashes("First,— second.")).toBe("First, second.");
+    expect(replaceEmDashes("Line one\n— Line two")).toBe("Line one\nLine two");
+    expect(replaceEmDashes("Line one—\nLine two")).toBe("Line one\nLine two");
+    expect(replaceEmDashes("Note (—aside)")).toBe("Note (aside)");
+    expect(replaceEmDashes("Note (aside—)")).toBe("Note (aside)");
+  });
+
+  it("leaves text without em dashes unchanged", () => {
+    const plain = "Built a Node-based pipeline (2024–2026) with clear retries.";
+    expect(replaceEmDashes(plain)).toBe(plain);
   });
 });

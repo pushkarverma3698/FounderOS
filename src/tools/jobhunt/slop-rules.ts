@@ -69,6 +69,22 @@ const WEASEL_ATTRIBUTION = [
 /** A closing paragraph that restates a letter the reader has just read. */
 const SUMMARY_RECAP = /^\s*(?:in conclusion|ultimately|overall|in summary|to summarize|to sum up)\b/im;
 
+/**
+ * Replace em dashes in prose with ", " so an em dash alone never fails the slop
+ * gate. Surrounding horizontal whitespace is collapsed so both spaced ("a — b")
+ * and unspaced ("a—b") dashes read cleanly, and dashes touching punctuation or
+ * line edges drop cleanly instead of leaving orphan commas.
+ */
+export function replaceEmDashes(text: string): string {
+  return text
+    .replace(/(^|\n)[ \t]*—+[ \t]*/g, "$1")
+    .replace(/([([{])[ \t]*—+[ \t]*/g, "$1")
+    .replace(/[ \t]*—+[ \t]*([.,!?;:)\]}])/g, "$1")
+    .replace(/[ \t]*—+[ \t]*(\n|$)/g, "$1")
+    .replace(/([.,!?;:])[ \t]*—+[ \t]*/g, "$1 ")
+    .replace(/[ \t]*—+[ \t]*/g, ", ");
+}
+
 function findProseSlop(text: string): SlopViolation[] {
   const violations: SlopViolation[] = [];
   const lower = text.toLowerCase();
