@@ -28,7 +28,7 @@ const log = childLogger({ module: "ready-jobs" });
 /** 08:50 in appTimeZone(), before the 09:10 startups digest. */
 export const READY_CRON = "50 8 * * *";
 const KEEP_SHOWN_MS = 90 * 86_400_000;
-const shownSchema = z.record(z.object({ at: z.string().datetime(), company: z.string() }));
+const shownSchema = z.record(z.object({ at: z.string().datetime(), company: z.string(), via: z.literal("fresh").optional() }));
 
 export interface ReadyDeps {
   readonly candidate: string;
@@ -52,7 +52,15 @@ export interface ReadyOutcome {
   readonly delivered: number;
 }
 
-const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 300);
+export const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 300);
+
+/** The CV, letter and answer page for one role; null when its CV cannot be read. */
+export async function preparePack(row: JobApplication, now: Date, d: Pick<ReadyDeps, "cv" | "letter" | "answerUrl">): Promise<ReadyPack | null> {
+  const cv = await d.cv(row);
+  if (!cv) return null;
+  const letter = await d.letter(row).catch((err: unknown): ReadyLetter => ({ ok: false, reason: reasonOf(err) }));
+  return { row, cv, letter, answerUrl: d.answerUrl(row, now) };
+}
 
 async function deliver(packs: readonly ReadyPack[], start: ShownJobs, d: ReadyDeps): Promise<number> {
   await d.send(readyHeader(packs.length));
@@ -92,12 +100,7 @@ export async function runReadyJobs(d: ReadyDeps, daily: boolean): Promise<ReadyO
     if (daily && !(claimed = d.claimDay(now))) return { status: "already", delivered: 0 };
     const shown = d.readShown();
     const ranked = rankReadyJobs(await d.rows(), shown, now);
-    const packs = await fillReadyJobs(ranked, async (row): Promise<ReadyPack | null> => {
-      const cv = await d.cv(row);
-      if (!cv) return null;
-      const letter = await d.letter(row).catch((err: unknown): ReadyLetter => ({ ok: false, reason: reasonOf(err) }));
-      return { row, cv, letter, answerUrl: d.answerUrl(row, now) };
-    });
+    const packs = await fillReadyJobs(ranked, (row) => preparePack(row, now, d));
     log.info({ eligible: ranked.length, prepared: packs.length }, "Ready jobs prepared");
     if (packs.length === 0) {
       if (ranked.length > 0) throw new Error(`no tailored CV could be read for ${ranked.length} ready rows`);
@@ -193,16 +196,21 @@ export async function realReadyDeps(chat: FundedChat): Promise<ReadyDeps> {
 
 type Job = (chat: FundedChat, daily: boolean) => Promise<unknown>;
 const realJob: Job = async (chat, daily) => runReadyJobs(await realReadyDeps(chat), daily);
-let running: Promise<unknown> | null = null;
+let running: { readonly isPush: boolean; readonly done: Promise<unknown> } | null = null;
 
-/** One run at a time, shared by the cron and /ready: two at once would both pick the same 5. Null when one is running. */
-function start(chat: FundedChat, daily: boolean, job: Job): Promise<unknown> | null {
-  if (running) return null;
-  running = job(chat, daily).finally(() => {
-    running = null;
-  });
-  return running;
+/**
+ * One run at a time, shared by the cron, /ready and the after-sweep push: two at once would pick the same jobs. Null when
+ * a run he waits for is already going. The push gives way: it is skipped while one runs, and one he asks for during a
+ * push starts right after it.
+ */
+export function runExclusive(job: () => Promise<unknown>, isPush = false): Promise<unknown> | null {
+  if (running && (isPush || !running.isPush)) return null;
+  const work = running ? running.done.then(job, job) : job();
+  const mine = { isPush, done: work.finally(() => { if (running === mine) running = null; }) };
+  running = mine;
+  return mine.done;
 }
+const start = (chat: FundedChat, daily: boolean, job: Job): Promise<unknown> | null => runExclusive(() => job(chat, daily));
 
 export async function runReadyJobsCron(job: Job = realJob): Promise<void> {
   const run = start("jobs", true, job);
