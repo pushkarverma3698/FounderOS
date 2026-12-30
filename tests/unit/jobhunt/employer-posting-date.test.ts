@@ -1,6 +1,14 @@
 /** T-154: an aggregator re-lists an old role with today's date; the employer's own date must win. */
 import { describe, expect, it, vi } from "vitest";
-import { employerPostedAt, placeWithEmployer, postingKey, type EmployerDateDeps } from "../../../src/tools/jobhunt/employer-posting-date.js";
+const recordRowUrl = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("../../../src/db/job-apply-lane-queries.js", () => ({ recordRowUrl }));
+const boardRead = vi.hoisted(() => ({ result: { ok: false } as { ok: boolean; candidates?: unknown[] } }));
+vi.mock("../../../src/tools/jobhunt/free-ats-source.js", async (orig) => ({
+  ...(await orig<typeof import("../../../src/tools/jobhunt/free-ats-source.js")>()),
+  fetchBoard: async () => boardRead.result,
+}));
+
+import { employerPostedAt, placeWithEmployer, postingKey, storeEmployerUrl, type EmployerDateDeps } from "../../../src/tools/jobhunt/employer-posting-date.js";
 import type { FreeCandidate } from "../../../src/tools/jobhunt/free-ats-source.js";
 import { getProfile } from "../../../src/tools/jobhunt/profile-config.js";
 
@@ -71,5 +79,19 @@ describe("employerPostedAt", () => {
   it("a query string, a trailing slash and the form path do not make another posting", () => {
     expect(postingKey(FORM)).toBe(postingKey(`${PAGE}/`));
     expect(postingKey("https://jobs.lever.co/acme/1/apply")).toBe(postingKey("https://jobs.lever.co/acme/1?lever-source=x"));
+  });
+});
+
+describe("storeEmployerUrl (a stored row resolved later)", () => {
+  it("stores the employer's date with the link", async () => {
+    boardRead.result = { ok: true, candidates: [onBoard("2026-11-17T09:40:51Z")] };
+    await storeEmployerUrl("r1", FORM, "resolved");
+    expect(recordRowUrl).toHaveBeenLastCalledWith("r1", FORM, "resolved", new Date("2026-11-17T09:40:51Z"));
+  });
+
+  it("stores the link alone when the board cannot be read", async () => {
+    boardRead.result = { ok: false };
+    await storeEmployerUrl("r1", FORM, "resolved");
+    expect(recordRowUrl).toHaveBeenLastCalledWith("r1", FORM, "resolved", undefined);
   });
 });
