@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobApplication } from "../../../src/db/schema.js";
 import type { FormPlanSummary } from "../../../src/tools/jobhunt/form-filled.js";
+import { CHALLENGE_EVIDENCE, POST_CLICK_CHALLENGE_REASON } from "../../../src/tools/jobhunt/held-submit.js";
 import { LOCK_BUSY_SKIP_DETAIL } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 
 vi.mock("../../../src/infra/logger.js", () => ({
@@ -110,5 +111,26 @@ describe("runAutoSend", () => {
     expect(await runAutoSend(row, "p1", clean, d)).toMatchObject({ kind: "sent", result: "failed" });
     expect(texts.at(-1)).toContain("hand-off");
     expect(texts.at(-1)).toContain("the Submit button is disabled");
+  });
+  it("T-153: an unconfirmed click with a post-click challenge re-lanes the row to hand_off and never marks applied", async () => {
+    const reLane = vi.fn(async () => undefined);
+    const { d, texts } = deps({
+      reLane,
+      submit: vi.fn(async () => ({ kind: "unconfirmed" as const, row: full, detail: `Clicked submit. ${CHALLENGE_EVIDENCE}` })),
+    });
+    const out = await runAutoSend(row, "p1", clean, d);
+    expect(out).toMatchObject({ kind: "sent", result: "unconfirmed" });
+    expect(d.record).toHaveBeenCalledWith("r1", "p1", "unconfirmed", expect.stringContaining("challenge appeared after the click"));
+    expect(reLane).toHaveBeenCalledWith("r1", "hand_off", POST_CLICK_CHALLENGE_REASON, expect.any(Date));
+    expect(texts.at(-1)).toContain("hand-off");
+  });
+  it("T-153: an ordinary unconfirmed click without a post-click challenge does not call reLane", async () => {
+    const reLane = vi.fn(async () => undefined);
+    const { d } = deps({
+      reLane,
+      submit: vi.fn(async () => ({ kind: "unconfirmed" as const, row: full, detail: "no confirmation page" })),
+    });
+    await runAutoSend(row, "p1", clean, d);
+    expect(reLane).not.toHaveBeenCalled();
   });
 });

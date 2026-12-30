@@ -235,3 +235,23 @@ export async function listUntailoredLaneRows(profileId: string, now: Date, limit
     .orderBy(sql`case when ${jobApplications.ats_json} is null then 0 else 1 end`, asc(jobApplications.apply_lane_at))
     .limit(limit);
 }
+
+/**
+ * Backfill (T-128): clear stale `LLM invocation failed` notes left on rows that later succeeded tailoring.
+ * Requires `ats_json` to contain `"tailored":true` so a cover-letter-only status flip never loses its CV failure
+ * reason, and leaves `updated_at` alone so daily "tailored today" counts stay accurate.
+ */
+export async function clearStaleTailorNotes(): Promise<number> {
+  const cleared = await getDb()
+    .update(jobApplications)
+    .set({ tailor_note: null })
+    .where(
+      and(
+        eq(jobApplications.tailor_status, "tailored"),
+        like(jobApplications.tailor_note, `${CHAIN_DOWN_TAILOR_NOTE_PREFIX}%`),
+        like(jobApplications.ats_json, '%"tailored":true%'),
+      ),
+    )
+    .returning({ id: jobApplications.id });
+  return cleared.length;
+}

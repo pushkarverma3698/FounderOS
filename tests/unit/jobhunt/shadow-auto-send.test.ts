@@ -3,6 +3,7 @@ import type { ApplyProfile } from "../../../src/tools/jobhunt/apply-profile.js";
 import type { JobSearchProfile } from "../../../src/tools/jobhunt/profile-config.js";
 import type { FormPlanSummary } from "../../../src/tools/jobhunt/form-filled.js";
 import { runShadowApply, type ShadowDeps, type ShadowRow } from "../../../src/tools/jobhunt/shadow-apply.js";
+import { CHALLENGE_EVIDENCE, POST_CLICK_CHALLENGE_REASON } from "../../../src/tools/jobhunt/held-submit.js";
 import { LOCK_BUSY_SKIP_DETAIL } from "../../../src/tools/jobhunt/shadow-apply-report.js";
 
 vi.mock("../../../src/infra/logger.js", () => ({
@@ -95,6 +96,30 @@ describe("shadow pass auto-send hand-off", () => {
     expect((await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" })).routed[0]?.lane).toBe("auto");
     const u = setup([mk("b")], clean, { send: vi.fn(async () => ({ kind: "sent" as const, result: "unconfirmed" as const, detail: "no banner" })) });
     expect((await runShadowApply(u.d, { AUTO_APPLY_SEND: "on" })).routed[0]?.lane).toBe("auto");
+  });
+  it("T-153: an unconfirmed click with a post-click challenge re-lanes the row to hand_off", async () => {
+    const t = setup([mk("a")], clean, {
+      send: vi.fn(async () => ({ kind: "sent" as const, result: "unconfirmed" as const, detail: `Clicked submit. ${CHALLENGE_EVIDENCE}` })),
+    });
+    const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(out.routed[0]).toMatchObject({ lane: "hand_off", reason: POST_CLICK_CHALLENGE_REASON });
+    expect(t.record).toHaveBeenLastCalledWith("a", { lane: "hand_off", reason: POST_CLICK_CHALLENGE_REASON }, NOW);
+  });
+  it("T-153: a host with 2+ post-click challenges in 7 days lanes its next row hand_off without sending", async () => {
+    const t = setup([mk("a")], clean, {
+      history: vi.fn(async () => ({ sentToday: 0, recent: [], challengedHosts: { "jobs.lever.co": 2 } })),
+    });
+    const out = await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(t.send).not.toHaveBeenCalled();
+    expect(out.routed[0]).toMatchObject({ lane: "hand_off", reason: expect.stringContaining("jobs.lever.co") });
+    expect(t.record).toHaveBeenLastCalledWith("a", expect.objectContaining({ lane: "hand_off" }), NOW);
+  });
+  it("T-153: a host with only 1 post-click challenge in 7 days still auto-sends", async () => {
+    const t = setup([mk("a")], clean, {
+      history: vi.fn(async () => ({ sentToday: 0, recent: [], challengedHosts: { "jobs.lever.co": 1 } })),
+    });
+    await runShadowApply(t.d, { AUTO_APPLY_SEND: "on" });
+    expect(t.send).toHaveBeenCalledTimes(1);
   });
   it("T-57: the reason an auto row was not attempted is stored on the row", async () => {
     const t = setup([mk("a")], clean, { runtimeOn: vi.fn(async () => false) });

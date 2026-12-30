@@ -710,12 +710,19 @@ export async function recordTailoringResult(
   id: string,
   opts: { tailorStatus: "tailored" | "failed" | "tailoring"; tailoredCvS3Key?: string; tailoredDocxS3Key?: string; coverLetterS3Key?: string; notes?: string },
 ): Promise<JobApplication | null> {
+  // Archiving a cover letter alone must not erase a prior CV-tailoring failure reason.
+  const coverLetterOnly = Boolean(opts.coverLetterS3Key && !opts.tailoredCvS3Key && !opts.tailoredDocxS3Key);
+  const clearStaleNote = opts.tailorStatus === "tailored" && !coverLetterOnly;
   const [saved] = await getDb().update(jobApplications).set({
     tailor_status: opts.tailorStatus,
     ...(opts.tailoredCvS3Key ? { tailored_cv_s3_key: opts.tailoredCvS3Key } : {}),
     ...(opts.tailoredDocxS3Key ? { tailored_docx_s3_key: opts.tailoredDocxS3Key } : {}),
     ...(opts.coverLetterS3Key ? { cover_letter_s3_key: opts.coverLetterS3Key } : {}),
-    ...(opts.notes !== undefined ? { tailor_note: opts.notes } : {}),
+    ...(opts.notes !== undefined
+      ? { tailor_note: opts.notes }
+      : clearStaleNote
+        ? { tailor_note: null }
+        : {}),
     updated_at: new Date(),
   }).where(eq(jobApplications.id, id)).returning();
   return saved ?? null;

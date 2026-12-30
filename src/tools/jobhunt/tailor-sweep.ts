@@ -26,6 +26,7 @@ export interface TailorSweepDeps {
   readonly profiles: () => readonly JobSearchProfile[];
   readonly pending: (profileId: string, now: Date, limit: number) => Promise<readonly TailorRow[]>;
   readonly tailorRow: (row: TailorRow, profile: JobSearchProfile, budget: TailorBudget) => Promise<AtsRecord | null>;
+  readonly clearStaleNotes?: () => Promise<number>;
 }
 
 export interface TailorSweepOutcome {
@@ -41,6 +42,7 @@ export function realTailorSweepDeps(): TailorSweepDeps {
     now: () => new Date(),
     profiles: listProfiles,
     pending: async (profileId, now, limit) => (await import("../../db/job-apply-lane-queries.js")).listUntailoredLaneRows(profileId, now, limit),
+    clearStaleNotes: async () => (await import("../../db/job-apply-lane-queries.js")).clearStaleTailorNotes(),
     tailorRow: async (row, profile, budget) => {
       const { jobsChatId } = await import("../../infra/telegram-send.js");
       return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget, { retryChainDown: true });
@@ -49,6 +51,15 @@ export function realTailorSweepDeps(): TailorSweepDeps {
 }
 
 export async function runTailorSweep(deps: TailorSweepDeps = realTailorSweepDeps(), env: NodeJS.ProcessEnv = process.env): Promise<TailorSweepOutcome> {
+  if (deps.clearStaleNotes) {
+    try {
+      const cleared = await deps.clearStaleNotes();
+      if (cleared > 0) log.info({ cleared }, "Tailor sweep: cleared stale chain-down tailor notes");
+    } catch (err) {
+      // allow-failopen: clearing stale tailor_note rows is bookkeeping and must not abort tailoring.
+      log.warn({ err: (err as Error).message }, "Tailor sweep: failed to clear stale tailor notes");
+    }
+  }
   const cap = tailorPerRunCap(env);
   const budget: TailorBudget = { left: cap };
   let tried = 0;

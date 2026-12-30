@@ -63,6 +63,32 @@ describe("recordTailoringResult", () => {
     await recordTailoringResult("row-1", { tailorStatus: "tailoring" });
     expect(updates[0]).not.toHaveProperty("tailor_note");
   });
+
+  it("clears a stale tailor_note when tailoring succeeds without a note (T-128)", async () => {
+    await recordTailoringResult("row-1", { tailorStatus: "tailored" });
+    expect(updates[0]).toHaveProperty("tailor_status", "tailored");
+    expect(updates[0]).toHaveProperty("tailor_note", null);
+  });
+
+  it("keeps an explicit tailor_note when one is passed on tailored", async () => {
+    await recordTailoringResult("row-1", { tailorStatus: "tailored", notes: "kept existing CV" });
+    expect(updates[0]).toHaveProperty("tailor_note", "kept existing CV");
+  });
+
+  it("does not erase tailor_note when archiving a cover letter alone (T-128)", async () => {
+    await recordTailoringResult("row-1", { tailorStatus: "tailored", coverLetterS3Key: "ready/cover_letter.txt" });
+    expect(updates[0]).toHaveProperty("cover_letter_s3_key", "ready/cover_letter.txt");
+    expect(updates[0]).not.toHaveProperty("tailor_note");
+  });
+
+  it("clears a stale tailor_note when a tailored CV is recorded alongside a cover letter", async () => {
+    await recordTailoringResult("row-1", {
+      tailorStatus: "tailored",
+      tailoredCvS3Key: "ready/tailored_cv.pdf",
+      coverLetterS3Key: "ready/cover_letter.txt",
+    });
+    expect(updates[0]).toHaveProperty("tailor_note", null);
+  });
 });
 
 describe("recordLiveness", () => {
