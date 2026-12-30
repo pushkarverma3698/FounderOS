@@ -212,6 +212,67 @@ describe("buildCoverLetter", () => {
     expect(result.letter).not.toContain("Sarah Jenkins");
   });
 
+  it("replaces an em dash deterministically without dropping the letter or spending a revision", async () => {
+    const withEmDash = CLEAN_LETTER.replace(
+      "owning reliability on a Node and Postgres stack is the work I have been doing.",
+      "corrupt persistent state—a concern that mirrors the work I have been doing.",
+    );
+    const model = scriptedModel(withEmDash);
+    const result = await buildCoverLetter(options, model);
+
+    expect(result.success).toBe(true);
+    expect(result.letter).not.toContain("—");
+    expect(result.letter).toContain("corrupt persistent state, a concern that mirrors the work I have been doing.");
+    expect(model.calls).toHaveLength(1);
+  });
+
+  it("replaces an em dash that survives a revision before the slop re-check", async () => {
+    const first = CLEAN_LETTER.replace("built a LangGraph agent kernel", "built a robust LangGraph agent kernel");
+    const revised = CLEAN_LETTER.replace(
+      "on Node and Postgres and kept it",
+      "on Node and Postgres—and kept it",
+    );
+    const model = scriptedModel(first, revised);
+    const result = await buildCoverLetter(options, model);
+
+    expect(result.success).toBe(true);
+    expect(result.letter).not.toContain("—");
+    expect(result.letter).toContain("on Node and Postgres, and kept it");
+    expect(model.calls).toHaveLength(2);
+  });
+
+  it("still drops a letter when another slop rule survives revision alongside an em dash", async () => {
+    const both = CLEAN_LETTER.replace(
+      "built a LangGraph agent kernel on Node and Postgres and kept it",
+      "built a robust LangGraph agent kernel on Node and Postgres—and kept it",
+    );
+    const model = scriptedModel(both);
+    const result = await buildCoverLetter(options, model);
+
+    expect(result.success).toBe(false);
+    expect(result.kind).toBe("slop");
+    expect(result.error).toContain("Banned word");
+    expect(result.error).not.toContain("Em dash");
+    expect(model.calls).toHaveLength(2);
+  });
+
+  it("replaces an em dash introduced during fact-check regeneration", async () => {
+    const wrong = CLEAN_LETTER.replace(
+      "I am available from September and would like to talk.",
+      "I can start immediately and am relocating to the Netherlands. I would like to talk.",
+    );
+    const regenerated = CLEAN_LETTER.replace(
+      "on Node and Postgres and kept it",
+      "on Node and Postgres — and kept it",
+    );
+    const model = scriptedModel(wrong, regenerated);
+    const result = await buildCoverLetter({ ...options, postingCountry: "IN" }, model);
+
+    expect(result.success).toBe(true);
+    expect(result.letter).not.toContain("—");
+    expect(result.letter).toContain("on Node and Postgres, and kept it");
+  });
+
   it("surfaces a model failure as a result, not a throw", async () => {
     const model: CoverLetterModel = {
       invoke: async () => {
