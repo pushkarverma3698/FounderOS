@@ -20,7 +20,8 @@ import { childLogger } from "../../infra/logger.js";
 import { atsMinOverlap } from "../../core/config.js";
 import { invisibleAutosendOn, invisibleHcaptchaAutosendOn } from "./captcha-detect.js";
 import { HELD_RESOLVED_MARK, RECHECKED_MARK, macTouched, type BotCheckReopen, routeLane, selectShadowBatch, type LaneCandidateRow, type LaneInput, type LaneVerdict } from "./apply-lane.js";
-import { autoSendEnvOn, envDefaultOn, canAutoSend, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
+import { autoSendEnvOn, envDefaultOn, canAutoSend, challengedHostCount, challengedHostReason, dailyCapFrom, type AutoSendHistory, type AutoSendOutcomeLite } from "./auto-send-rules.js";
+import { hasPostClickChallenge, POST_CLICK_CHALLENGE_REASON } from "./held-submit.js";
 import type { FormPlanSummary } from "./form-filled.js";
 import { applyProfilePathFor, readApplyProfile, type ApplyProfile } from "./apply-profile.js";
 import { readCandidateDossier, type CandidateDossier } from "./candidate-dossier.js";
@@ -180,11 +181,18 @@ async function maybeAutoSend(
   if (macTouched(row, deps.now())) return verdict; // T-103: the Mac/Claude lane may already have sent it
   try {
     const now = deps.now();
+    const history = await auto.history(profileId, now);
+    const hostHit = challengedHostCount(row.url, history);
+    if (hostHit) {
+      const handOff: LaneVerdict = { lane: "hand_off", reason: challengedHostReason(hostHit.host, hostHit.count) };
+      await deps.record(row.id, handOff, deps.now());
+      return handOff;
+    }
     const decision = canAutoSend(
       row,
       { ...verdict, summary },
       { envOn: true, runtimeOn: await auto.runtimeOn(profileId), dailyCap: dailyCapFrom(env), now },
-      await auto.history(profileId, now),
+      history,
     );
     if (!decision.ok) {
       log.info({ rowId: row.id, reason: decision.reason }, "Auto-send not allowed for this row");
@@ -201,6 +209,11 @@ async function maybeAutoSend(
     if (out.kind === "sent" && out.result === "failed") {
       // T-57: nothing went out, so the founder finishes it by hand; the row leaves the auto lane with the reason.
       const handOff: LaneVerdict = { lane: "hand_off", reason: `${AUTO_SEND_FAILED_MARK} ${out.detail}` };
+      await deps.record(row.id, handOff, deps.now());
+      return handOff;
+    }
+    if (out.kind === "sent" && out.result === "unconfirmed" && hasPostClickChallenge(out.detail)) {
+      const handOff: LaneVerdict = { lane: "hand_off", reason: POST_CLICK_CHALLENGE_REASON };
       await deps.record(row.id, handOff, deps.now());
       return handOff;
     }

@@ -17,8 +17,9 @@ vi.mock("../../../src/infra/logger.js", () => ({
 }));
 
 const {
-  CODE_HOLD_MS, awaitSubmitOutcome, detectEmailCodePrompt, enterEmailCode, heldCodeInfo, namesHiddenBotCheck, heldRowIdsForTests, holdForEmailCode,
-  onHeldExpired, releaseHeld, setHeldClockForTests,
+  CODE_HOLD_MS, CHALLENGE_EVIDENCE, POST_CLICK_CHALLENGE_NEEDLE, POST_CLICK_CHALLENGE_REASON,
+  awaitSubmitOutcome, detectEmailCodePrompt, enterEmailCode, hasPostClickChallenge, heldCodeInfo,
+  namesHiddenBotCheck, heldRowIdsForTests, holdForEmailCode, onHeldExpired, releaseHeld, setHeldClockForTests,
 } = await import("../../../src/tools/jobhunt/held-submit.js");
 
 const PROMPT = "We sent a verification code to you@example.com. Enter the 8-character code to submit your application.";
@@ -47,7 +48,7 @@ describe("held submit", () => {
     try {
       browser = await chromium.launch({ headless: true }).catch(() => chromium.launch({ headless: true, channel: "chrome" }));
     } catch (err) {
-      if (!(err as Error).message.includes("Executable doesn't exist")) throw err;
+      if (!/Executable doesn't exist|is not found at/.test((err as Error).message)) throw err;
     }
   }, 60_000);
   afterAll(async () => {
@@ -231,5 +232,17 @@ describe("held submit", () => {
       expect(await releaseHeld("row-1")).toBe(false);
       expect(close).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("post-click challenge detection (T-153)", () => {
+  it("matches CHALLENGE_EVIDENCE and rejects hidden-only or unrelated unconfirmed evidence", () => {
+    expect(POST_CLICK_CHALLENGE_NEEDLE).toBe("challenge appeared after the click");
+    expect(POST_CLICK_CHALLENGE_REASON).toBe("Bot check appeared after Submit; submit it yourself");
+    expect(hasPostClickChallenge(`Clicked submit; no confirmation. ${CHALLENGE_EVIDENCE}`)).toBe(true);
+    expect(hasPostClickChallenge("A BOT CHECK CHALLENGE APPEARED AFTER THE CLICK")).toBe(true);
+    expect(hasPostClickChallenge("This form runs a hidden bot check (reCAPTCHA or hCaptcha)")).toBe(false);
+    expect(hasPostClickChallenge("Clicked submit; no confirmation banner")).toBe(false);
+    expect(hasPostClickChallenge(undefined)).toBe(false);
   });
 });
