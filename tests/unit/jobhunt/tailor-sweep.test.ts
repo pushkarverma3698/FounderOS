@@ -66,4 +66,20 @@ describe("runTailorSweep (T-53)", () => {
     const out = await runTailorSweep(deps, {});
     expect(out).toMatchObject({ tried: 2, tailored: 1, failed: 1 });
   });
+
+  it("clears stale chain-down notes on already-tailored rows once per sweep without aborting on failure (T-128)", async () => {
+    const clearStaleNotes = vi.fn(async () => 42);
+    const { deps } = mk([row("a")], { clearStaleNotes });
+    const out = await runTailorSweep(deps, {});
+    expect(clearStaleNotes).toHaveBeenCalledTimes(1);
+    expect(out).toMatchObject({ tried: 1, tailored: 1, failed: 0 });
+
+    const failingClear = vi.fn(async () => {
+      throw new Error("db blip");
+    });
+    const second = mk([row("b")], { clearStaleNotes: failingClear });
+    const out2 = await runTailorSweep(second.deps, {});
+    expect(failingClear).toHaveBeenCalledTimes(1);
+    expect(out2).toMatchObject({ tried: 1, tailored: 1, failed: 0 });
+  });
 });
