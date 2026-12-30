@@ -1,6 +1,6 @@
 {
-  "baseline": 8,
-  "baseline_note": "8 of 10: one or two near-miss cases must not turn the nightly sync red; a drop below 8 is a real recall regression.",
+  "baseline": 11,
+  "baseline_note": "11 of 14 (same 80% as the original 8 of 10): a near-miss case or two must not turn the nightly sync red. T-160 added 4 doc cases. They guard docs recall only; the weekly retirement pass is guarded by brain-sync.yml, which re-runs this check after it with the pre-retire score as the minimum.",
   "cases": [
     { "q": "coding pipeline", "project": "founderos", "expect": "jobs-only", "forbid": "coding-pipeline-v2" },
     { "q": "how do we promote beta to main", "project": "founderos", "expect": "chore/promote-", "forbid": "039-weekly-release-train" },
@@ -11,6 +11,10 @@
     { "q": "what stays in FounderOS after the jobs-only cut", "project": "founderos", "expect": "jobs-only" },
     { "q": "MCP client bridge", "project": "founderos", "expect": "041-mcp-client-bridge" },
     { "q": "test pyramid", "project": "founderos", "expect": "TEST-PYRAMID" },
-    { "q": "Telegram one-click apply", "project": "founderos", "expect": "telegram-one-click-apply" }
+    { "q": "Telegram one-click apply", "project": "founderos", "expect": "telegram-one-click-apply" },
+    { "q": "why do we use Drizzle", "project": "founderos", "expect": "002-why-drizzle" },
+    { "q": "daily budget guard", "project": "founderos", "expect": "035-daily-budget-guard" },
+    { "q": "account registry", "project": "founderos", "expect": "036-account-registry" },
+    { "q": "Apify research engine", "project": "founderos", "expect": "037-apify-research-engine" }
   ]
 }
