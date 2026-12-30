@@ -288,7 +288,7 @@ export interface BoardSweep {
  * quiet", which are the two readings this pipeline has historically confused.
  *
  * `health` is the persisted dead-board record (board-health.ts), OPT-IN: only the cron passes
- * it, so a script or a one-off run polls everything and touches nothing. A skipped board is
+ * it, so a script or a one-off run skips no dead board and touches nothing. Workable's budget binds every run (T-124). A skipped board is
  * counted in `skippedDead`, never dropped silently (rule 1 above).
  */
 export async function sweepBoards(
@@ -332,7 +332,7 @@ export async function sweepBoards(
   finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-80: Workday 429s ~95% of VPS requests at any pace, so no tenant backoff
   requeueWorkdayBoards(deferredResults.filter((r) => r.board.ats === "workday").map((r) => r.board.token)); // boards the 429 kept from asking lead the next sweep
   const platformHealth = buildPlatformHealth(boards, plan.skipped, results, [...deferredResults, ...workable.deferred.map((board) => ({ board }))],
-    { workable: noteWorkableAnswers(fetchedKeys(results, "workable"), plan.poll) });
+    { workable: noteWorkableAnswers(results, plan.poll) });
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
 

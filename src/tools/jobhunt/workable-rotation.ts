@@ -16,17 +16,20 @@ import type { FreeAts } from "./free-boards.js";
 export const WORKABLE_BOARDS_PER_SWEEP = 160;
 /** Slots kept for boards outside the Netherlands, so they still rotate if the Dutch list grows. */
 const OTHER_MARKET_SLOTS = 40;
-/** A full turn takes about 3.5 hours; before that the 24-hour count says nothing yet. */
-const FULL_TURN_MS = 4 * 60 * 60_000;
+/** A full turn takes 3.5 hours today and 4.5 with the Dutch list at its cap; before that the 24-hour count is too low. */
+const FULL_TURN_MS = 6 * 60 * 60_000;
 const SWEEP_SLOT_MS = 30 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
 /** When each board last answered. In memory: after a restart the start point moves with the clock instead. */
 const answeredAt = new Map<string, number>();
+/** When each board last used its turn: an answer or a real error (5xx, 404), never a 429. */
+const turnAt = new Map<string, number>();
 let trackingSince: number | undefined;
 
 export function resetWorkableRotation(): void {
   answeredAt.clear();
+  turnAt.clear();
   trackingSince = undefined;
 }
 
@@ -45,7 +48,7 @@ export function pickWorkableBoards<T extends { readonly ats: FreeAts; readonly t
   if (workable.length <= WORKABLE_BOARDS_PER_SWEEP) return { poll: [...boards], deferred: [] };
   const start = (Math.floor(t / SWEEP_SLOT_MS) * WORKABLE_BOARDS_PER_SWEEP) % workable.length;
   const queue = [...workable.slice(start), ...workable.slice(0, start)].sort(
-    (a, b) => (answeredAt.get(a.token) ?? 0) - (answeredAt.get(b.token) ?? 0),
+    (a, b) => (turnAt.get(a.token) ?? 0) - (turnAt.get(b.token) ?? 0),
   );
   const dutch = queue.filter((b) => b.markets?.includes("NL"));
   const others = queue.filter((b) => !b.markets?.includes("NL"));
@@ -59,16 +62,20 @@ export function pickWorkableBoards<T extends { readonly ats: FreeAts; readonly t
 }
 
 /**
- * Records the boards that answered and returns how many of the live boards did in the last 24 hours.
+ * Records what each asked board did (a broken one waits its turn like the rest) and returns how many of the live boards did in the last 24 hours.
  * Undefined until one full turn has passed since the start, when the count would be too low to judge.
  */
 export function noteWorkableAnswers(
-  tokens: Iterable<string>,
+  results: readonly { readonly ok: boolean; readonly status?: number; readonly board: { readonly ats: string; readonly token: string } }[],
   live: readonly { readonly ats: string; readonly token: string }[],
   t = Date.now(),
 ): number | undefined {
   trackingSince ??= t;
-  for (const token of tokens) answeredAt.set(token, t);
+  for (const { ok, status, board } of results) {
+    if (board.ats !== "workable" || (!ok && status === 429)) continue;
+    turnAt.set(board.token, t);
+    if (ok) answeredAt.set(board.token, t);
+  }
   if (t - trackingSince < FULL_TURN_MS) return undefined;
   return live.filter((b) => b.ats === "workable" && t - (answeredAt.get(b.token) ?? -Infinity) <= DAY_MS).length;
 }

@@ -20,11 +20,15 @@ it("every Workable board is read within seven sweeps, with no rate-limit failure
   }));
   const boards = Array.from({ length: 465 }, (_, i) => ({ name: `B${i}`, ats: "workable" as const, token: `b${i}`, markets: [i % 5 === 0 ? ("NL" as const) : ("UK" as const)] }));
   let failures = 0;
+  let health: unknown;
   for (let i = 0; i < 7; i++) {
     budget = 170;
     const sweep = sweepBoards(boards);
     await vi.advanceTimersByTimeAsync(SLOT);
-    failures += (await sweep).failures.length;
+    const done = await sweep;
+    failures += done.failures.length;
+    health = done.platformHealth?.find((p) => p.ats === "workable");
   }
   expect({ read: read.size, failures }).toEqual({ read: 465, failures: 0 });
+  expect(health).toMatchObject({ failed: 0, deferred: 305 });
 }, 60_000);
