@@ -14,14 +14,20 @@ import type { FreeAts } from "./free-boards.js";
 
 /** Under the ~170 answers a 30-minute slot buys, leaving room for the posting checks on the same host. */
 export const WORKABLE_BOARDS_PER_SWEEP = 160;
+/** Slots kept for boards outside the Netherlands, so they still rotate if the Dutch list grows. */
+const OTHER_MARKET_SLOTS = 40;
+/** A full turn takes about 3.5 hours; before that the 24-hour count says nothing yet. */
+const FULL_TURN_MS = 4 * 60 * 60_000;
 const SWEEP_SLOT_MS = 30 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
 /** When each board last answered. In memory: after a restart the start point moves with the clock instead. */
 const answeredAt = new Map<string, number>();
+let trackingSince: number | undefined;
 
 export function resetWorkableRotation(): void {
   answeredAt.clear();
+  trackingSince = undefined;
 }
 
 export interface WorkablePick<T> {
@@ -38,18 +44,31 @@ export function pickWorkableBoards<T extends { readonly ats: FreeAts; readonly t
   const workable = boards.filter((b) => b.ats === "workable");
   if (workable.length <= WORKABLE_BOARDS_PER_SWEEP) return { poll: [...boards], deferred: [] };
   const start = (Math.floor(t / SWEEP_SLOT_MS) * WORKABLE_BOARDS_PER_SWEEP) % workable.length;
-  const isDutch = (b: T): number => Number(b.markets?.includes("NL") ?? false);
   const queue = [...workable.slice(start), ...workable.slice(0, start)].sort(
-    (a, b) => isDutch(b) - isDutch(a) || (answeredAt.get(a.token) ?? 0) - (answeredAt.get(b.token) ?? 0),
+    (a, b) => (answeredAt.get(a.token) ?? 0) - (answeredAt.get(b.token) ?? 0),
   );
+  const dutch = queue.filter((b) => b.markets?.includes("NL"));
+  const others = queue.filter((b) => !b.markets?.includes("NL"));
+  const picked = dutch.slice(0, WORKABLE_BOARDS_PER_SWEEP - Math.min(OTHER_MARKET_SLOTS, others.length));
+  picked.push(...others.slice(0, WORKABLE_BOARDS_PER_SWEEP - picked.length));
+  const asked = new Set<T>(picked);
   return {
-    poll: [...boards.filter((b) => b.ats !== "workable"), ...queue.slice(0, WORKABLE_BOARDS_PER_SWEEP)],
-    deferred: queue.slice(WORKABLE_BOARDS_PER_SWEEP),
+    poll: [...boards.filter((b) => b.ats !== "workable"), ...picked],
+    deferred: queue.filter((b) => !asked.has(b)),
   };
 }
 
-/** Records the boards that answered and returns how many different ones did in the last 24 hours. */
-export function noteWorkableAnswers(tokens: Iterable<string>, t = Date.now()): number {
+/**
+ * Records the boards that answered and returns how many of the live boards did in the last 24 hours.
+ * Undefined until one full turn has passed since the start, when the count would be too low to judge.
+ */
+export function noteWorkableAnswers(
+  tokens: Iterable<string>,
+  live: readonly { readonly ats: string; readonly token: string }[],
+  t = Date.now(),
+): number | undefined {
+  trackingSince ??= t;
   for (const token of tokens) answeredAt.set(token, t);
-  return [...answeredAt.values()].filter((at) => t - at <= DAY_MS).length;
+  if (t - trackingSince < FULL_TURN_MS) return undefined;
+  return live.filter((b) => b.ats === "workable" && t - (answeredAt.get(b.token) ?? -Infinity) <= DAY_MS).length;
 }

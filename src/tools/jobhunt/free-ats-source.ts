@@ -191,6 +191,8 @@ export type BoardFetch =
       readonly status?: number;
       /** Set when a 200 came back that was not JSON (board-failure.ts counts it as permanent). */
       readonly kind?: "not-json";
+      /** Set when Workable asked for a longer pause than a sweep can give (T-124). */
+      readonly wait?: true;
     };
 
 /**
@@ -249,7 +251,8 @@ export async function fetchBoard(
     payloads = await fetchBoardPages(adapter, board, ask);
   } catch (err) {
     const status = err instanceof HttpStatusError ? err.status : undefined;
-    const kind = err instanceof NotJsonError ? ({ kind: "not-json" } as const) : {};
+    const long = board.ats === "workable" && err instanceof HttpStatusError && err.status === 429 && (err.retryAfterMs ?? 0) > 60_000;
+    const kind = err instanceof NotJsonError ? ({ kind: "not-json" } as const) : long ? ({ wait: true } as const) : {};
     return { ok: false, board, error: (err as Error).message, ...(status === undefined ? {} : { status }), ...kind };
   }
 
@@ -322,13 +325,14 @@ export async function sweepBoards(
   // Boards a 429 kept Workday from asking are deferred to a later sweep, not failures (#1387).
   recordRateLimited(results); const wdKeys = fetchedKeys(results, "workday"); // T-124
   const workday = { total: plan.poll.filter((b) => b.ats === "workday").length, fetched: wdKeys.length, fetchedKeys: wdKeys };
-  const deferredResults = results.filter((r) => !r.ok && r.error === WORKDAY_PAUSED_MSG);
+  const isDeferred = (r: BoardFetch): boolean => !r.ok && (r.error === WORKDAY_PAUSED_MSG || r.wait === true); // T-124
+  const deferredResults = results.filter(isDeferred);
   const deferred = deferredResults.length;
-  if (deferred > 0) results = results.filter((r) => r.ok || r.error !== WORKDAY_PAUSED_MSG);
+  if (deferred > 0) results = results.filter((r) => !isDeferred(r));
   finishWorkdaySweep([], wdKeys.map(workdayTenant)); // T-80: Workday 429s ~95% of VPS requests at any pace, so no tenant backoff
-  requeueWorkdayBoards(deferredResults.map((r) => r.board.token)); // boards the 429 kept from asking lead the next sweep
+  requeueWorkdayBoards(deferredResults.filter((r) => r.board.ats === "workday").map((r) => r.board.token)); // boards the 429 kept from asking lead the next sweep
   const platformHealth = buildPlatformHealth(boards, plan.skipped, results, [...deferredResults, ...workable.deferred.map((board) => ({ board }))],
-    { workable: noteWorkableAnswers(fetchedKeys(results, "workable")) });
+    { workable: noteWorkableAnswers(fetchedKeys(results, "workable"), plan.poll) });
 
   const recorded = health ? await recordBoardOutcomes(results, health) : undefined;
 
@@ -361,8 +365,8 @@ export async function sweepBoards(
   log.info(
     {
       boards: poll.length - deferred,
-      workdayDeferred: deferred,
-      workableDeferred: workable.deferred.length,
+      workdayDeferred: deferredResults.filter((r) => r.board.ats === "workday").length,
+      workableDeferred: workable.deferred.length + deferredResults.filter((r) => r.board.ats === "workable").length,
       failed: failures.length,
       failedBoards: describeFailedBoards(results),
       skippedDead: plan.skipped.length,
