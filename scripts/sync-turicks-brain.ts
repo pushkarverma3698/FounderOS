@@ -32,7 +32,7 @@ import { hostname } from "node:os";
 import { join, basename } from "node:path";
 import { sql } from "drizzle-orm";
 import { getDb } from "../src/db/client.js";
-import { embedText, embedTexts, chunkText } from "../src/lib/embed.js";
+import { embedText, embedTexts, chunkText, SYNC_EMBED_TIMEOUT_MS } from "../src/lib/embed.js";
 
 /** Postgres vector literal: number[] → "[1,2,3]". */
 function toVector(embedding: number[]): string {
@@ -532,7 +532,7 @@ async function syncVectorChunks(entry: DocEntry): Promise<{ chunks: number; refr
   }
   if (plan === "current") return { chunks: chunks.length, refreshed: false };
 
-  const embeddings = await embedTexts(chunks);
+  const embeddings = await embedTexts(chunks, 1, { timeoutMs: SYNC_EMBED_TIMEOUT_MS });
 
   // Remove prior chunks for this source (idempotent re-run).
   await db.execute(
@@ -596,7 +596,7 @@ async function main() {
   // Fail loud + early if Ollama can't embed: otherwise the vector search would
   // silently stay empty. One cheap probe before the loop.
   try {
-    await embedText("connectivity probe");
+    await embedText("connectivity probe", { timeoutMs: SYNC_EMBED_TIMEOUT_MS });
   } catch (err) {
     console.error(
       `❌ Ollama embeddings unavailable — aborting before any write.\n   ${(err as Error).message}\n` +

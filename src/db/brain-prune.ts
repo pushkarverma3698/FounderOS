@@ -66,13 +66,14 @@ export function findNearDuplicates(rows: readonly PruneRow[]): Supersession[] {
   return out;
 }
 
-async function markSuperseded(id: string, supersededBy: string): Promise<number> {
+/** Marks one ACTIVE ide_mcp row SUPERSEDED; `extra` is merged into its metadata (T-160 records the reason there). */
+export async function markSuperseded(id: string, supersededBy: string | null, extra: Record<string, unknown> = {}): Promise<number> {
   const res = await db
     .update(brainMemories)
     .set({
       status: "SUPERSEDED",
       updated_at: new Date(),
-      metadata: sql`coalesce(${brainMemories.metadata}, '{}'::jsonb) || ${JSON.stringify({ superseded_by: supersededBy })}::jsonb`,
+      metadata: sql`coalesce(${brainMemories.metadata}, '{}'::jsonb) || ${JSON.stringify({ ...(supersededBy ? { superseded_by: supersededBy } : {}), ...extra })}::jsonb`,
     })
     .where(and(eq(brainMemories.id, id), eq(brainMemories.source, IDE_SOURCE), eq(brainMemories.status, "ACTIVE")))
     .returning({ id: brainMemories.id });

@@ -84,3 +84,20 @@ describe("chunkText", () => {
     expect(chunks).toEqual(["A › B\n\ntext1", "A › C\n\ntext2"]);
   });
 });
+
+describe("embed timeout (T-159)", () => {
+  beforeEach(() => mockFetch.mockReset());
+
+  it("keeps the 10s query-time timeout by default and takes a longer one for the sync", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ embedding: [1] }) });
+    await embedText("q");
+    expect(spy).toHaveBeenLastCalledWith(10_000);
+    await embedText("doc", { timeoutMs: 60_000 });
+    expect(spy).toHaveBeenLastCalledWith(60_000);
+    const { embedTexts } = await import("../../../src/lib/embed.js");
+    await embedTexts(["a", "b"], 1, { timeoutMs: 60_000 });
+    expect(spy).toHaveBeenLastCalledWith(60_000);
+    spy.mockRestore();
+  });
+});

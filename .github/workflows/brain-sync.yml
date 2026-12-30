@@ -66,10 +66,25 @@ jobs:
               done
             fi
 
-            pnpm brain:sync
+            # T-159: a failed doc must not skip prune and the recall check (set -e did,
+            # for two nights). Run them all, then fail the job if the sync failed.
+            sync_rc=0
+            pnpm brain:sync || sync_rc=$?
 
             # T-73: mark near-duplicate agent-written (ide_mcp) rows SUPERSEDED (cosine > 0.97, same type, within 7 days).
             node --env-file=.env --import tsx/esm scripts/brain-prune.ts
+
+            # T-160: weekly (Sundays) retirement of stale run-status notes and notes a later same-project note replaced.
+            # recall@3 is read before and the check re-run after with that number as the minimum, so a pass that
+            # lowers recall turns the job red. `timeout` keeps a hung model from eating the 30m command budget and
+            # skipping the recall check below; a retire failure is logged, not fatal.
+            retire_day=0
+            if [ "$(date -u +%u)" = "7" ]; then retire_day=1; fi
+            if [ "$retire_day" = "1" ]; then
+              recall_before=$(node --env-file=.env --import tsx/esm scripts/brain-recall-check.ts 2>&1 | sed -n 's/.*recall@3 = \([0-9]*\)\/.*/\1/p' | tail -1)
+              echo "==> recall@3 before retire: ${recall_before:-unknown}"
+              timeout 600 node --env-file=.env --import tsx/esm scripts/brain-retire.ts || echo "brain-retire failed or timed out (exit $?)"
+            fi
 
             # The AG-029 retrieval eval (pnpm eval:retrieval) went with src/eval in the 2026-10-10 jobs-only cut.
 
@@ -82,4 +97,12 @@ jobs:
 
             # AG-066: recall check. A golden set of questions through the same searchBrain path search_memory uses; fails
             # (exit 1) when an expected doc is missing from the top 3 or a stale superseded one is in it.
-            node --env-file=.env --import tsx/esm scripts/brain-recall-check.ts
+            if [ "$retire_day" = "1" ] && [ -n "${recall_before:-}" ]; then
+              node --env-file=.env --import tsx/esm scripts/brain-recall-check.ts --min "$recall_before"
+            else
+              node --env-file=.env --import tsx/esm scripts/brain-recall-check.ts
+            fi
+
+            if [ "$sync_rc" -ne 0 ]; then
+              echo "brain:sync exited $sync_rc"; exit "$sync_rc"
+            fi
