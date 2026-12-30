@@ -66,7 +66,10 @@ jobs:
               done
             fi
 
-            pnpm brain:sync
+            # T-159: a failed doc must not skip prune and the recall check (set -e did,
+            # for two nights). Run them all, then fail the job if the sync failed.
+            sync_rc=0
+            pnpm brain:sync || sync_rc=$?
 
             # T-73: mark near-duplicate agent-written (ide_mcp) rows SUPERSEDED (cosine > 0.97, same type, within 7 days).
             node --env-file=.env --import tsx/esm scripts/brain-prune.ts
@@ -83,3 +86,7 @@ jobs:
             # AG-066: recall check. A golden set of questions through the same searchBrain path search_memory uses; fails
             # (exit 1) when an expected doc is missing from the top 3 or a stale superseded one is in it.
             node --env-file=.env --import tsx/esm scripts/brain-recall-check.ts
+
+            if [ "$sync_rc" -ne 0 ]; then
+              echo "brain:sync exited $sync_rc"; exit "$sync_rc"
+            fi

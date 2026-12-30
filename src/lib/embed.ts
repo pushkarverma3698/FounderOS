@@ -17,15 +17,21 @@ interface OllamaEmbedResponse {
   embedding?: number[];
 }
 
+/** Query-time budget. Interactive search must fail fast. */
+export const EMBED_TIMEOUT_MS = 10_000;
+/** Batch budget for the nightly docs sync: Ollama serializes requests, so a large
+ *  chunk can wait behind others past 10s (T-159: two docs timed out, run after run). */
+export const SYNC_EMBED_TIMEOUT_MS = 60_000;
+
 /** Embed a single string into a vector. Throws on failure (fail-loud). */
-export async function embedText(text: string): Promise<number[]> {
+export async function embedText(text: string, opts: { timeoutMs?: number } = {}): Promise<number[]> {
   let resp: Response;
   try {
     resp = await fetch(`${env.OLLAMA_URL}/api/embeddings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: env.EMBED_MODEL, prompt: text }),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? EMBED_TIMEOUT_MS),
     });
   } catch (err) {
     log.error({ err }, "Ollama embeddings unreachable");
@@ -160,11 +166,15 @@ function _chunkString(text: string, titlePath: string, maxChars: number, overlap
 }
 
 /** Embed many strings with bounded concurrency (avoids hammering Ollama). */
-export async function embedTexts(texts: string[], concurrency = 4): Promise<number[][]> {
+export async function embedTexts(
+  texts: string[],
+  concurrency = 4,
+  opts: { timeoutMs?: number } = {},
+): Promise<number[][]> {
   const out: number[][] = new Array<number[]>(texts.length);
   for (let i = 0; i < texts.length; i += concurrency) {
     const slice = texts.slice(i, i + concurrency);
-    const embedded = await Promise.all(slice.map((t) => embedText(t)));
+    const embedded = await Promise.all(slice.map((t) => embedText(t, opts)));
     for (let j = 0; j < embedded.length; j++) out[i + j] = embedded[j]!;
   }
   return out;
