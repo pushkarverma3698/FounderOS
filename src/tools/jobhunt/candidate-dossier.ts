@@ -18,6 +18,7 @@ import {
 import { atomicWrite } from "./atomic-write.js";
 import { buildDefaultDossierMarkdown } from "./dossier-template.js";
 import { DEFAULT_PROFILE_ID } from "./profile-config.js";
+import { employerFromTitleAnswer, parseHighestDegree, PROFILE_FIELD_RULES, storedDegree, type SemanticRule } from "./education-answer.js";
 
 export { buildDefaultDossierMarkdown };
 
@@ -177,13 +178,7 @@ const LEARN_ABOUT: readonly string[] = ["how did you learn", "where did you lear
   [`${lead} about us`, ...["this", "the", "our"].flatMap((det) => ["job", "role", "position", "company", "opening", "opportunity", "vacancy"].map((noun) => `${lead} about ${det} ${noun}`))],
 );
 
-const SEMANTIC_RULES: ReadonlyArray<{
-  readonly name: string;
-  readonly phrases: readonly string[];
-  /** Phrases that veto the rule ("current base salary" is not the salary expectation). */
-  readonly excludes?: readonly string[];
-  readonly resolve: (profile: ApplyProfile, dossier: CandidateDossier | undefined, question: string) => string | undefined;
-}> = [
+const SEMANTIC_RULES: readonly SemanticRule[] = [
   {
     name: "noticePeriod",
     phrases: NOTICE_PHRASES,
@@ -229,7 +224,10 @@ const SEMANTIC_RULES: ReadonlyArray<{
   {
     name: "currentCompany",
     phrases: ["current company", "current employer", "present employer", "huidige werkgever", "most recent employer"],
-    resolve: (p, d) => p.answers?.current_company ?? d?.facts["current company"] ?? d?.facts["current employer"],
+    // The title-employer answer ("QA Engineer at Sample Corp", question bank q27) holds the employer too.
+    resolve: (p, d) =>
+      p.answers?.current_company ?? d?.facts["current company"] ?? d?.facts["current employer"] ??
+      employerFromTitleAnswer(d?.qaPairs["current or most recent job title and employer"] ?? d?.facts["current or most recent job title and employer"]) ?? undefined,
   },
   {
     name: "currentTitle",
@@ -244,8 +242,9 @@ const SEMANTIC_RULES: ReadonlyArray<{
   {
     name: "university",
     phrases: ["university", "school", "college", "alma mater", "universiteit", "hogeschool"],
-    resolve: (p, d) => p.answers?.university ?? d?.facts["university"],
+    resolve: (p, d) => p.answers?.university ?? d?.facts["university"] ?? parseHighestDegree(storedDegree(p, d)).school,
   },
+  ...PROFILE_FIELD_RULES,
   {
     name: "city",
     phrases: ["city", "current city", "stad", "woonplaats"],
@@ -322,14 +321,17 @@ export function lookupLearnedAnswer(
   const explicit = explicitAnswerFor(question, profile, dossier);
   let rawAnswer = explicit?.value;
   let source = explicit?.source ?? "";
+  let pick: ((value: string, options: readonly string[]) => string | null) | undefined;
 
   if (!rawAnswer) {
     for (const rule of SEMANTIC_RULES) {
-      if (rule.phrases.some((p) => hasPhrase(normKey, p)) && !rule.excludes?.some((p) => hasPhrase(normKey, p))) {
+      const asked = rule.phrases.some((p) => hasPhrase(normKey, p)) || (rule.exact?.includes(normKey) ?? false);
+      if (asked && !rule.excludes?.some((p) => hasPhrase(normKey, p))) {
         const resolved = rule.resolve(profile, dossier, question);
         if (resolved && resolved.trim()) {
           rawAnswer = resolved.trim();
           source = `dossier/profile rule (${rule.name})`;
+          pick = rule.pick;
           break;
         }
       }
@@ -345,7 +347,7 @@ export function lookupLearnedAnswer(
   if (!rawAnswer) return null;
 
   if (options && options.length > 0) {
-    const chosen = matchChoiceOption(rawAnswer, options);
+    const chosen = (pick ?? matchChoiceOption)(rawAnswer, options);
     if (chosen) return { kind: "choose", value: chosen, source };
     if (!explicit && isReferralQuestion(normKey)) {
       const fallback = REFERRAL_DEFAULTS.map((d) => matchChoiceOption(d, options)).find((o) => o !== null && o !== undefined);

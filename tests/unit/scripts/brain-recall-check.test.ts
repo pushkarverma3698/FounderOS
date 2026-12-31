@@ -66,3 +66,28 @@ describe("parseCases", () => {
     expect(() => parseCases({ baseline: 1, cases: [{ q: "x", project: "founderos" }] })).toThrow();
   });
 });
+
+describe("MISS line prints the top-3 with rank and score (T-163)", () => {
+  it("lists each source with its 1-based rank and score", async () => {
+    const search = async () => ({ sources: ["docs/ROADMAP.md", "ide_mcp", "docs/x.md"], scores: [0.8123, 0.5, 0.25] });
+    const report = formatReport(await runRecall([promote], search, 3), 3);
+    expect(report).toContain("#1 docs/ROADMAP.md (0.812)");
+    expect(report).toContain("#2 ide_mcp (0.500)");
+    expect(report).toContain("#3 docs/x.md (0.250)");
+  });
+  it("still prints the rank when no score came back", async () => {
+    const search = async () => ({ sources: ["docs/ROADMAP.md"] });
+    expect(formatReport(await runRecall([promote], search, 3), 3)).toContain("#1 docs/ROADMAP.md");
+  });
+});
+
+describe("golden case: daily budget guard (T-163)", () => {
+  it("hits on the live index row of the archived ADR, not the ADR file", async () => {
+    const { readFileSync } = await import("node:fs");
+    const golden = parseCases(JSON.parse(readFileSync("governance/brain-recall-golden.json", "utf8")));
+    const c = golden.cases.find((x) => x.q === "daily budget guard") as RecallCase;
+    expect(c.expect).toBe("daily-budget-guard");
+    const row = "| 035a | [daily-budget-guard](035-daily-budget-guard.md) | Daily budget guard (universal cost control) | Archived |";
+    expect(evaluateRecall(c, ["docs/decisions/README.md"], 3, [row]).hit).toBe(true);
+  });
+});
