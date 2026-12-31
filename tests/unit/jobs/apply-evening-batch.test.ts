@@ -121,3 +121,21 @@ describe("scoreboard in the evening batch", () => {
     expect(send.mock.calls.length).toBeGreaterThan(1);
   });
 });
+
+describe("T-164 list cap", () => {
+  it("lists the first 10 of 12 open rows (best first as given) and says +2 more in the apply queue", async () => {
+    const rows = Array.from({ length: 12 }, (_, i) => row(i + 1, "p1", "hand_off"));
+    const { d, send } = deps({ p1: rows });
+    await runEveningBatch(NOW, d);
+    const text = send.mock.calls.map((c) => (c as unknown as [{ text: string }])[0].text).join("\n");
+    expect(text).toContain("12 roles waiting");
+    expect(text).toContain("Co10");
+    expect(text).not.toContain("Co11");
+    expect(text).toContain("+2 more in the apply queue");
+  });
+  it("adds no more-line when 10 or fewer", async () => {
+    const { d, send } = deps({ p1: Array.from({ length: 10 }, (_, i) => row(i + 1, "p1", "hand_off")) });
+    await runEveningBatch(NOW, d);
+    expect((send.mock.calls[0] as unknown as [{ text: string }])[0].text).not.toContain("more in the apply queue");
+  });
+});

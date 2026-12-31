@@ -40,7 +40,8 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
-          script_stop: true
+          # No script_stop: it adds an exit check after every line, and after `else` that check reads the
+          # false `if` condition and quits before the recall check (T-159). `set -e` below already stops.
           # 30m, same as vps-verify.yml. A full cold re-embed is ~10m; with the
           # content-sha skip an unchanged tree is seconds. The margin is for a
           # first run after a doc-wide edit.
@@ -81,7 +82,7 @@ jobs:
             retire_day=0
             if [ "$(date -u +%u)" = "7" ]; then retire_day=1; fi
             if [ "$retire_day" = "1" ]; then
-              recall_before=$(node --env-file=.env --import tsx/esm scripts/brain-recall-check.ts 2>&1 | sed -n 's/.*recall@3 = \([0-9]*\)\/.*/\1/p' | tail -1)
+              recall_before=$(node --env-file=.env --import tsx/esm scripts/brain-recall-check.ts 2>&1 | sed -n 's/.*recall@3 = \([0-9]*\)\/.*/\1/p' | tail -1) || true
               echo "==> recall@3 before retire: ${recall_before:-unknown}"
               timeout 600 node --env-file=.env --import tsx/esm scripts/brain-retire.ts || echo "brain-retire failed or timed out (exit $?)"
             fi

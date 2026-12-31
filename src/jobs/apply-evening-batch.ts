@@ -28,6 +28,8 @@ const log = childLogger({ module: "apply-evening-batch" });
 
 export const EVENING_CRON = "0 19 * * *";
 export const EVENING_TIME_ZONE = "Europe/Amsterdam";
+/** T-164: the per-role list stays readable on a phone; the rest wait in the apply queue. */
+export const EVENING_LIST_MAX = 10;
 
 export function eveningBatchEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return (env["APPLY_EVENING_BATCH"] ?? "").trim().toLowerCase() === "on";
@@ -140,7 +142,9 @@ async function batchFor(profile: JobSearchProfile, now: Date, d: EveningDeps): P
   }
   const { rows, noLink } = dropNoEmployerLink(await d.waiting(profile.id, now));
   if (noLink > 0) log.info({ profile: profile.id, noLink }, "Evening batch dropped rows with no employer link");
-  return [...boardMsgs, ...buildEveningMessages(first, rows.map((r) => toRole(r, d.answerUrl(r, now))), noLink)];
+  // `waiting` returns best fit first, newest first, so the cut keeps the best rows.
+  const shown = rows.slice(0, EVENING_LIST_MAX);
+  return [...boardMsgs, ...buildEveningMessages(first, shown.map((r) => toRole(r, d.answerUrl(r, now))), noLink, rows.length - shown.length)];
 }
 
 /** Send each profile's batch. Returns how many profiles got one. One profile failing never blocks the others. */
