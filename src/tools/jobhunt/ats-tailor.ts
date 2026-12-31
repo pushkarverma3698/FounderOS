@@ -180,7 +180,7 @@ export async function tailorForRow(
       throw new Error("pdf parse");
     }
     const pages = (await deps.pdfPages?.(pdf)) ?? 0;
-    const readiness = checkReadiness({ pdfText, markdown: out.tailoredMarkdown, bytes: pdf.length, pages });
+    const readiness = checkReadiness({ pdfText, markdown: out.tailoredMarkdown, bytes: pdf.length, pages, matched, dictionaryName: profile.skillsDictionaryName });
     if (readiness.problems.length > 0) log.warn({ rowId: row.id, problems: readiness.problems }, "Tailored CV is not fully ATS-ready");
     await deps.writeFile(target, pdf);
     await noteOutcome(deps, { id: row.id, company: row.company, profileId: profile.id, status: "tailored", pdf });

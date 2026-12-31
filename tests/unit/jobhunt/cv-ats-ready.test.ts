@@ -97,11 +97,11 @@ const MD = "# T P\n## SKILLS\n**Data** — PostgreSQL, Redis\n## EXPERIENCE\n###
 const PDF_TEXT = "T P t@example.com +31 612345678 linkedin.com/in/tp SKILLS Data — PostgreSQL, Redis EXPERIENCE Engineer Jan 2023 – Present EDUCATION 2016 - 2020";
 
 describe("checkReadiness", () => {
-  const run = (over: Partial<Parameters<typeof checkReadiness>[0]> = {}) => checkReadiness({ pdfText: PDF_TEXT, markdown: MD, bytes: 40_960, pages: 2, ...over });
+  const run = (over: Partial<Parameters<typeof checkReadiness>[0]> = {}) => checkReadiness({ pdfText: PDF_TEXT, markdown: MD, bytes: 40_960, pages: 2, matched: ["PostgreSQL", "Redis"], ...over });
 
   it("passes a readable CV and stores no personal data", () => {
     const r = run();
-    expect(r).toEqual({ problems: [], pages: 2, kb: 40, dateRanges: 2 });
+    expect(r).toEqual({ problems: [], pages: 2, kb: 40, dateRanges: 2, skills: 2 });
     expect(JSON.stringify(r)).not.toMatch(/example|612345678|linkedin/);
   });
 
@@ -113,6 +113,7 @@ describe("checkReadiness", () => {
     ["no employment date ranges read", { pdfText: PDF_TEXT.replace("Jan 2023 – Present", "").replace("2016 - 2020", "") }],
     ["file over 2.5 MB", { bytes: 3_000_000 }],
     ["4 pages", { pages: 4 }],
+    ["1 matched skills not readable", { matched: ["PostgreSQL", "Kubernetes"] }],
     ["spaces between letters", { pdfText: `${PDF_TEXT} S U M M A R Y` }],
     ["markup left in the text", { pdfText: `${PDF_TEXT} **bold**` }],
     ["separator out of place in a skills line", { markdown: MD.replace("— PostgreSQL, Redis", "PostgreSQL, — Redis") }],

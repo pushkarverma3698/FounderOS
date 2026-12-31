@@ -9,6 +9,7 @@
  * candidate's name, email, phone or links.
  */
 
+import { extractSkillTerms } from "./skills.js";
 import { skillsSectionLines, splitItems, splitSkillLabel } from "./cv-skill-line.js";
 
 export const MAX_ATS_BYTES = 2_500_000;
@@ -20,6 +21,8 @@ export interface CvReadiness {
   readonly kb: number;
   /** Date ranges read back from the text, one per role or degree. */
   readonly dateRanges: number;
+  /** Skills the posting asks for that were read back from the PDF text. */
+  readonly skills: number;
 }
 
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
@@ -38,6 +41,9 @@ export function checkReadiness(input: {
   readonly markdown: string;
   readonly bytes: number;
   readonly pages: number;
+  /** Skills the posting asks for and the CV states. */
+  readonly matched: readonly string[];
+  readonly dictionaryName?: string;
 }): CvReadiness {
   const { pdfText: text, markdown } = input;
   const problems: string[] = [];
@@ -57,7 +63,10 @@ export function checkReadiness(input: {
     splitItems(splitSkillLabel(line).rest).some((item) => /^\s*[—–|:]\s/.test(item)),
   );
   if (garbled) problems.push("separator out of place in a skills line");
-  return { problems, pages: input.pages, kb: Math.round(input.bytes / 1024), dateRanges };
+  const read = new Set(extractSkillTerms(text, input.dictionaryName ?? "tech").map((s) => s.term));
+  const skills = input.matched.filter((s) => read.has(s)).length;
+  if (skills < input.matched.length) problems.push(`${input.matched.length - skills} matched skills not readable`);
+  return { problems, pages: input.pages, kb: Math.round(input.bytes / 1024), dateRanges, skills };
 }
 
 /** Read a stored record back. Anything malformed is "no record". */
@@ -71,5 +80,6 @@ export function parseReadiness(v: unknown): CvReadiness | undefined {
     pages: num(r["pages"]),
     kb: num(r["kb"]),
     dateRanges: num(r["dateRanges"]),
+    skills: num(r["skills"]),
   };
 }
