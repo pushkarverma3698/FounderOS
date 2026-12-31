@@ -13,7 +13,7 @@
     { "q": "test pyramid", "project": "founderos", "expect": "TEST-PYRAMID" },
     { "q": "Telegram one-click apply", "project": "founderos", "expect": "telegram-one-click-apply" },
     { "q": "why do we use Drizzle", "project": "founderos", "expect": "002-why-drizzle" },
-    { "q": "daily budget guard", "project": "founderos", "expect": "035-daily-budget-guard" },
+    { "q": "daily budget guard", "project": "founderos", "expect": "daily-budget-guard" },
     { "q": "account registry", "project": "founderos", "expect": "036-account-registry" },
     { "q": "Apify research engine", "project": "founderos", "expect": "037-apify-research-engine" }
   ]
