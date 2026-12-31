@@ -89,12 +89,12 @@ export async function runFreshJobs(d: FreshDeps): Promise<number> {
 }
 
 async function realFreshJob(): Promise<number> {
-  const { listQueueLaneRows } = await import("../db/job-apply-lane-queries.js");
+  const { listRecentQueueLaneRows } = await import("../db/job-apply-lane-queries.js");
   const { refreshLiveness } = await import("../tools/jobhunt/liveness-refresh.js");
   return runFreshJobs({
     ...(await realReadyDeps("jobs")),
     timeZone: appTimeZone(),
-    rows: () => listQueueLaneRows(DEFAULT_PROFILE_ID, new Date()),
+    rows: () => listRecentQueueLaneRows(DEFAULT_PROFILE_ID, new Date()),
     checkOpen: async (rows) => (await refreshLiveness(rows, { budget: CHECK_BUDGET, staleHours: 1 })).rows,
   });
 }
