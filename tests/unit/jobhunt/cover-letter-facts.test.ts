@@ -143,7 +143,7 @@ describe("removing sentences", () => {
 describe("vetLetter (archived letters get the same check)", () => {
   const para = "I built and ran a production agent system on one Linux server, with an approval gate in front of every outbound action and a test suite that runs on each commit. Every model call is attributed by cost and every deploy goes through the same pipeline.";
   const whole = ["Dear Hiring Team,", para, para, para, "Kind regards,\nSam Example"].join("\n\n");
-  const ctx = { postingCountry: "IN", sourceText: "CV text with no claims." };
+  const ctx = { postingCountry: "IN", sourceText: `CV: ${para}` };
 
   it("returns a clean letter unchanged", async () => {
     const { vetLetter } = await import("../../../src/tools/jobhunt/cover-letter-facts.js");

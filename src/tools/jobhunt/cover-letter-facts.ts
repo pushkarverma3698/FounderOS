@@ -12,7 +12,9 @@
  * still reads as a letter.
  */
 
-export type FactRule = "relocation" | "availability" | "number" | "duration" | "permit";
+import { claimsLongInterest, unsupportedSkills } from "./cover-letter-claims.js";
+
+export type FactRule = "relocation" | "availability" | "number" | "duration" | "permit" | "skill" | "interest";
 
 export interface FactViolation {
   readonly rule: FactRule;
@@ -30,6 +32,10 @@ export interface LetterFactContext {
   /** The stored notice period, if any. */
   readonly notice?: { readonly days?: number; readonly detail?: string };
   readonly now?: Date;
+  /** The posting, its company and the skill vocabulary, for the skill and interest rules. */
+  readonly postingText?: string;
+  readonly companyName?: string;
+  readonly dictionaryName?: string;
 }
 
 const PLACES: ReadonlyArray<readonly [string, string]> = [
@@ -181,6 +187,14 @@ function checkNumbers(sentence: string, letter: string, ctx: LetterFactContext, 
   return out;
 }
 
+function checkClaims(sentence: string, ctx: LetterFactContext): FactViolation[] {
+  const skills = unsupportedSkills(sentence, ctx);
+  return [
+    ...(skills.length > 0 ? [{ rule: "skill" as const, sentence, detail: `claims ${skills.join(", ")}, which the CV and dossier do not state` }] : []),
+    ...(claimsLongInterest(sentence, ctx.companyName) ? [{ rule: "interest" as const, sentence, detail: "claims to have followed or admired the company, which the candidate never said" }] : []),
+  ];
+}
+
 /** Every rule violation in the letter, one entry per rule per sentence. */
 export function checkLetterFacts(letter: string, ctx: LetterFactContext): FactViolation[] {
   const source = numberKeys(ctx.sourceText.replace(DURATION, " "));
@@ -193,6 +207,7 @@ export function checkLetterFacts(letter: string, ctx: LetterFactContext): FactVi
       checkAvailability(sentence, ctx),
       ...(PERMIT.test(sentence) ? [{ rule: "permit" as const, sentence, detail: "permit, visa or sponsorship claims are never allowed" }] : []),
       ...checkNumbers(sentence, letter, ctx, source, sourceDurations),
+      ...checkClaims(sentence, ctx),
     ];
     for (const v of found) if (v) out.push(v);
   }

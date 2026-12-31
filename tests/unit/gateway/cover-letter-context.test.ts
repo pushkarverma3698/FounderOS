@@ -16,6 +16,11 @@ describe("founderContextFor", () => {
     expect(ctx).not.toMatch(/highly skilled|sponsor|IND /i);
   });
 
+  it("carries no month that can go out of date, except when he started on his own", () => {
+    const ctx = founderContextFor(DEFAULT_PROFILE_ID)!;
+    expect(ctx).not.toMatch(/November 2026|closing/);
+  });
+
   it("gives every other profile none, so her letter never carries his story", () => {
     expect(founderContextFor("wife-nl-finance")).toBeUndefined();
     expect(founderContextFor("anyone-else")).toBeUndefined();
