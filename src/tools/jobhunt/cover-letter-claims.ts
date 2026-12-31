@@ -18,31 +18,40 @@ export interface ClaimContext {
 }
 
 const OWN_CLAIM =
-  /\bI(?:['’]ve|\s+(?:have|had|also|then|recently|currently|regularly|built|build|designed|design|developed|wrote|write|ran|run|led|used|use|worked|work|deployed|managed|maintained|created|implemented|shipped|automated|integrated|know|understand))\b|\bI(?:['’]m|\s+am)\s+(?:familiar|comfortable|experienced|proficient|skilled|fluent|confident)\b|\bmy\s+(?:\w+\s+){0,2}(?:experience|background|work|skills|expertise|knowledge)\b/i;
-/** "Experience with X" names nobody: his only when he is in the sentence and nobody else comes before it. */
+  /\bI(?:['’](?:ve|d\s+bring)|\s+(?:can\s+(?:write|build|run|use|deploy|design|develop|operate|maintain|configure|set\s+up)|bring|would\s+bring|deploy|write|develop|design|manage|maintain|operate|create|ship|automate|integrate|lead|teach|taught|configured|set\s+up|have|had|also|then|recently|currently|regularly|built|build|designed|design|developed|wrote|write|ran|run|led|used|use|worked|work|deployed|managed|maintained|created|implemented|shipped|automated|integrated|know|understand))\b|\bI(?:['’]m|\s+am)\s+(?:familiar|comfortable|experienced|proficient|skilled|fluent|confident)\b|\bmy\s+(?:\w+\s+){0,2}(?:experience|background|work|skills|expertise|knowledge)\b/i;
+/** "Experience with X" names nobody: his when he is in the sentence, unless somebody asks for it. */
 const BARE_EXPERIENCE = /\bexperience\s+(?:with|in)\b/i;
 const FIRST_PERSON = /\b(?:I|my|me)\b/;
+const ASKED_BEFORE = /\b(?:you|your|they|their|posting|role|position|job|team|vacancy|looking|seek\w*|is|are|(?:ask|want|need|require|list|mention|expect|value|prefer)(?:s|ed|ing)?)\b/i;
+const ASKED_AFTER = /\b(?:is|are|was)\s+(?:\w+\s+)?(?:listed|required|requested|needed|asked|mentioned|a\s+(?:must|requirement|plus))\b/i;
+/** "... but I have not used it": he is denying what the clause before it names. */
+const DENIES_BEFORE = /\b(?:it|them|that|those|these|either)\b/i;
 /** From here on the sentence is about the job again. */
 const ABOUT_THE_JOB = /\b(?:your?|yours|the\s+(?:role|team|posting|position|job))\b/i;
 const NEGATED = /\b(?:not|never|no|haven['’]t|don['’]t|without|lack)\b/i;
 
+/** "You need X, which I have": the relative clause makes the whole sentence his claim. */
+const CLAIMED_AFTER = /\bwhich\s+I(?:['’]ve|\s+(?:have|do|know|use))\b/i;
+
 function ownStart(sentence: string): number {
-  const own = OWN_CLAIM.exec(sentence);
-  if (own) return own.index;
-  const bare = BARE_EXPERIENCE.exec(sentence);
-  if (!bare || !FIRST_PERSON.test(sentence)) return -1;
-  // "Voltway wants experience with X" has a subject in front; "Hands-on experience with X is what I bring" has not.
-  return sentence.slice(0, bare.index).trim().split(/\s+/).length <= 1 ? bare.index : -1;
+  const own = OWN_CLAIM.exec(sentence)?.index ?? -1;
+  const bare = BARE_EXPERIENCE.exec(sentence)?.index ?? -1;
+  if (bare < 0 || (own >= 0 && own < bare) || !FIRST_PERSON.test(sentence)) return own;
+  const asked = ASKED_BEFORE.test(sentence.slice(0, bare)) || ASKED_AFTER.test(sentence.slice(bare));
+  return asked ? own : bare;
 }
 
 /** The clauses where he speaks about himself, without the ones that say he has NOT done it. */
 function ownPart(sentence: string): string {
+  if (CLAIMED_AFTER.test(sentence) && !NEGATED.test(sentence)) return sentence;
   const start = ownStart(sentence);
   if (start < 0) return "";
   const own = sentence.slice(start);
   const job = ABOUT_THE_JOB.exec(own);
   const span = job ? own.slice(0, job.index) : own;
-  return span.split(/[;,]?\s+but\s+|;\s+/i).filter((clause) => !NEGATED.test(clause)).join("; ");
+  const clauses = span.split(/[;,]?\s+but\s+|;\s+/i);
+  const denied = (clause: string | undefined): boolean => clause !== undefined && NEGATED.test(clause);
+  return clauses.filter((c, i) => !denied(c) && !(denied(clauses[i + 1]) && DENIES_BEFORE.test(clauses[i + 1]!))).join("; ");
 }
 
 /** Skills the candidate claims in this sentence that none of his own text states. */

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { buildCoverLetter, type CoverLetterModel } from "../../../src/tools/jobhunt/cover-letter.js";
-import { cutStockClosers } from "../../../src/tools/jobhunt/cover-letter-stock.js";
+import { cutStockClosers, findStock } from "../../../src/tools/jobhunt/cover-letter-stock.js";
 import { checkLetterFacts, type LetterFactContext } from "../../../src/tools/jobhunt/cover-letter-facts.js";
 
 const CV = "Built a job pipeline on Node.js and PostgreSQL. Cut failures from 36 a sweep to 7 with jittered retries. TypeScript, Docker.";
@@ -21,6 +21,11 @@ describe("a skill he never stated", () => {
     "I have experience managing dependencies and risks using agile ways of working.",
     "I am familiar with Kubernetes and Docker.",
     "Experience with Kubernetes is part of what I bring.",
+    "I can write Kubernetes operators.",
+    "I deploy to Kubernetes every week.",
+    "I'd bring Kubernetes knowledge.",
+    "Your team needs experience with Kubernetes, which I have.",
+    "Solid hands-on experience with Kubernetes and Agile is what I bring.",
     "I have not used Docker Swarm, but I have run Agile ceremonies for a team.",
     "I have built Python clients that connect services with ITSM tools.",
   ])("is a fact violation: %s", (s) => expect(rules(s)).toEqual(["skill"]));
@@ -36,6 +41,9 @@ describe("a skill he never stated", () => {
     "Voltway’s posting asks for experience in Kubernetes.",
     "Experience with Kubernetes is listed as a must in the posting.",
     "Voltway wants experience with Kubernetes, and I can learn it.",
+    "I can learn Kubernetes quickly.",
+    "I built it on Docker, not Kubernetes.",
+    "I know Voltway runs on Kubernetes, but I have not used it yet.",
   ])("is not one when he states it, or the sentence is about the job: %s", (s) => expect(rules(s)).toEqual([]));
 
   it("reads the finance vocabulary for a finance profile", () => {
@@ -117,6 +125,9 @@ describe("stock wording", () => {
     expect(out.success).toBe(true);
     expect(out.letter).not.toContain("welcome the chance");
   });
+
+  it.each(["Thanks for reading, looking forward to hearing from you.", "Would welcome the chance to discuss it.", CLOSER, "I look forward to discussing this."])(
+    "knows the closer: %s", (s) => expect(findStock(s).map((v) => v.rule)).toEqual(["Stock closer"]));
 
   it("leaves a body sentence about users alone", () => {
     const body = "Users love talking to the support bot I built, and it gave every request a chance to retry.";
