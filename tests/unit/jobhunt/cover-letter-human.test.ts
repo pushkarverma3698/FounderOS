@@ -28,6 +28,12 @@ describe("a skill he never stated", () => {
     "Solid hands-on experience with Kubernetes and Agile is what I bring.",
     "I have not used Docker Swarm, but I have run Agile ceremonies for a team.",
     "I have built Python clients that connect services with ITSM tools.",
+    "I'm well versed in Kubernetes.",
+    "My experience with Kubernetes is solid.",
+    "My background is in Kubernetes and Agile.",
+    "I learned Kubernetes at Turicks.",
+    "Kubernetes is something I have used for years.",
+    "Having managed Kubernetes at scale, I know how it fails.",
   ])("is a fact violation: %s", (s) => expect(rules(s)).toEqual(["skill"]));
 
   it.each([
@@ -44,7 +50,15 @@ describe("a skill he never stated", () => {
     "I can learn Kubernetes quickly.",
     "I built it on Docker, not Kubernetes.",
     "I know Voltway runs on Kubernetes, but I have not used it yet.",
+    "I am keen to pick up Kubernetes and Agile.",
+    "I have run Docker and I am keen to pick up Agile.",
+    "I have never worked with Kubernetes.",
+    "You run Kubernetes and I read the posting closely.",
   ])("is not one when he states it, or the sentence is about the job: %s", (s) => expect(rules(s)).toEqual([]));
+
+  it("reads a skill after a stated length of time as a claim too", () => {
+    expect(rules("I spent two years running Kubernetes clusters.")).toContain("skill");
+  });
 
   it("reads the finance vocabulary for a finance profile", () => {
     const finance = { ...ctx, sourceText: "Month-end close.", dictionaryName: "finance" };
@@ -53,7 +67,7 @@ describe("a skill he never stated", () => {
 });
 
 describe("an interest he never stated", () => {
-  it.each(["I have followed Voltway’s work on charging.", "I have long known Voltway as a leader.", "I have known about Voltway for years.", "I've long admired your product."])("is a fact violation: %s", (s) =>
+  it.each(["I have followed Voltway’s work on charging.", "I have long known Voltway as a leader.", "I have known about Voltway for years.", "I've long admired your product.", "Voltway’s charging work is something I have long admired.", "I'm a long-time admirer of Voltway."])("is a fact violation: %s", (s) =>
     expect(rules(s)).toEqual(["interest"]));
 
   it("leaves following a method alone", () => {
@@ -132,6 +146,11 @@ describe("stock wording", () => {
   it("leaves a body sentence about users alone", () => {
     const body = "Users love talking to the support bot I built, and it gave every request a chance to retry.";
     expect(cutStockClosers(PLAIN.replace("I am happy to walk you through the code.", body))).toContain(body);
+  });
+
+  it("drops a letter that still has an inflected banned word, as for the base word", async () => {
+    const r = await build(model(PLAIN.replace("I built that", "I leveraged that")));
+    expect(r).toMatchObject({ success: false, kind: "slop" });
   });
 
   it("catches a banned word in another form, which the exact list missed", async () => {

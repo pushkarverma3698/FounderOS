@@ -128,8 +128,12 @@ export function findSlop(text: string, options: SlopOptions = {}): SlopViolation
   const lowerText = text.toLowerCase();
 
   for (const word of BANNED_WORDS) {
-    // Basic word boundary check
-    const regex = new RegExp(`\\b${word}\\b`, "i");
+    // Letters (prose) also catch "leverages", "leveraged", "utilizing"; the CV path keeps the exact word.
+    const stem = word.endsWith("e") ? word.slice(0, -1) : word;
+    const regex = new RegExp(
+      options.prose ? `\\b(?:${word}(?:s|es|d|ed|ing|ly)?|${stem}(?:es|ed|ing|ion))\\b` : `\\b${word}\\b`,
+      "i",
+    );
     const match = text.match(regex);
     if (match) {
       violations.push({ rule: "Banned word", matchedText: match[0] });

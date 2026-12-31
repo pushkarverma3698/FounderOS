@@ -116,7 +116,7 @@ describe("handleDraft (resolution path)", () => {
             "I read the Embedded Software Engineer posting at Aquablu B.V and the water",
             "treatment control work is close to what I have been building.",
             "",
-            "At Turicks I wrote the firmware-adjacent control loop in C++ and kept it",
+            "At Turicks I wrote the firmware-adjacent control loop and kept it",
             "running on hardware in the field for eighteen months without a rollback.",
             "",
             "I would like to talk.",
