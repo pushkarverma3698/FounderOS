@@ -18,13 +18,17 @@ export interface ClaimContext {
 }
 
 const OWN_CLAIM =
-  /\bI(?:['’]ve|\s+(?:have|had|also|then|recently|currently|regularly|built|build|designed|design|developed|wrote|write|ran|run|led|used|use|worked|work|deployed|managed|maintained|created|implemented|shipped|automated|integrated|know|understand))\b|\bI(?:['’]m|\s+am)\s+(?:familiar|comfortable|experienced|proficient|skilled|fluent|confident)\b|\bmy\s+(?:\w+\s+){0,2}(?:experience|background|work|skills|expertise|knowledge)\b|\bexperience\s+(?:with|in)\b/i;
+  /\bI(?:['’]ve|\s+(?:have|had|also|then|recently|currently|regularly|built|build|designed|design|developed|wrote|write|ran|run|led|used|use|worked|work|deployed|managed|maintained|created|implemented|shipped|automated|integrated|know|understand))\b|\bI(?:['’]m|\s+am)\s+(?:familiar|comfortable|experienced|proficient|skilled|fluent|confident)\b|\bmy\s+(?:\w+\s+){0,2}(?:experience|background|work|skills|expertise|knowledge)\b/i;
+/** "Experience with X": his only when nobody else is the subject before it. */
+const BARE_EXPERIENCE = /\bexperience\s+(?:with|in)\b/i;
+const OTHER_SUBJECT = /\b(?:you|your|yours|they|their|(?:the|this|that|a)\s+(?:\w+\s+){0,2}(?:role|team|posting|position|job|candidate|company|vacancy|description|person|engineer))\b/i;
 /** From here on the sentence is about the job again. */
 const ABOUT_THE_JOB = /\b(?:your?|yours|the\s+(?:role|team|posting|position|job))\b/i;
 const NEGATED = /\b(?:not|never|no|haven['’]t|don['’]t|without)\b/i;
 
 function ownPart(sentence: string): string {
-  const start = OWN_CLAIM.exec(sentence);
+  const bare = BARE_EXPERIENCE.exec(sentence);
+  const start = OWN_CLAIM.exec(sentence) ?? (bare && !OTHER_SUBJECT.test(sentence.slice(0, bare.index)) ? bare : null);
   if (!start) return "";
   const own = sentence.slice(start.index);
   const job = ABOUT_THE_JOB.exec(own);
@@ -47,7 +51,7 @@ export function unsupportedSkills(sentence: string, ctx: ClaimContext): string[]
 }
 
 const LONG_INTEREST =
-  /\bI(?:['’]ve|\s+have)?\s+(?:(?:long|always|closely|also)\s+)*(?:followed|been\s+following|admired|been\s+(?:a\s+fan|impressed|inspired))\b/i;
+  /\bI(?:['’]ve|\s+have)?\s+(?:(?:long|always|closely|also)\s+)*(?:followed|been\s+following|admired|known(?:\s+(?:of|about))?|respected|been\s+(?:a\s+fan|impressed|inspired))\b/i;
 
 /** "I have followed <company>'s work": an interest the candidate never stated, told to that company. */
 export function claimsLongInterest(sentence: string, companyName = ""): boolean {

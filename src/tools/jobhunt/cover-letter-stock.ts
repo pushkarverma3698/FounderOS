@@ -15,7 +15,7 @@ const STOCK: ReadonlyArray<readonly [string, RegExp]> = [
   ["Stock interest", /\b(?:(?:immediately\s+)?caught my (?:attention|eye)|passionate about|proven track record|perfect fit|hit the ground running)\b/i],
   ["Skill list filler", /\bI(?:['’]m|\s+am)\s+(?:also\s+)?(?:familiar|comfortable)\s+(?:with|working|in|using)\b[^.!?\n]*/i],
   ["Talks about the CV", /\bmy (?:CV|resume|résumé) (?:shows|demonstrates|highlights)\b/i],
-  ["Inflated verb", /\b(?:leverag(?:es|ed|ing)|utili[sz](?:es|ed|ing)|foster(?:s|ed|ing)|facilitat(?:es|ed|ing)|empower(?:s|ed|ing)|streamlin(?:es|ed|ing)|elevat(?:es|ed|ing)|delv(?:es|ed|ing)|spearhead(?:s|ed|ing)?|showcas(?:es|ed|ing|e)|seamless(?:ly)?)\b/i],
+  ["Inflated verb", /\b(?:leverag(?:es|ed|ing)|utili[sz](?:es|ed|ing)|foster(?:s|ed|ing)|facilitat(?:es|ed|ing)|empower(?:s|ed|ing)|streamlin(?:es|ed|ing)|elevat(?:es|ed|ing)|delv(?:es|ed|ing)|spearhead(?:s|ed|ing)?|showcas(?:es|ed|ing|e)|harness(?:es|ed|ing)|embark(?:s|ed|ing)|supercharg(?:es|ed|ing)|seamless(?:ly)?)\b/i],
 ];
 
 const STOCK_CLOSER =

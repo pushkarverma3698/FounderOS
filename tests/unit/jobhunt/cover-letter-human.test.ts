@@ -19,6 +19,7 @@ describe("a skill he never stated", () => {
   it.each([
     "I have experience managing dependencies and risks using agile ways of working.",
     "I am familiar with Kubernetes and Docker.",
+    "Experience with Kubernetes is part of what I bring.",
     "I have built Python clients that connect services with ITSM tools.",
   ])("is a fact violation: %s", (s) => expect(rules(s)).toEqual(["skill"]));
 
@@ -27,6 +28,8 @@ describe("a skill he never stated", () => {
     "Your platform runs on Kubernetes, and I have built the deploy side of a system like it.",
     "I built deploy checks that your Kubernetes platform would also need.",
     "I have not used Kubernetes in production.",
+    "You will need experience with Kubernetes and Agile.",
+    "This position asks for experience in Kubernetes.",
   ])("is not one when he states it, or the sentence is about the job: %s", (s) => expect(rules(s)).toEqual([]));
 
   it("reads the finance vocabulary for a finance profile", () => {
@@ -36,7 +39,7 @@ describe("a skill he never stated", () => {
 });
 
 describe("an interest he never stated", () => {
-  it.each(["I have followed Voltway’s work on charging.", "I've long admired your product."])("is a fact violation: %s", (s) =>
+  it.each(["I have followed Voltway’s work on charging.", "I have long known Voltway as a leader.", "I have known about Voltway for years.", "I've long admired your product."])("is a fact violation: %s", (s) =>
     expect(rules(s)).toEqual(["interest"]));
 
   it("leaves following a method alone", () => {
