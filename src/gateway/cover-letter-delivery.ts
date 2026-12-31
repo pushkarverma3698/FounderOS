@@ -36,8 +36,8 @@ const FOUNDER_CONTEXT =
   "I have been working for myself since February 2026 — I co-founded a small " +
   "engineering studio that has not yet taken on clients, and I ran a " +
   "guesthouse in Himachal Pradesh. Both were real work. I am looking to " +
-  "come back into a team and can start immediately. I am relocating to the Netherlands and hold a Dutch partner " +
-  "permit with full work rights.";
+  "come back into a team and can start immediately. I am relocating to the " +
+  "Netherlands and hold a Dutch partner permit with full work rights.";
 
 /**
  * The founder's biography goes only into the founder's own letters. A letter
