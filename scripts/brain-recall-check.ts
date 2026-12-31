@@ -28,6 +28,8 @@ export interface CaseResult {
   case: RecallCase;
   hit: boolean;
   sources: string[];
+  /** Score of each top-k source, same order; absent when the search gave none. */
+  scores?: number[];
   reason?: string;
 }
 
@@ -37,7 +39,7 @@ export interface RecallOutcome {
   results: CaseResult[];
 }
 
-export type SearchFn = (c: RecallCase) => Promise<{ sources: string[]; contents?: string[] } | { error: string }>;
+export type SearchFn = (c: RecallCase) => Promise<{ sources: string[]; contents?: string[]; scores?: number[] } | { error: string }>;
 
 export function parseCases(raw: unknown): GoldenFile {
   const file = raw as { baseline?: unknown; cases?: unknown };
@@ -55,23 +57,24 @@ export function parseCases(raw: unknown): GoldenFile {
 }
 
 /** Pure: does the top-k source list satisfy the case? */
-export function evaluateRecall(c: RecallCase, sources: string[], k = 3, contents: string[] = []): CaseResult {
+export function evaluateRecall(c: RecallCase, sources: string[], k = 3, contents: string[] = [], scores?: number[]): CaseResult {
   const top = sources.slice(0, k);
+  const sc = scores?.slice(0, k);
   const forbidden = c.forbid ? top.find((s) => s.includes(c.forbid as string)) : undefined;
-  if (forbidden) return { case: c, hit: false, sources: top, reason: `forbidden source in top ${k}: ${forbidden}` };
+  if (forbidden) return { case: c, hit: false, sources: top, scores: sc, reason: `forbidden source in top ${k}: ${forbidden}` };
   // Agent-written rows carry source "ide_mcp", so the current rule is often only recognisable by its content.
   const matches = (s: string, i: number) => s.includes(c.expect) || (contents[i] ?? "").includes(c.expect);
   if (!top.some(matches)) {
-    return { case: c, hit: false, sources: top, reason: `expected "${c.expect}" not in top ${k}` };
+    return { case: c, hit: false, sources: top, scores: sc, reason: `expected "${c.expect}" not in top ${k}` };
   }
-  return { case: c, hit: true, sources: top };
+  return { case: c, hit: true, sources: top, scores: sc };
 }
 
 export async function runRecall(cases: RecallCase[], search: SearchFn, k = 3): Promise<RecallOutcome> {
   const results: CaseResult[] = [];
   for (const c of cases) {
     const found = await search(c);
-    results.push("error" in found ? { case: c, hit: false, sources: [], reason: `search error: ${found.error}` } : evaluateRecall(c, found.sources, k, found.contents));
+    results.push("error" in found ? { case: c, hit: false, sources: [], reason: `search error: ${found.error}` } : evaluateRecall(c, found.sources, k, found.contents, found.scores));
   }
   return { hits: results.filter((r) => r.hit).length, total: results.length, results };
 }
@@ -79,7 +82,7 @@ export async function runRecall(cases: RecallCase[], search: SearchFn, k = 3): P
 export function formatReport(out: RecallOutcome, k = 3): string {
   const lines = out.results
     .filter((r) => !r.hit)
-    .map((r) => `MISS  "${r.case.q}" (${r.case.project}): ${r.reason}\n      got: ${r.sources.length ? r.sources.join(" | ") : "(nothing)"}`);
+    .map((r) => `MISS  "${r.case.q}" (${r.case.project}): ${r.reason}\n      got: ${r.sources.length ? r.sources.map((s, i) => `#${i + 1} ${s}${r.scores?.[i] === undefined ? "" : ` (${r.scores[i]!.toFixed(3)})`}`).join(" | ") : "(nothing)"}`);
   lines.push(`recall@${k} = ${out.hits}/${out.total}`);
   return lines.join("\n");
 }
@@ -100,7 +103,7 @@ async function main(): Promise<void> {
   const search: SearchFn = async (c) => {
     const res = await searchBrain({ query: c.q, topK: k, filters: { project: c.project }, table: "brain_memories" });
     if ("error" in res) return { error: `${res.error.stage}: ${res.error.message}` };
-    return { sources: res.hits.map((h) => h.source ?? ""), contents: res.hits.map((h) => h.content) };
+    return { sources: res.hits.map((h) => h.source ?? ""), contents: res.hits.map((h) => h.content), scores: res.hits.map((h) => h.score) };
   };
 
   const out = await runRecall(golden.cases, search, k);
