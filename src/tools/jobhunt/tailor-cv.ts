@@ -45,7 +45,7 @@ import { getProfile, type JobSearchProfile } from "./profile-config.js";
 import { verifyCvClaims } from "./cv-claim-guard.js";
 import { composeCv, splitCv } from "./cv-compose.js";
 import { bannedWordsNote, describeClaimViolations } from "./cv-claim-summary.js";
-import { reorderForPosting } from "./cv-reorder.js";
+import { finishCv } from "./cv-own-skills.js";
 import { loadTrackCvs, pickClosestTrack } from "./track-pick.js";
 
 const log = childLogger({ module: "tool:tailor_cv" });
@@ -122,6 +122,7 @@ export async function tailorCv(opts: TailorCvOptions): Promise<TailorCvResult> {
   let track = opts.track ?? profile.trackPriority[0] ?? "ai";
 
   let baseCvText = opts.cvText;
+  let ownCvs: readonly string[] = [];
   if (!baseCvText) {
     // Explicit per-track CV path (e.g. Wife's mac-client/cv/cv-wife-*.md), then
     // the profile's base CV, then the default track-based lookup. Without this,
@@ -131,7 +132,9 @@ export async function tailorCv(opts: TailorCvOptions): Promise<TailorCvResult> {
       ...(profile.baseCvPath ? [profile.baseCvPath] : []),
     ];
     // The row's track is a screening guess: start from the track CV that already fits the posting best.
-    const closest = pickClosestTrack(opts.jobDescription, loadTrackCvs(profile, readFullCvText), track, profile.skillsDictionaryName);
+    const trackCvs = loadTrackCvs(profile, readFullCvText);
+    ownCvs = trackCvs.map((c) => c.text);
+    const closest = pickClosestTrack(opts.jobDescription, trackCvs, track, profile.skillsDictionaryName);
     if (closest) {
       track = closest.track;
       explicitPaths.length = 0;
@@ -359,11 +362,13 @@ Output the corrected summary paragraph only.`,
       };
     }
 
+    // After the claim guard on purpose: what finishCv adds comes from his own CVs, never from the model.
+    const finished = finishCv(cleanedMarkdown, overlap, ownCvs, profile.skillsDictionaryName);
     return {
       success: true,
-      tailoredMarkdown: reorderForPosting(cleanedMarkdown, overlap.matched, profile.skillsDictionaryName),
-      matchedSkills: overlap.matched,
-      missingSkills: overlap.missing,
+      tailoredMarkdown: finished.markdown,
+      matchedSkills: finished.matched,
+      missingSkills: finished.missing,
       initialOverlapRatio: overlap.ratio,
       track,
     };

@@ -39,6 +39,7 @@ import {
 import type { JobApplication } from "../../db/schema.js";
 import { tailorCv } from "./tailor-cv.js";
 import { renderCvToPdf } from "./cv-renderer.js";
+import { recordPacketCv } from "./packet-record.js";
 import { extractBoardToken } from "./board-token.js";
 import { getProfile, type JobSearchProfile } from "./profile-config.js";
 import { getAdapter } from "./adapters/index.js";
@@ -176,6 +177,14 @@ export async function buildApplicationPacket(
     if (stats.size === 0) throw new Error("PDF render produced 0 bytes");
 
     await archiveTailoredCv(row, rendered.pdfBuffer);
+    await recordPacketCv({
+      rowId: row.id,
+      description: row.description,
+      markdown: tailored.tailoredMarkdown,
+      pdf: rendered.pdfBuffer,
+      tailored,
+      dictionaryName: profile.skillsDictionaryName,
+    });
 
     const formUrl = getApplyUrl(row.url ?? "", row.company);
     return {
