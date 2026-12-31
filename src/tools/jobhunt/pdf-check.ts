@@ -15,6 +15,11 @@ export async function extractPdfText(pdf: Buffer): Promise<string> {
   return text;
 }
 
+export async function countPdfPages(pdf: Buffer): Promise<number> {
+  const { getDocumentProxy } = await import("unpdf");
+  return (await getDocumentProxy(new Uint8Array(pdf))).numPages;
+}
+
 const norm = (s: string): string => s.toLowerCase().replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
 
 /** Null when the text passes, else what is missing (for the log). */

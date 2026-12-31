@@ -2,14 +2,14 @@
  * job_applications: shadow apply lane reads and writes (kept out of job-queries.ts, over its line budget).
  */
 
-import { and, asc, eq, gte, inArray, isNotNull, isNull, like, lt, ne, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, like, lt, ne, not, notLike, or, sql } from "drizzle-orm";
 import { TENANT } from "../core/config.js";
 import { getDb } from "./client.js";
 import { writeAuditEntry } from "./queries.js";
 import { applyQueueFreshnessSql } from "./job-queries.js";
 import { HELD_RESOLVED_MARK, LIVE_POSTING_WINDOW_MS, POSTING_WINDOW_MS, RECHECKED_MARK, type BotCheckReopen } from "../tools/jobhunt/apply-lane.js";
 import { MAC_ROW_WINDOW_MS } from "../tools/jobhunt/mac-worker-rules.js";
-import { CHAIN_DOWN_TAILOR_NOTE_PREFIX, CHAIN_DOWN_TAILOR_PREFIX } from "../tools/jobhunt/ats-record.js";
+import { CV_FORMAT, CHAIN_DOWN_TAILOR_NOTE_PREFIX, CHAIN_DOWN_TAILOR_PREFIX } from "../tools/jobhunt/ats-record.js";
 import { jobApplications, type JobApplication } from "./schema.js";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -206,7 +206,8 @@ export async function listQueueLaneRows(profileId: string, now: Date): Promise<J
  * Laned rows still waiting on a person that were never tailored (T-53): lane hand_off or needs_you in the last
  * 24h, `ats_json` still null. Also re-picks open rows from the last 7 days across all lanes whose prior attempt
  * failed only because the LLM chain was down (`LLM invocation failed`, T-128), so an outage backlog drains once
- * the chain recovers instead of staying stuck on `tailor_status = 'failed'`. Fresh untailored rows run first so
+ * the chain recovers instead of staying stuck on `tailor_status = 'failed'`. After those come rows of the same 7
+ * days whose tailored CV was built by older code and not yet rebuilt (CV_FORMAT, T-161). Fresh untailored rows run first so
  * backlog retries never starve today's roles. Applied, skipped, and expired rows are intentionally excluded so we
  * never spend model calls on closed postings or fabricate `tailor_status = 'tailored'`.
  */
@@ -234,6 +235,13 @@ export async function listUntailoredLaneRows(profileId: string, now: Date, limit
               and(isNull(jobApplications.ats_json), like(jobApplications.tailor_note, `${CHAIN_DOWN_TAILOR_NOTE_PREFIX}%`)),
             ),
           ),
+          and(
+            inArray(jobApplications.apply_lane, ["auto", "needs_you", "hand_off"]),
+            gte(jobApplications.apply_lane_at, retryCutoff),
+            like(jobApplications.ats_json, '%"tailored":true%'),
+            notLike(jobApplications.ats_json, `%"cvFormat":${CV_FORMAT}%`),
+            notLike(jobApplications.ats_json, '%"rebuild":"%'),
+          ),
         ),
         isNull(jobApplications.applied_at),
         isNull(jobApplications.skipped_at),
@@ -241,7 +249,7 @@ export async function listUntailoredLaneRows(profileId: string, now: Date, limit
         sql`length(coalesce(${jobApplications.description}, '')) > 0`,
       ),
     )
-    .orderBy(sql`case when ${jobApplications.ats_json} is null then 0 else 1 end`, asc(jobApplications.apply_lane_at))
+    .orderBy(sql`case when ${jobApplications.ats_json} is null then 0 when ${jobApplications.ats_json} like '%"tailored":true%' then 2 else 1 end`, asc(jobApplications.apply_lane_at))
     .limit(limit);
 }
 

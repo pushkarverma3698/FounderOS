@@ -24,7 +24,8 @@
  * shown a way to write one, and `verifyCvClaims` can now only fail on three
  * lines it is cheap to regenerate.
  *
- * WHY THE KEYWORDS ARE NOT INJECTED HERE. The obvious next step — appending the
+ * WHY THE KEYWORDS ARE NOT INJECTED HERE. (T-161: `cv-own-skills.ts` adds the one case that needs no guess,
+ * a skill the candidate lists in the skills section of another of his own CVs.) The obvious next step — appending the
  * JD's missing terms to the SKILLS line — is deliberately absent. A term the
  * base CV does not state is either a wording gap (the CV says Postgres, the ad
  * says SQL) or a real gap (Java), and only the candidate can tell them apart.
