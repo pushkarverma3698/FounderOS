@@ -63,6 +63,14 @@ describe("listLaneCandidates bound parameters", () => {
 });
 
 describe("listUntailoredLaneRows (T-128)", () => {
+  it("T-161: also queues CVs built by older code, after everything else", async () => {
+    await listUntailoredLaneRows("profile-1", new Date("2026-12-31T06:00:00.000Z"), 20);
+    const { sql, params } = new PgDialect().sqlToQuery(captured.where as SQL);
+    expect(params).toEqual(expect.arrayContaining(['%"tailored":true%', '%"cvFormat":2%', '%"rebuild":"%']));
+    expect(sql).toContain("not like");
+    expect(new PgDialect().sqlToQuery(captured.orderBy![0] as SQL).sql).toMatch(/then 0 when .* then 2 else 1/);
+  });
+
   it("re-picks open chain-down failed rows within 7 days alongside untailored 24h rows", async () => {
     await listUntailoredLaneRows("profile-1", new Date("2026-12-25T06:00:00.000Z"), 20);
     expect(captured.where).toBeDefined();
@@ -76,7 +84,7 @@ describe("listUntailoredLaneRows (T-128)", () => {
     expect(sql).toContain("tailor_note");
     expect(captured.orderBy).toHaveLength(2);
     const firstOrderSql = new PgDialect().sqlToQuery(captured.orderBy![0]!).sql;
-    expect(firstOrderSql).toMatch(/case when .*ats_json.* is null then 0 else 1 end/i);
+    expect(firstOrderSql).toMatch(/case when .*ats_json.* is null then 0 when .* then 2 else 1 end/i);
   });
 });
 

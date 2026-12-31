@@ -7,9 +7,8 @@
  */
 
 import { extractSkillTerms } from "./skills.js";
+import { isHeading, isSkillsHeading, splitItems, splitSkillLabel } from "./cv-skill-line.js";
 
-const SKILLS_HEADING_RE = /^#{1,3}\s*(technical skills|skills|core skills|key skills|technologies|tech stack|competenc\w*)\b/i;
-const HEADING_RE = /^#{1,3}\s+\S/;
 const BULLET_RE = /^\s*[-*]\s+/;
 
 /** How many of the matched terms a piece of text names. */
@@ -25,32 +24,16 @@ function stableByHits<T>(items: readonly T[], score: (t: T) => number): T[] {
     .map((x) => x.item);
 }
 
-/** Split on commas outside parentheses, so "Python (FastAPI, Django)" stays one item. */
-function splitItems(s: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let cur = "";
-  for (const ch of s) {
-    if (ch === "(" || ch === "[") depth++;
-    if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
-    if (ch === "," && depth === 0) {
-      out.push(cur);
-      cur = "";
-    } else cur += ch;
-  }
-  out.push(cur);
-  return out;
-}
-
 function reorderSkillLine(line: string, matched: ReadonlySet<string>, dict: string): string {
-  const m = /^(\s*(?:[-*]\s+)?(?:\*\*[^*]+\*\*\s*:?\s*|[^:,]{1,40}:\s*))?(.*)$/.exec(line);
-  const prefix = m?.[1] ?? "";
-  const rest = m?.[2] ?? line;
+  const { label, rest } = splitSkillLabel(line);
+  // A sentence is prose, not a list: moving its parts would break it.
+  if (/[.!?]\s*$/.test(rest)) return line;
   const items = splitItems(rest);
-  if (items.length < 2) return line;
+  // An item that opens with a separator means the label was not recognised. Leave such a line alone.
+  if (items.length < 2 || items.some((it) => /^\s*(?:[—–|:-]\s|and\s|or\s)/i.test(it))) return line;
   const sorted = stableByHits(items, (it) => hits(it, matched, dict));
   // Keep the single space after each comma the original used: re-trim, then join the same way.
-  return `${prefix}${sorted.map((s) => s.trim()).join(", ")}`;
+  return `${label}${sorted.map((s) => s.trim()).join(", ")}`;
 }
 
 /** Bullet blocks are runs of bullet lines; an indented continuation line travels with its bullet. */
@@ -75,9 +58,9 @@ export function reorderForPosting(markdown: string, matchedTerms: readonly strin
     block = [];
   };
   for (const line of lines) {
-    if (HEADING_RE.test(line)) {
+    if (isHeading(line)) {
       flush();
-      inSkills = SKILLS_HEADING_RE.test(line);
+      inSkills = isSkillsHeading(line);
       out.push(line);
     } else if (inSkills) {
       out.push(line.trim() ? reorderSkillLine(line, matched, dict) : line);
@@ -98,9 +81,10 @@ function contentKey(markdown: string): string[] {
   const keys: string[] = [];
   let inSkills = false;
   for (const raw of markdown.split("\n")) {
-    if (HEADING_RE.test(raw)) inSkills = SKILLS_HEADING_RE.test(raw);
-    if (inSkills && !HEADING_RE.test(raw)) {
-      const body = raw.replace(/^(\s*(?:[-*]\s+)?(?:\*\*[^*]+\*\*\s*:?\s*|[^:,]{1,40}:\s*))?/, "");
+    if (isHeading(raw)) inSkills = isSkillsHeading(raw);
+    if (inSkills && !isHeading(raw)) {
+      const { label, rest: body } = splitSkillLabel(raw);
+      if (label.trim()) keys.push(`label:${label.trim()}`);
       for (const item of splitItems(body)) if (item.trim()) keys.push(`skill:${item.trim()}`);
     } else if (raw.trim()) keys.push(`line:${raw.trim()}`);
   }
