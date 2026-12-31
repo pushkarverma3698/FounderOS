@@ -19,26 +19,36 @@ export interface ClaimContext {
 
 const OWN_CLAIM =
   /\bI(?:['’]ve|\s+(?:have|had|also|then|recently|currently|regularly|built|build|designed|design|developed|wrote|write|ran|run|led|used|use|worked|work|deployed|managed|maintained|created|implemented|shipped|automated|integrated|know|understand))\b|\bI(?:['’]m|\s+am)\s+(?:familiar|comfortable|experienced|proficient|skilled|fluent|confident)\b|\bmy\s+(?:\w+\s+){0,2}(?:experience|background|work|skills|expertise|knowledge)\b/i;
-/** "Experience with X": his only when nobody else is the subject before it. */
+/** "Experience with X" names nobody: his only when he is in the sentence and nobody else comes before it. */
 const BARE_EXPERIENCE = /\bexperience\s+(?:with|in)\b/i;
-const OTHER_SUBJECT = /\b(?:you|your|yours|they|their|(?:the|this|that|a)\s+(?:\w+\s+){0,2}(?:role|team|posting|position|job|candidate|company|vacancy|description|person|engineer))\b/i;
+const FIRST_PERSON = /\b(?:I|my|me)\b/;
 /** From here on the sentence is about the job again. */
 const ABOUT_THE_JOB = /\b(?:your?|yours|the\s+(?:role|team|posting|position|job))\b/i;
-const NEGATED = /\b(?:not|never|no|haven['’]t|don['’]t|without)\b/i;
+const NEGATED = /\b(?:not|never|no|haven['’]t|don['’]t|without|lack)\b/i;
 
-function ownPart(sentence: string): string {
+function ownStart(sentence: string): number {
+  const own = OWN_CLAIM.exec(sentence);
+  if (own) return own.index;
   const bare = BARE_EXPERIENCE.exec(sentence);
-  const start = OWN_CLAIM.exec(sentence) ?? (bare && !OTHER_SUBJECT.test(sentence.slice(0, bare.index)) ? bare : null);
-  if (!start) return "";
-  const own = sentence.slice(start.index);
+  if (!bare || !FIRST_PERSON.test(sentence)) return -1;
+  // "Voltway wants experience with X" has a subject in front; "Hands-on experience with X is what I bring" has not.
+  return sentence.slice(0, bare.index).trim().split(/\s+/).length <= 1 ? bare.index : -1;
+}
+
+/** The clauses where he speaks about himself, without the ones that say he has NOT done it. */
+function ownPart(sentence: string): string {
+  const start = ownStart(sentence);
+  if (start < 0) return "";
+  const own = sentence.slice(start);
   const job = ABOUT_THE_JOB.exec(own);
-  return job ? own.slice(0, job.index) : own;
+  const span = job ? own.slice(0, job.index) : own;
+  return span.split(/[;,]?\s+but\s+|;\s+/i).filter((clause) => !NEGATED.test(clause)).join("; ");
 }
 
 /** Skills the candidate claims in this sentence that none of his own text states. */
 export function unsupportedSkills(sentence: string, ctx: ClaimContext): string[] {
   const own = ownPart(sentence);
-  if (own === "" || NEGATED.test(own)) return [];
+  if (own === "") return [];
   const dict = ctx.dictionaryName ?? "tech";
   const stated = new Set(extractSkillTerms(ctx.sourceText, dict).map((s) => s.term));
   const known = extractSkillTerms(own, dict).map((s) => s.term).filter((t) => !stated.has(t));
@@ -57,7 +67,11 @@ const LONG_INTEREST =
 export function claimsLongInterest(sentence: string, companyName = ""): boolean {
   const found = LONG_INTEREST.exec(sentence);
   if (!found) return false;
-  const rest = sentence.slice(found.index + found[0].length).toLowerCase();
-  const name = companyName.trim().toLowerCase().split(/\s+/)[0] ?? "";
-  return /\byour\b/.test(rest) || (name.length > 1 && rest.includes(name));
+  const rest = sentence.slice(found.index + found[0].length);
+  // Following the instructions in "your posting" is not an interest in the company.
+  if (/\byour\s+(?!posting|job|vacancy|advert|instructions|application)/i.test(rest)) return true;
+  const name = companyName.trim().replace(/^(?:the|de|het)\s+/i, "").split(/\s+/)[0] ?? "";
+  if (name.length < 2) return false;
+  // Whole word and same case: "ING" is not in "testing".
+  return new RegExp(`(?<![\\p{L}\\d])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\d])`, "u").test(rest);
 }

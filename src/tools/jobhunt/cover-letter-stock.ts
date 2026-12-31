@@ -18,8 +18,9 @@ const STOCK: ReadonlyArray<readonly [string, RegExp]> = [
   ["Inflated verb", /\b(?:leverag(?:es|ed|ing)|utili[sz](?:es|ed|ing)|foster(?:s|ed|ing)|facilitat(?:es|ed|ing)|empower(?:s|ed|ing)|streamlin(?:es|ed|ing)|elevat(?:es|ed|ing)|delv(?:es|ed|ing)|spearhead(?:s|ed|ing)?|showcas(?:es|ed|ing|e)|harness(?:es|ed|ing)|embark(?:s|ed|ing)|supercharg(?:es|ed|ing)|seamless(?:ly)?)\b/i],
 ];
 
+/** He is the subject, so "users love talking to the bot I built" stays. */
 const STOCK_CLOSER =
-  /\b(?:welcome|look(?:ing)?\s+forward\s+to|appreciate|love)\b[^.!?\n]*\b(?:chance|opportunity|discuss\w*|hearing|speaking|talking)\b/i;
+  /(?:\bI(?:['’](?:d|m|ll))?\s+(?:(?:would|am|will|also|really|very|much|greatly)\s+)*(?:welcome|look(?:ing)?\s+forward\s+to|appreciate|love)|(?:^|\n)\s*looking\s+forward\s+to)\b[^.!?\n]*\b(?:chance|opportunity|discuss\w*|hearing|speaking|talking)\b/i;
 
 /** One entry per kind of stock wording, with the words that matched, for the revision request. */
 export function findStock(letter: string): SlopViolation[] {

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { buildCoverLetter, type CoverLetterModel } from "../../../src/tools/jobhunt/cover-letter.js";
+import { cutStockClosers } from "../../../src/tools/jobhunt/cover-letter-stock.js";
 import { checkLetterFacts, type LetterFactContext } from "../../../src/tools/jobhunt/cover-letter-facts.js";
 
 const CV = "Built a job pipeline on Node.js and PostgreSQL. Cut failures from 36 a sweep to 7 with jittered retries. TypeScript, Docker.";
@@ -20,6 +21,7 @@ describe("a skill he never stated", () => {
     "I have experience managing dependencies and risks using agile ways of working.",
     "I am familiar with Kubernetes and Docker.",
     "Experience with Kubernetes is part of what I bring.",
+    "I have not used Docker Swarm, but I have run Agile ceremonies for a team.",
     "I have built Python clients that connect services with ITSM tools.",
   ])("is a fact violation: %s", (s) => expect(rules(s)).toEqual(["skill"]));
 
@@ -30,6 +32,10 @@ describe("a skill he never stated", () => {
     "I have not used Kubernetes in production.",
     "You will need experience with Kubernetes and Agile.",
     "This position asks for experience in Kubernetes.",
+    "Voltway is looking for experience with Kubernetes and Agile.",
+    "Voltway’s posting asks for experience in Kubernetes.",
+    "Experience with Kubernetes is listed as a must in the posting.",
+    "Voltway wants experience with Kubernetes, and I can learn it.",
   ])("is not one when he states it, or the sentence is about the job: %s", (s) => expect(rules(s)).toEqual([]));
 
   it("reads the finance vocabulary for a finance profile", () => {
@@ -44,6 +50,10 @@ describe("an interest he never stated", () => {
 
   it("leaves following a method alone", () => {
     expect(rules("I have followed the same retry rule since.")).toEqual([]);
+    expect(rules("I have followed the same retry rule since.", { ...ctx, companyName: "The Ocean Cleanup" })).toEqual([]);
+    expect(rules("I have followed the same testing rule since.", { ...ctx, companyName: "ING" })).toEqual([]);
+    expect(rules("I followed the instructions in your posting.")).toEqual([]);
+    expect(rules("I have followed ING closely.", { ...ctx, companyName: "ING" })).toEqual(["interest"]);
   });
 });
 
@@ -94,6 +104,23 @@ describe("stock wording", () => {
     expect(out.success).toBe(true);
     expect(out.letter).not.toContain("welcome the chance");
     expect(out.letter).toContain("Pushkar Verma");
+  });
+
+  it("cuts the closer from a letter written again for its facts", async () => {
+    const long = PLAIN.replace("I am happy to walk you through the code.", CLOSER);
+    const lie = "I have run Kubernetes clusters for a bank and kept them healthy through many releases with the same small team.";
+    const wholeLie = ["Dear Hiring Team,", ...Array<string>(3).fill(`${lie} ${lie}`), CLOSER, "Pushkar Verma"].join("\n\n");
+    const m = model(wholeLie, wholeLie, long);
+    const out = await build(m);
+    expect(m.calls).toHaveLength(3);
+    expect(m.calls[2]!.some((c) => c.content.includes("welcome the chance"))).toBe(false);
+    expect(out.success).toBe(true);
+    expect(out.letter).not.toContain("welcome the chance");
+  });
+
+  it("leaves a body sentence about users alone", () => {
+    const body = "Users love talking to the support bot I built, and it gave every request a chance to retry.";
+    expect(cutStockClosers(PLAIN.replace("I am happy to walk you through the code.", body))).toContain(body);
   });
 
   it("catches a banned word in another form, which the exact list missed", async () => {

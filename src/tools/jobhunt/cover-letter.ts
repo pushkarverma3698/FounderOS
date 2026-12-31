@@ -338,7 +338,7 @@ export async function buildCoverLetter(
       } else {
         const again = await model.invoke([
           ...base,
-          { role: "assistant", content: raw },
+          { role: "assistant", content: letter },
           {
             role: "user",
             content:
@@ -347,7 +347,7 @@ export async function buildCoverLetter(
               "\n\nOutput the corrected letter only.",
           },
         ]);
-        letter = tidyLetter(textOf(again.content));
+        letter = cutStockClosers(tidyLetter(textOf(again.content)));
         const left = letter.length < MIN_LETTER_CHARS ? facts : checkLetterFacts(letter, factCtx);
         const slopLeft = findSlop(letter, { prose: true });
         if (left.length > 0 || slopLeft.length > 0) {
