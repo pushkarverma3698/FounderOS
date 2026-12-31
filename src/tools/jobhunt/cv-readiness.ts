@@ -50,7 +50,11 @@ export function checkReadiness(input: {
   if (!EMAIL_RE.test(text)) problems.push("no email address in the text");
   if (!PHONE_RE.test(text)) problems.push("no phone number in the text");
   if (!PROFILE_LINK_RE.test(text)) problems.push("no LinkedIn or GitHub address in the text");
-  const headings = markdown.split("\n").filter((l) => /^#{1,3}\s+\S/.test(l)).join("\n");
+  // Only headings that came back from the PDF count: the markdown says which lines are headings, the text whether they survived.
+  const flat = (s: string): string => s.toLowerCase().replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
+  const readText = flat(text);
+  const headings = markdown.split("\n").filter((l) => /^#{1,3}\s+\S/.test(l)).map((l) => flat(l.replace(/^#+/, "")))
+    .filter((h) => readText.includes(h)).join("\n");
   for (const [name, re] of SECTIONS) if (!re.test(headings)) problems.push(`no ${name} section heading`);
   const dateRanges = (text.match(DATE_RANGE_RE) ?? []).length;
   if (dateRanges === 0) problems.push("no employment date ranges read");

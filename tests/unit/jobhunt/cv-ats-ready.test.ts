@@ -110,6 +110,7 @@ describe("checkReadiness", () => {
     ["no phone number in the text", { pdfText: PDF_TEXT.replace("+31 612345678", "") }],
     ["no LinkedIn or GitHub address in the text", { pdfText: PDF_TEXT.replace("linkedin.com/in/tp", "LinkedIn") }],
     ["no education section heading", { markdown: MD.replace("## EDUCATION", "") }],
+    ["no skills section heading", { pdfText: PDF_TEXT.replace("SKILLS ", "") }],
     ["no employment date ranges read", { pdfText: PDF_TEXT.replace("Jan 2023 – Present", "").replace("2016 - 2020", "") }],
     ["file over 2.5 MB", { bytes: 3_000_000 }],
     ["4 pages", { pages: 4 }],
