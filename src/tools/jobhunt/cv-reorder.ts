@@ -7,7 +7,7 @@
  */
 
 import { extractSkillTerms } from "./skills.js";
-import { HEADING_RE, SKILLS_HEADING_RE, splitItems, splitSkillLabel } from "./cv-skill-line.js";
+import { isHeading, isSkillsHeading, splitItems, splitSkillLabel } from "./cv-skill-line.js";
 
 const BULLET_RE = /^\s*[-*]\s+/;
 
@@ -58,9 +58,9 @@ export function reorderForPosting(markdown: string, matchedTerms: readonly strin
     block = [];
   };
   for (const line of lines) {
-    if (HEADING_RE.test(line)) {
+    if (isHeading(line)) {
       flush();
-      inSkills = SKILLS_HEADING_RE.test(line);
+      inSkills = isSkillsHeading(line);
       out.push(line);
     } else if (inSkills) {
       out.push(line.trim() ? reorderSkillLine(line, matched, dict) : line);
@@ -81,8 +81,8 @@ function contentKey(markdown: string): string[] {
   const keys: string[] = [];
   let inSkills = false;
   for (const raw of markdown.split("\n")) {
-    if (HEADING_RE.test(raw)) inSkills = SKILLS_HEADING_RE.test(raw);
-    if (inSkills && !HEADING_RE.test(raw)) {
+    if (isHeading(raw)) inSkills = isSkillsHeading(raw);
+    if (inSkills && !isHeading(raw)) {
       const { label, rest: body } = splitSkillLabel(raw);
       if (label.trim()) keys.push(`label:${label.trim()}`);
       for (const item of splitItems(body)) if (item.trim()) keys.push(`skill:${item.trim()}`);

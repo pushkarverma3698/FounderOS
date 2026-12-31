@@ -6,8 +6,11 @@
  * (T-161), so the reorder, its guard and the skill additions all split lines here.
  */
 
-export const SKILLS_HEADING_RE = /^#{1,3}\s*(technical skills|skills|core skills|key skills|technologies|tech stack|competenc\w*)\b/i;
-export const HEADING_RE = /^#{1,3}\s+\S/;
+const SKILLS_HEADING_RE = /^#{1,3}\s*(technical skills|skills|core skills|key skills|technologies|tech stack|competenc\w*)\b/i;
+const HEADING_RE = /^#{1,3}\s+\S/;
+
+export const isHeading = (line: string): boolean => HEADING_RE.test(line);
+export const isSkillsHeading = (line: string): boolean => SKILLS_HEADING_RE.test(line);
 
 /** Bullet, then "**Label**" with an optional separator, or a plain "Label:" / "Label — " / "Label | ". */
 const LABEL_RE = /^\s*(?:[-*]\s+)?(?:\*\*[^*]+\*\*(?!\s*,)\s*(?:[:—–|-]\s*)?|[^:,*—–|]{1,40}(?::\s*|\s+[—–|-]\s+))/;
@@ -40,7 +43,7 @@ export function skillsSectionLines(markdown: string): { readonly index: number; 
   const out: { index: number; line: string }[] = [];
   let inSkills = false;
   markdown.split("\n").forEach((line, index) => {
-    if (HEADING_RE.test(line)) inSkills = SKILLS_HEADING_RE.test(line);
+    if (isHeading(line)) inSkills = isSkillsHeading(line);
     else if (inSkills && line.trim()) out.push({ index, line });
   });
   return out;
