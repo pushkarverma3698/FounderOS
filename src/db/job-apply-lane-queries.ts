@@ -165,26 +165,52 @@ export async function listNeedsYouReasons(profileId: string, since: Date): Promi
   return rows.flatMap((r) => (r.reason ? [{ id: r.id, company: r.company, reason: r.reason }] : []));
 }
 
-/** Roles the shadow pass routed to a person in the last 24h that are still open: the evening batch's list. */
+/** T-164: an open founder-lane row stays listed until applied, skipped or expired, if posted (or created) within 30 days. Best fit first, then newest laned. */
+function openFounderRowSql(profileId: string, now: Date) {
+  return and(
+    eq(jobApplications.profile_id, profileId),
+    inArray(jobApplications.apply_lane, ["needs_you", "hand_off"]),
+    isNotNull(jobApplications.apply_lane_at),
+    isNull(jobApplications.applied_at),
+    isNull(jobApplications.skipped_at),
+    ne(sql`coalesce(${jobApplications.liveness}, '')`, "expired"),
+    applyQueueFreshnessSql(new Date(now.getTime() - LIVE_POSTING_WINDOW_MS)),
+  );
+}
+const BEST_FIRST = [sql`${jobApplications.fit_score} desc nulls last`, sql`${jobApplications.apply_lane_at} desc`] as const;
+
+/** Every open role routed to a person (needs_you, hand_off), however long ago: the evening batch's list and the scoreboard's Waiting line. Best fit first, then newest. */
 export async function listWaitingLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
+  return getDb().select().from(jobApplications).where(openFounderRowSql(profileId, now)).orderBy(...BEST_FIRST);
+}
+
+/**
+ * The apply queue's list: every open founder-lane row (no 24h cut) plus `auto` rows laned in the last 24h (ready to send).
+ * Best fit first, then newest.
+ */
+export async function listQueueLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   return getDb()
     .select()
     .from(jobApplications)
     .where(
-      and(
-        eq(jobApplications.profile_id, profileId),
-        inArray(jobApplications.apply_lane, ["needs_you", "hand_off"]),
-        gte(jobApplications.apply_lane_at, cutoff),
-        isNull(jobApplications.applied_at),
-        isNull(jobApplications.skipped_at),
+      or(
+        openFounderRowSql(profileId, now),
+        and(
+          eq(jobApplications.profile_id, profileId),
+          eq(jobApplications.apply_lane, "auto"),
+          gte(jobApplications.apply_lane_at, cutoff),
+          isNull(jobApplications.applied_at),
+          isNull(jobApplications.skipped_at),
+          ne(jobApplications.liveness, "expired"),
+        ),
       ),
     )
-    .orderBy(asc(jobApplications.apply_lane_at));
+    .orderBy(...BEST_FIRST);
 }
 
-/** Every open role the shadow pass routed in the last 24h, including `auto` (ready to send): the apply queue's list. */
-export async function listQueueLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
+/** Open rows routed in the last 24h only, including `auto`: the fresh-job send's own just-caught window (T-155). */
+export async function listRecentQueueLaneRows(profileId: string, now: Date): Promise<JobApplication[]> {
   const cutoff = new Date(now.getTime() - WINDOW_MS);
   return getDb()
     .select()

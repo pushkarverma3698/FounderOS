@@ -74,8 +74,8 @@ export function noLinkSummary(count: number): string {
   return `${count} Himalayas/Jobicy row${count === 1 ? "" : "s"} had no employer link, so ${count === 1 ? "it was" : "they were"} left out.`;
 }
 
-/** All messages for one person, in send order. Empty when nothing waits: nothing is sent. `noLinkCount` adds ONE summary line to the last message. */
-export function buildEveningMessages(name: string, roles: readonly WaitingRole[], noLinkCount = 0): EveningMessage[] {
+/** All messages for one person, in send order. Empty when nothing waits: nothing is sent. `noLinkCount` adds ONE summary line to the last message; `moreCount` adds "+N more in the apply queue" for open roles left off the list (T-164). */
+export function buildEveningMessages(name: string, roles: readonly WaitingRole[], noLinkCount = 0, moreCount = 0): EveningMessage[] {
   if (roles.length === 0) return [];
   const ordered = orderRoles(roles).map((role, i) => ({ role, n: i + 1, line: roleLine(i + 1, role) }));
   const chunks: (typeof ordered)[] = [];
@@ -95,8 +95,9 @@ export function buildEveningMessages(name: string, roles: readonly WaitingRole[]
 
   const who = `🌙 <b>${esc(name)}</b>`;
   return chunks.map((chunk, i) => {
-    const footer = noLinkCount > 0 && i === chunks.length - 1 ? `\n\n${noLinkSummary(noLinkCount)}` : "";
-    const head = `${who}: ${roles.length} role${roles.length === 1 ? "" : "s"} waiting${chunks.length > 1 ? ` (${i + 1}/${chunks.length})` : ""}`;
+    const last = i === chunks.length - 1;
+    const footer = (moreCount > 0 && last ? `\n\n+${moreCount} more in the apply queue` : "") + (noLinkCount > 0 && last ? `\n\n${noLinkSummary(noLinkCount)}` : "");
+    const head = `${who}: ${roles.length + moreCount} role${roles.length + moreCount === 1 ? "" : "s"} waiting${chunks.length > 1 ? ` (${i + 1}/${chunks.length})` : ""}`;
     const body: string[] = [];
     let section: WaitingRole["lane"] | null = null;
     for (const { role, line } of chunk) {
