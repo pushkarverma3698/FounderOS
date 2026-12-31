@@ -5,6 +5,7 @@
  * a CV is ready before he opens the row. A row is queued by its lane and leaves the queue when `ats_json` is
  * written (tailorForRow does that after the one attempt, success or failure), except chain-down failures
  * (`LLM invocation failed`), which stay retryable for 7 days so an outage drains once the chain recovers (T-128).
+ * Last in the queue: open rows of the last 7 days whose CV was built by older code (CV_FORMAT), rebuilt once each.
  * Free model chain only: when it is exhausted the failure is recorded (T-42) and the sweep stops; there is no
  * paid fallback. Tailoring only makes a CV file; nothing is applied or sent.
  */
@@ -45,7 +46,7 @@ export function realTailorSweepDeps(): TailorSweepDeps {
     clearStaleNotes: async () => (await import("../../db/job-apply-lane-queries.js")).clearStaleTailorNotes(),
     tailorRow: async (row, profile, budget) => {
       const { jobsChatId } = await import("../../infra/telegram-send.js");
-      return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget, { retryChainDown: true });
+      return tailorForRow(realTailorDeps(), row, profile, artifactDirForChat(jobsChatId()), budget, { retryChainDown: true, rebuildOld: true });
     },
   };
 }
