@@ -38,6 +38,7 @@ import {
   removeSentences,
   type FactViolation,
 } from "./cover-letter-facts.js";
+import { cutStockClosers, findStock } from "./cover-letter-stock.js";
 import { findSlop, replaceEmDashes } from "./slop-rules.js";
 
 const log = childLogger({ module: "tool:cover_letter" });
@@ -68,6 +69,8 @@ export interface CoverLetterOptions {
   readonly dossierText?: string;
   /** The stored notice period. Without one, any start-date claim is removed. */
   readonly notice?: { readonly days?: number; readonly detail?: string };
+  /** The profile's skill vocabulary, "tech" or "finance". */
+  readonly dictionaryName?: string;
   /** Test seam for "over a year" checks. */
   readonly now?: Date;
 }
@@ -110,34 +113,43 @@ FACTS
    posting itself names a person.
 
 SHAPE
-4. Under 300 words. Three or four short paragraphs.
-5. Open with the specific thing about this role or company you are responding
-   to. No summary of your career, no "I am writing to apply for".
-6. The middle is one concrete piece of evidence from the CV that maps to what
-   the posting asks for. Names, numbers, mechanisms. One example told properly
-   beats four listed.
-7. End with a plain sentence about availability or a next step. No recap.
+4. 150 to 250 words. Three or four short paragraphs.
+5. The first sentence names one real problem or task from the posting, in plain
+   words, and says what you have done about the same problem. Never open with
+   "I am writing", "I am applying", "I am excited" or a summary of your career.
+6. The middle is ONE piece of work from the CV that is closest to that problem,
+   told as a short story: what was wrong, what you decided, what changed. At most
+   two numbers. Choose it for THIS posting. Do not list your technologies; the CV
+   already does. Explain any project name in a few words.
+7. One sentence on why this work suits you, using only the posting and the facts
+   you are given. Never say you have followed or admired the company, and never
+   say that something "aligns" or "resonates" with you.
+8. End with one short, plain sentence. No recap, no "I would welcome the
+   opportunity", no "I look forward to discussing".
 
 VOICE — these are hard rules, and the output is checked against them
-8. No em dashes. Use a comma, a full stop or parentheses.
-9. Banned words: delve, foster, leverage, utilize, facilitate, empower,
+9. Write as you would speak to an engineer you respect: short sentences, common
+   words, contractions are fine. No em dashes. Use a comma, a full stop or parentheses.
+10. Banned words, in any form: delve, foster, leverage, utilize, facilitate, empower,
    streamline, robust, cutting-edge, paradigm shift, game changer, tapestry,
    realm, beacon, multifaceted, meticulous, intricate, paramount, transformative,
    elevate, embark, supercharge, harness, ever-evolving.
-10. Banned patterns: "This is not X, it's Y"; "Here's the thing"; "plays a vital
+11. Banned patterns: "This is not X, it's Y"; "Here's the thing"; "plays a vital
     role"; "studies show"; "In conclusion"; a noun phrase, a colon, then a
     dramatic lowercase reveal.
-11. Active voice. Direct verbs: "decided", not "made a decision".
-12. No flattery of the company and no adjectives about yourself. State what you
+12. Active voice. Direct verbs: "decided", not "made a decision".
+13. No flattery of the company and no adjectives about yourself. Never "familiar
+   with" or "comfortable with". State what you
     did and let it stand.
 
 FACTS THE CODE CHECKS AFTER YOU (a sentence that breaks one is deleted)
-13. Say nothing about relocating, moving or where you live unless the CV or the
+14. Say nothing about relocating, moving or where you live unless the CV or the
     additional context says it AND it is about the country the role is in.
-14. Say nothing about a start date or availability unless it is in the context.
-15. Every number (counts, percentages, years, "over a year") must be copied from
+15. Say nothing about a start date or availability unless it is in the context.
+    If a skill the posting wants is not in the CV, never claim it.
+16. Every number (counts, percentages, years, "over a year") must be copied from
     the CV or the context, never rounded, updated or recomputed.
-16. Never mention work permits, visas, sponsorship or the right to work.
+17. Never mention work permits, visas, sponsorship or the right to work.
 
 Output the letter only. No preamble, no notes, no markdown fences.`;
 
@@ -257,6 +269,9 @@ export async function buildCoverLetter(
     exemptText: `${options.companyName} ${options.jobTitle}`,
     notice: options.notice,
     now: options.now,
+    postingText: options.jobDescription,
+    companyName: options.companyName,
+    dictionaryName: options.dictionaryName,
   };
 
   try {
@@ -265,10 +280,11 @@ export async function buildCoverLetter(
     let letter = first.letter;
 
     let violations = findSlop(letter, { prose: true });
-    if (violations.length > 0) {
+    const stock = findStock(letter);
+    if (violations.length + stock.length > 0) {
       log.warn(
-        { company: options.companyName, violations: violations.length },
-        "Cover letter contained AI slop — requesting one revision",
+        { company: options.companyName, violations: violations.length, stock: stock.length },
+        "Cover letter contained AI slop or stock wording — requesting one revision",
       );
       const revision = await model.invoke([
         ...base,
@@ -277,14 +293,20 @@ export async function buildCoverLetter(
           role: "user",
           content:
             "That draft broke the voice rules. Fix only these, keep everything else:\n\n" +
-            violations.map((v) => `- ${v.rule}: "${v.matchedText}"`).join("\n") +
+            [...violations, ...stock].map((v) => `- ${v.rule}: "${v.matchedText}"`).join("\n") +
             "\n\nOutput the corrected letter only.",
         },
       ]);
-      raw = textOf(revision.content);
-      letter = tidyLetter(raw);
-      violations = findSlop(letter, { prose: true });
+      const revised = tidyLetter(textOf(revision.content));
+      const left = findSlop(revised, { prose: true });
+      // A clean first draft revised only for stock wording is kept when the revision comes back worse.
+      if (violations.length > 0 || (left.length === 0 && revised.length >= MIN_LETTER_CHARS)) {
+        raw = textOf(revision.content);
+        letter = revised;
+        violations = left;
+      }
     }
+    letter = cutStockClosers(letter);
 
     if (violations.length > 0) {
       log.error(
@@ -316,7 +338,7 @@ export async function buildCoverLetter(
       } else {
         const again = await model.invoke([
           ...base,
-          { role: "assistant", content: raw },
+          { role: "assistant", content: letter },
           {
             role: "user",
             content:
@@ -325,7 +347,7 @@ export async function buildCoverLetter(
               "\n\nOutput the corrected letter only.",
           },
         ]);
-        letter = tidyLetter(textOf(again.content));
+        letter = cutStockClosers(tidyLetter(textOf(again.content)));
         const left = letter.length < MIN_LETTER_CHARS ? facts : checkLetterFacts(letter, factCtx);
         const slopLeft = findSlop(letter, { prose: true });
         if (left.length > 0 || slopLeft.length > 0) {

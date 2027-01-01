@@ -14,7 +14,7 @@ import { invokeWorkerWithFallbacks } from "../agents/worker-invoke.js";
 import { downloadFile, uploadFile } from "../infra/storage/s3-client.js";
 import { applyProfilePathFor, readApplyProfile } from "../tools/jobhunt/apply-profile.js";
 import { readCandidateDossier } from "../tools/jobhunt/candidate-dossier.js";
-import { DEFAULT_PROFILE_ID } from "../tools/jobhunt/profile-config.js";
+import { DEFAULT_PROFILE_ID, listProfiles } from "../tools/jobhunt/profile-config.js";
 import { safeHtml } from "./safe-html.js";
 import { childLogger } from "../infra/logger.js";
 import type { JobApplication } from "../db/schema.js";
@@ -29,17 +29,15 @@ const log = childLogger({ module: "gateway:cover-letter" });
  * db/schema.ts + db/queries.ts (that one is a mutable, agent-writable
  * business-state cache; this is a static, code-authored identity fact).
  *
- * REVIEW BY 2026-11-30: this string asserts the guesthouse closes in
- * November 2026. Past that date it is a false claim sent to real companies —
- * update or remove the guesthouse sentence.
+ * No date here may expire: the closing month of the guesthouse was removed on
+ * 2026-12-31, a month after it stopped being true (T-162).
  */
 const FOUNDER_CONTEXT =
   "I have been working for myself since February 2026 — I co-founded a small " +
   "engineering studio that has not yet taken on clients, and I ran a " +
-  "guesthouse in Himachal Pradesh which I am closing in November 2026. Both " +
-  "were real work. I am looking to come back into a team and can start " +
-  "immediately. I am relocating to the Netherlands and hold a Dutch partner " +
-  "permit with full work rights.";
+  "guesthouse in Himachal Pradesh. Both were real work. I am looking to " +
+  "come back into a team and can start immediately. I am relocating to the " +
+  "Netherlands and hold a Dutch partner permit with full work rights.";
 
 /**
  * The founder's biography goes only into the founder's own letters. A letter
@@ -149,6 +147,7 @@ async function letterOptions(row: JobApplication, cvMarkdown: string): Promise<C
     cvText: cvMarkdown,
     founderContext: founderContextFor(row.profile_id),
     postingCountry: row.country ?? undefined,
+    dictionaryName: listProfiles().find((p) => p.id === row.profile_id)?.skillsDictionaryName,
     dossierText: dossier?.rawText,
     notice: {
       ...(answers?.notice_period_days !== undefined ? { days: answers.notice_period_days } : {}),
@@ -163,6 +162,9 @@ function vetAgainst(text: string, o: CoverLetterOptions): string | null {
     sourceText: [o.cvText, o.founderContext ?? "", o.dossierText ?? ""].join("\n"),
     exemptText: `${o.companyName} ${o.jobTitle}`,
     notice: o.notice,
+    postingText: o.jobDescription,
+    companyName: o.companyName,
+    dictionaryName: o.dictionaryName,
   });
 }
 

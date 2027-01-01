@@ -37,6 +37,14 @@ const { screenJobTool, combineVerdict, routesToScreen, bestOutcome } = await imp
 );
 const { extractPostingFacts } = await import("../../../src/tools/jobhunt/extract.js");
 const { screenSalaryFacts } = await import("../../../src/tools/jobhunt/filters.js");
+const { criterionOn } = await import("../../../src/tools/jobhunt/criteria.js");
+
+// The HSM floor the screen applies today. Read from the table, not hard-coded:
+// the 2026 figure (52284) broke these tests on 2027-01-01 when the 2027 row took over.
+const HSM_FLOOR = criterionOn(new Date())!.annualBase;
+// A figure that clears the floor excluding holiday allowance but not including it (/1.08).
+const BORDERLINE = Math.ceil((HSM_FLOOR * 1.02) / 1000) * 1000;
+const BORDERLINE_NL = `€${Math.floor(BORDERLINE / 1000)}.000`;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -183,7 +191,7 @@ describe("screenJobTool.execute — HSM route", () => {
     const result = screenSalaryFacts(facts.salary, { route: "hsm" });
 
     expect(result.status).toBe("reject");
-    expect(result.evidence).toContain("52284");
+    expect(result.evidence).toContain(String(HSM_FLOOR));
   });
 
   it("passes a recognised sponsor clearing the floor", async () => {
@@ -272,11 +280,11 @@ describe("screenJobTool.execute — the defects this rewrite closes", () => {
   });
 
   it("flags a figure whose holiday-allowance basis decides the HSM verdict", () => {
-    // €54k stated: €54k excl. clears the floor, €50k incl. does not. Genuinely a
+    // BORDERLINE stated: excl. it clears the floor, incl. (/1.08) it does not. Genuinely a
     // human call — but ONLY on the basis that has a floor. Asserted directly on
     // the HSM basis, because the tool now reports the best basis of several and a
     // partner permit is indifferent to which reading is right.
-    const facts = extractPostingFacts(`€54.000 per jaar. ${ENGLISH_ONSITE}`);
+    const facts = extractPostingFacts(`${BORDERLINE_NL} per jaar. ${ENGLISH_ONSITE}`);
     const result = screenSalaryFacts(facts.salary, { route: "hsm" });
 
     expect(result.status).toBe("flag");
